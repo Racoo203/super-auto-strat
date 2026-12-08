@@ -38,6 +38,8 @@ services:
     restart: on-failure:5
     stop_grace_period: 2m  # time to finish the current update and save latest.pt
     shm_size: 2gb          # multiprocessing between the async env workers
+    environment:
+      REQUIRE_GPU: "1"     # get_device() raises instead of silently training on the CPU
     deploy:
       resources:
         reservations:

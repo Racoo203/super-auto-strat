@@ -1,5 +1,6 @@
 """Hyperparameters and device selection, in one place so the notebook and a script share them."""
 
+import os
 from dataclasses import asdict, dataclass
 
 import torch
@@ -72,4 +73,9 @@ def get_device() -> torch.device:
     """CUDA/MPS/etc. if available (your PC), otherwise CPU (your laptop)."""
     if torch.accelerator.is_available():
         return torch.accelerator.current_accelerator()
+    if os.environ.get("REQUIRE_GPU", "").lower() in ("1", "true", "yes"):
+        raise RuntimeError(
+            f"REQUIRE_GPU is set but torch sees no GPU (torch {torch.__version__}, "
+            f"built for CUDA {torch.version.cuda}). Check `make check` / `make gpu`."
+        )
     return torch.device("cpu")
