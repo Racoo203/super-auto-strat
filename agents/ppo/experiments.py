@@ -5,7 +5,8 @@
         run.report(update, eval_battle_win_rate)   # the objective (best value wins)
 
 Where things go (runs_dir defaults to cfg.runs_dir = "runs"):
-    runs/optuna.db                  every run as a trial of study "ppo" (params, value, attrs)
+    runs/optuna.db                  every run as a trial of study "ppo" (params, value, attrs,
+                                    incl. engine_version / engine_fingerprint: sap/version.py)
     runs/<run>/tb/                  TensorBoard event files
     runs/<run>/metrics.jsonl        one JSON line per update (pandas.read_json(lines=True))
     runs/<run>/config.json          the PPOConfig
@@ -31,6 +32,8 @@ from datetime import datetime
 from pathlib import Path
 
 import optuna
+
+from sap.version import engine_stamp
 
 from .config import PPOConfig
 
@@ -130,7 +133,7 @@ class Run:
         record_config(self.trial, self.cfg)
         for k, v in {
             "run_name": self.name, "run_dir": str(self.dir), "git_commit": _git_commit(),
-            "started": datetime.now().isoformat(timespec="seconds"),
+            "started": datetime.now().isoformat(timespec="seconds"), **engine_stamp(),
         }.items():
             self.trial.set_user_attr(k, v)
 
