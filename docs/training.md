@@ -58,6 +58,7 @@ python -m agents.ppo.run --help                                     # all flags
 | `--init-from CKPT` | `init_from`: start every policy from these weights (fresh optimizer, update 0). Ignored when `--resume` finds a checkpoint | – |
 | `--ghosts-from RUN\|FILE` | `ghosts_from`: a saved ghost pool loaded as frozen opponents (repeatable) | – |
 | `--ghost-frozen-prob` | `ghost_frozen_prob`: chance an opponent is one of those frozen ghosts | 0.2 |
+| `--allow-engine-mismatch` | `allow_engine_mismatch`: load checkpoints and ghost pools saved by a different engine version (`--resume`, `--init-from`, `--ghosts-from`) with a warning instead of an error ([architecture.md](architecture.md#engine-version)) | off |
 | `--log-rollouts-every K` | `log_rollouts_every`: keep every K-th rollout as `rollouts/update_XXXX.npz` (0 = never) | 0 |
 | `--from-trial STUDY:N` | the tuned params (`lr, entropy_coef, clip_eps, gae_lambda, n_epochs`) of Optuna trial N | – |
 | `--params-json JSON\|FILE` | any `PPOConfig` fields, inline (`'{"lr": 1e-4}'`) or from a `.json` file | – |

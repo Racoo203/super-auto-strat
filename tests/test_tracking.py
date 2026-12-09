@@ -143,6 +143,10 @@ def test_resume_continues_from_the_last_checkpoint_update(tmp_path):
     resumed_row = load_runs(runs_dir=str(tmp_path))
     resumed_row = resumed_row[resumed_row["user_attrs_run_name"] == "resumed"].iloc[-1]
     assert resumed_row["user_attrs_resumed_from_update"] == 2
+    from sap.version import engine_stamp
+
+    for k, v in engine_stamp().items():  # every trial records the engine it trained under
+        assert resumed_row[f"user_attrs_{k}"] == v
 
 
 def test_resume_without_a_prior_checkpoint_just_starts_from_zero(tmp_path):

@@ -15,6 +15,8 @@ Each round keeps three groups of ghosts:
 
 `save(path)` / `GhostPool.load(path)` write and read the pool as JSON lines (sap/serialize.py), so
 a run can resume with its opponents and a new run can start against an older run's teams.
+Saved headers carry the engine version and fingerprint (sap/version.py); `load` and
+`import_frozen` refuse a pool from a different engine unless allow_engine_mismatch=True.
 
 Pure data: no RL dependencies, and everything pickles (vector envs ship the pool to subprocesses).
 """
@@ -28,6 +30,7 @@ from pathlib import Path
 
 from sap.serialize import team_from_dict, team_to_dict
 from sap.team import Team
+from sap.version import check_engine, engine_stamp
 
 RANDOM_SOURCE = -1  # `GhostOpponent.last_source` when it fell back to a random team
 IMPORTED_SOURCE = -2  # ghosts loaded as frozen from another run (`--ghosts-from`)
@@ -151,14 +154,14 @@ class GhostPool:
 
     # --- persistence ---------------------------------------------------------------
     def save(self, path: str | Path, **meta) -> Path:
-        """Write the pool as JSON lines: a header ({"format", "recent_per_round", ...} + `meta`),
-        then one {"round", "source", "group", "team"} line per ghost. Atomic (temp file + rename)."""
+        """Write the pool as JSON lines: a header ({"format", "recent_per_round", ...} + `meta` +
+        the engine stamp), then one {"round", "source", "group", "team"} line per ghost. Atomic (temp file + rename)."""
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(path.suffix + ".tmp")
         with open(tmp, "w", encoding="utf-8") as f:
             header = {"format": FORMAT_VERSION, "recent_per_round": self.recent_per_round,
-                      "history_per_round": self.history_per_round, **meta}
+                      "history_per_round": self.history_per_round, **meta, **engine_stamp()}
             f.write(json.dumps(header) + "\n")
             for group, g in self.ghosts():
                 f.write(json.dumps({"round": g.round, "source": g.source, "group": group,
@@ -168,7 +171,8 @@ class GhostPool:
 
     @staticmethod
     def read(path: str | Path) -> tuple[dict, list[tuple[str, Ghost]]]:
-        """(header, [(group, ghost), ...]) from a file written by `save`."""
+        """(header, [(group, ghost), ...]) from a file written by `save`. Doesn't check the engine
+        stamp (for inspection); loaders that train on the ghosts call sap.version.check_engine."""
         with open(path, encoding="utf-8") as f:
             lines = [json.loads(line) for line in f if line.strip()]
         if not lines or "format" not in lines[0]:
@@ -178,9 +182,11 @@ class GhostPool:
 
     @classmethod
     def load(cls, path: str | Path, recent_per_round: int | None = None,
-             history_per_round: int | None = None) -> "GhostPool":
-        """Rebuild a saved pool group by group (sizes from the file unless given)."""
+             history_per_round: int | None = None, allow_engine_mismatch: bool = False) -> "GhostPool":
+        """Rebuild a saved pool group by group (sizes from the file unless given). Raises
+        sap.version.EngineMismatchError if it was saved by a different engine (see check_engine)."""
         header, ghosts = cls.read(path)
+        check_engine(header, path, allow_engine_mismatch)
         pool = cls(recent_per_round or header["recent_per_round"], history_per_round or header["history_per_round"])
         pool.restore(ghosts)
         return pool
@@ -203,10 +209,13 @@ class GhostPool:
             n += 1
         return n
 
-    def import_frozen(self, path: str | Path, rng: random.Random, groups: Iterable[str] = GROUPS) -> int:
-        """Add every ghost of a saved pool as frozen, tagged IMPORTED_SOURCE. Returns how many."""
+    def import_frozen(self, path: str | Path, rng: random.Random, groups: Iterable[str] = GROUPS,
+                      allow_engine_mismatch: bool = False) -> int:
+        """Add every ghost of a saved pool as frozen, tagged IMPORTED_SOURCE. Returns how many.
+        Checks the engine stamp like `load`."""
         groups = set(groups)
-        _, ghosts = self.read(path)
+        header, ghosts = self.read(path)
+        check_engine(header, path, allow_engine_mismatch)
         return self.add((Ghost(g.team, g.round, IMPORTED_SOURCE) for grp, g in ghosts if grp in groups), rng, frozen=True)
 
 

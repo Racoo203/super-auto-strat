@@ -34,9 +34,10 @@ def ghost_file(path: str | Path) -> Path:
     return path
 
 
-def import_ghosts(pool: GhostPool, paths, rng: random.Random) -> int:
-    """Load every saved pool in `paths` (files or run dirs) into `pool` as frozen ghosts."""
-    return sum(pool.import_frozen(ghost_file(p), rng) for p in paths)
+def import_ghosts(pool: GhostPool, paths, rng: random.Random, allow_engine_mismatch: bool = False) -> int:
+    """Load every saved pool in `paths` (files or run dirs) into `pool` as frozen ghosts. Refuses
+    pools from a different engine unless allow_engine_mismatch (sap.version.check_engine)."""
+    return sum(pool.import_frozen(ghost_file(p), rng, allow_engine_mismatch=allow_engine_mismatch) for p in paths)
 
 
 def harvest(envs, seat_policy: np.ndarray, pool: GhostPool, rng: random.Random) -> int:

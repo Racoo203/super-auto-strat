@@ -25,7 +25,7 @@ PRs 9 and 10 can run alongside 6–8 if you want two streams.
 ## Checklist
 
 - [x] 1. `docs/state-pages`
-- [ ] 2. `engine/version-stamp`
+- [x] 2. `engine/version-stamp`
 - [ ] 3. `engine/parity-reference`
 - [ ] 4. `engine/turtle-fidelity`
 - [ ] 5. `engine/level-up-choice` (optional)

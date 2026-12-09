@@ -1,8 +1,13 @@
-"""Save / load training checkpoints: model + optimizer + config + where training was."""
+"""Save / load training checkpoints: model + optimizer + config + where training was.
+
+Every checkpoint carries the engine stamp (sap/version.py). load_weights checks it; load_checkpoint
+doesn't (it's for inspecting and watching old checkpoints)."""
 
 from pathlib import Path
 
 import torch
+
+from sap.version import check_engine, engine_stamp
 
 from .config import PPOConfig, get_device
 from .network import ActorCritic, build_model
@@ -21,6 +26,7 @@ def save_checkpoint(path: str | Path, model: ActorCritic, optimizer, cfg: PPOCon
             "n_states": n_states,
             "n_actions": n_actions,
             **extra,
+            **engine_stamp(),
         },
         path.with_suffix(".tmp"),
     )
@@ -39,11 +45,14 @@ def load_checkpoint(path: str | Path, device=None) -> tuple[ActorCritic, PPOConf
     return model, cfg, ckpt
 
 
-def load_weights(path: str | Path, models, device=None) -> dict:
+def load_weights(path: str | Path, models, device=None, allow_engine_mismatch: bool = False) -> dict:
     """Warm start (--init-from): copy a checkpoint's weights into each model in `models`. Only the
-    weights: optimizer state and the update counter are not carried over. Returns the checkpoint."""
+    weights: optimizer state and the update counter are not carried over. Returns the checkpoint.
+    Raises sap.version.EngineMismatchError if it was trained under a different engine, unless
+    allow_engine_mismatch=True (see sap.version.check_engine)."""
     device = device or get_device()
     ckpt = torch.load(path, map_location=device, weights_only=False)
+    check_engine(ckpt, path, allow_engine_mismatch)
     for m in models:
         n_states, n_actions = model_shape(m)
         if (n_states, n_actions) != (ckpt["n_states"], ckpt["n_actions"]):

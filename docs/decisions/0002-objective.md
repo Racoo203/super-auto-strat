@@ -11,14 +11,14 @@ One number has to rank checkpoints (`best.pt`) and Optuna trials. Candidates:
 - `eval/win_rate`, whole games won vs random teams: saturates at ~1.0 early on, so it can't rank
   runs (`agents/ppo/train.py:24`–`25`).
 - `eval/battle_win_rate`, battles won vs random teams on fixed seeds: keeps improving after the
-  agent wins almost every game (`agents/ppo/train.py:69`–`70`).
+  agent wins almost every game (`agents/ppo/train.py:70`–`71`).
 
 ## Decision
 
-`OBJECTIVE = "eval/battle_win_rate"` (`agents/ppo/train.py:71`). Every `eval_every` updates,
+`OBJECTIVE = "eval/battle_win_rate"` (`agents/ppo/train.py:72`). Every `eval_every` updates,
 policy 0 plays `eval_episodes` games on fixed seeds against random teams. The pooled battle win
 rate (`agents/ppo/evaluate.py:205`) is reported to Optuna as the trial value, and `best.pt`
-follows it (`agents/ppo/train.py:283`). `eval/win_rate` is still logged as a sanity check.
+follows it (`agents/ppo/train.py:287`). `eval/win_rate` is still logged as a sanity check.
 Definitions are in [metrics.md](../metrics.md).
 
 ## Consequences

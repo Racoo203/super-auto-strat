@@ -202,3 +202,127 @@ def test_normalize_advantage_shrinks_the_policy_loss_toward_zero_mean():
                       PPOConfig(n_epochs=1, minibatch_size=4, normalize_advantage=False))
 
     assert abs(normalized["loss/policy"]) < abs(raw["loss/policy"])
+
+
+# --- engine version stamp on checkpoints ------------------------------------------
+def _checkpoint(tmp_path, **changes):
+    """A small saved checkpoint, its engine keys edited (a value of None drops the key)."""
+    from agents.ppo import save_checkpoint
+
+    path = save_checkpoint(tmp_path / "c.pt", small_model(), None, PPOConfig(hidden=(16,)), update=0)
+    ckpt = torch.load(path, weights_only=False)
+    for k, v in changes.items():
+        if v is None:
+            ckpt.pop(k, None)
+        else:
+            ckpt[k] = v
+    torch.save(ckpt, path)
+    return path
+
+
+def test_checkpoint_carries_the_engine_stamp_and_warm_starts(tmp_path, recwarn):
+    from agents.ppo import load_weights
+    from sap.version import EngineVersionWarning, engine_stamp
+
+    path = _checkpoint(tmp_path)
+    ckpt = load_weights(path, [ActorCritic(N_STATES, N_ACTIONS, hidden=(16,))], device="cpu")
+    assert {k: ckpt[k] for k in engine_stamp()} == engine_stamp()
+    assert not [w for w in recwarn if issubclass(w.category, EngineVersionWarning)]
+
+
+def test_checkpoint_from_another_engine_is_refused_unless_allowed(tmp_path):
+    from agents.ppo import load_weights
+    from sap.version import ENGINE_VERSION, EngineMismatchError, EngineVersionWarning
+
+    path = _checkpoint(tmp_path, engine_version=ENGINE_VERSION + 1)
+    model = ActorCritic(N_STATES, N_ACTIONS, hidden=(16,))
+    with pytest.raises(EngineMismatchError):
+        load_weights(path, [model], device="cpu")
+    with pytest.warns(EngineVersionWarning):
+        load_weights(path, [model], device="cpu", allow_engine_mismatch=True)
+
+
+def test_checkpoint_without_an_engine_stamp_loads_with_a_warning(tmp_path):
+    from agents.ppo import load_weights
+    from sap.version import EngineVersionWarning
+
+    path = _checkpoint(tmp_path, engine_version=None, engine_fingerprint=None)
+    with pytest.warns(EngineVersionWarning, match="before engine versioning"):
+        load_weights(path, [ActorCritic(N_STATES, N_ACTIONS, hidden=(16,))], device="cpu")
+
+
+# --- engine checks in training (--resume, --init-from, --ghosts-from) --------------
+def _tiny_cfg(tmp_path, **kw):
+    base = dict(
+        n_envs=2, n_steps=16, n_updates=1, minibatch_size=16, hidden=(16,), async_envs=False,
+        eval_every=0, eval_episodes=2, checkpoint_every=0, runs_dir=str(tmp_path),
+    )
+    return PPOConfig(**{**base, **kw})
+
+
+def _tamper(path):
+    """Mark a saved checkpoint or ghost pool as made by another engine."""
+    import json
+
+    if path.suffix == ".pt":
+        ckpt = torch.load(path, weights_only=False)
+        ckpt["engine_fingerprint"] = "000000000000"
+        torch.save(ckpt, path)
+    else:
+        lines = path.read_text(encoding="utf-8").splitlines()
+        header = {**json.loads(lines[0]), "engine_fingerprint": "000000000000"}
+        path.write_text("\n".join([json.dumps(header), *lines[1:]]) + "\n", encoding="utf-8")
+
+
+def test_run_flag_sets_allow_engine_mismatch():
+    from agents.ppo.run import build_config, parser
+
+    assert build_config(parser().parse_args([])).allow_engine_mismatch is False
+    assert build_config(parser().parse_args(["--allow-engine-mismatch"])).allow_engine_mismatch is True
+
+
+def test_resume_and_init_from_refuse_a_checkpoint_from_another_engine(tmp_path):
+    from dataclasses import replace
+
+    from agents.ppo import train
+    from sap.version import EngineMismatchError, EngineVersionWarning
+
+    cfg = _tiny_cfg(tmp_path)
+    run_dir = train(cfg, "old", log_fn=None).run_dir
+    latest = run_dir / "checkpoints" / "latest.pt"
+    _tamper(latest)
+    with pytest.raises(EngineMismatchError):
+        train(replace(cfg, n_updates=2), "old", log_fn=None, resume=True)
+    with pytest.raises(EngineMismatchError):
+        train(replace(cfg, init_from=str(latest)), "warm", log_fn=None)
+    with pytest.warns(EngineVersionWarning):
+        train(replace(cfg, n_updates=2, allow_engine_mismatch=True), "old", log_fn=None, resume=True)
+
+
+def test_saved_and_imported_ghost_pools_are_checked(tmp_path):
+    import random
+
+    from agents.ppo.selfplay import import_ghosts, make_pool
+    from agents.ppo.train import _restore_pool
+    from sap.ghosts import Ghost
+    from sap.pets import make_pet
+    from sap.team import Team
+    from sap.version import EngineMismatchError, EngineVersionWarning
+
+    src = make_pool(PPOConfig())
+    src.add([Ghost(Team("T", [make_pet("Ant")]), 2, 0)], random.Random(0))
+    saved = src.save(tmp_path / "ghosts" / "latest.jsonl")
+    _tamper(saved)
+    cfg = _tiny_cfg(tmp_path, ghosts_from=(str(saved),))
+    rng = random.Random(0)
+    with pytest.raises(EngineMismatchError):
+        _restore_pool(make_pool(cfg), saved, cfg, rng, resumed=True)
+    with pytest.raises(EngineMismatchError):
+        _restore_pool(make_pool(cfg), saved, cfg, rng, resumed=False)  # --ghosts-from
+    with pytest.raises(EngineMismatchError):
+        import_ghosts(make_pool(cfg), [saved], rng)
+    with pytest.warns(EngineVersionWarning):
+        assert import_ghosts(make_pool(cfg), [saved], rng, allow_engine_mismatch=True) == 1
+    allowed = _tiny_cfg(tmp_path, ghosts_from=(str(saved),), allow_engine_mismatch=True)
+    with pytest.warns(EngineVersionWarning):
+        assert "restored 1" in _restore_pool(make_pool(allowed), saved, allowed, rng, resumed=True)
