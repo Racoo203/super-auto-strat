@@ -1,5 +1,6 @@
 """Ghost opponents (sap/ghosts.py) and the env / game hooks they use."""
 
+import json
 import pickle
 import random
 
@@ -11,6 +12,7 @@ from sap.game import Game
 from sap.ghosts import IMPORTED_SOURCE, RANDOM_SOURCE, Ghost, GhostOpponent, GhostPool
 from sap.pets import Pet, make_pet
 from sap.team import Team
+from sap.version import EngineMismatchError, EngineVersionWarning, engine_stamp
 
 
 def team(*names, name="T"):
@@ -185,3 +187,50 @@ def test_vector_env_harvest_and_push_opponents():
     assert list(info["opponent_source"]) == [1, 0]  # each seat fought the other policy's ghost
     envs.close()
     assert opponent_sources(0, 1, "others") is None and opponent_sources(1, 3, "all") is None
+
+
+# --- engine version stamp ---------------------------------------------------------
+def _saved_pool(tmp_path, **header_changes):
+    """A one-ghost pool saved to disk, its header edited (a value of None drops the key)."""
+    pool = GhostPool()
+    pool.add([ghost(3, 0, "Ant")], random.Random(0))
+    path = pool.save(tmp_path / "pool.jsonl")
+    lines = path.read_text(encoding="utf-8").splitlines()
+    header = json.loads(lines[0])
+    for k, v in header_changes.items():
+        if v is None:
+            header.pop(k, None)
+        else:
+            header[k] = v
+    path.write_text("\n".join([json.dumps(header), *lines[1:]]) + "\n", encoding="utf-8")
+    return path
+
+
+def test_saved_pool_header_carries_the_engine_stamp_and_loads(tmp_path, recwarn):
+    path = _saved_pool(tmp_path)
+    header, _ = GhostPool.read(path)
+    assert {k: header[k] for k in engine_stamp()} == engine_stamp()
+    assert len(GhostPool.load(path)) == 1
+    assert GhostPool().import_frozen(path, random.Random(0)) == 1
+    assert not [w for w in recwarn if issubclass(w.category, EngineVersionWarning)]
+
+
+def test_pool_from_another_engine_is_refused_unless_allowed(tmp_path):
+    path = _saved_pool(tmp_path, engine_fingerprint="000000000000")
+    with pytest.raises(EngineMismatchError):
+        GhostPool.load(path)
+    with pytest.raises(EngineMismatchError):
+        GhostPool().import_frozen(path, random.Random(0))
+    with pytest.warns(EngineVersionWarning):
+        assert len(GhostPool.load(path, allow_engine_mismatch=True)) == 1
+    with pytest.warns(EngineVersionWarning):
+        assert GhostPool().import_frozen(path, random.Random(0), allow_engine_mismatch=True) == 1
+    GhostPool.read(path)  # inspection never checks
+
+
+def test_pool_without_an_engine_stamp_loads_with_a_warning(tmp_path):
+    path = _saved_pool(tmp_path, engine_version=None, engine_fingerprint=None)
+    with pytest.warns(EngineVersionWarning, match="before engine versioning"):
+        assert len(GhostPool.load(path)) == 1
+    with pytest.warns(EngineVersionWarning, match="before engine versioning"):
+        assert GhostPool().import_frozen(path, random.Random(0)) == 1
