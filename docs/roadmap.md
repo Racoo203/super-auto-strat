@@ -1,0 +1,41 @@
+# Roadmap
+
+Where the project is going, in three horizons. Each item is one branch and one pull request. Its
+full brief is in `docs/plans/`, and [plans/pr-plan.md](plans/pr-plan.md) holds the dependency
+order and the checklist. Tick items there, not here.
+
+## Now: make the engine trustworthy
+
+The engine must match the real Turtle Pack before any new long training run. Otherwise the agent
+learns rules that don't exist ([fidelity.md](fidelity.md)).
+
+| Branch | What it does | Depends on |
+|---|---|---|
+| [`engine/version-stamp`](plans/engine-version-stamp.md) | stamp an engine version and fingerprint into checkpoints and ghost pools; refuse to mix them silently | none |
+| [`engine/parity-reference`](plans/engine-parity-reference.md) | a pinned Turtle Pack reference from the wiki and parity tests, with each known mismatch as a strict xfail | version stamp |
+| [`engine/turtle-fidelity`](plans/engine-turtle-fidelity.md) | fix the deviations in [fidelity.md](fidelity.md) (Sloth, foods, lives, pet values). Old checkpoints stop loading | parity reference |
+| [`engine/level-up-choice`](plans/engine-level-up-choice.md) *(optional)* | the level-up choice of two pets; changes the action space | Turtle fidelity |
+
+## Next: measure strength properly
+
+Replace "battle win rate vs random teams" with fixed, reproducible yardsticks.
+
+| Branch | What it does | Depends on |
+|---|---|---|
+| [`eval/scripted-bots`](plans/eval-scripted-bots.md) | non-learning reference players (greedy, stacker, buy_one) | Turtle fidelity |
+| [`eval/benchmark-objective`](plans/eval-benchmark-objective.md) | a frozen benchmark ghost set becomes the objective (see [ADR 0002](decisions/0002-objective.md)) | scripted bots |
+| [`eval/ratings-league`](plans/eval-ratings-league.md) | Bradley–Terry / TrueSkill ratings anchored to the greedy bot | benchmark objective |
+| [`config/omegaconf-yaml`](plans/config-omegaconf-yaml.md) | experiment configs in YAML with OmegaConf | benchmark objective |
+
+## Later: scale the training
+
+| Branch | What it does | Depends on |
+|---|---|---|
+| [`refactor/package-layout`](plans/refactor-package-layout.md) | split `agents/ppo/` into core / selfplay / evaluation / analysis / cli; moves files only, no behaviour change | OmegaConf configs, and no other branch open |
+| [`selfplay/pfsp`](plans/selfplay-pfsp.md) | prioritised fictitious self-play: meet opponents you lose to more often | package layout |
+| [`train/pbt`](plans/train-pbt.md) | population-based training over the multi-policy setup | ratings league, OmegaConf configs, PFSP |
+
+## Already done
+
+The documentation pages on the project's state ([metrics.md](metrics.md), [fidelity.md](fidelity.md), this
+roadmap, and the [decision records](decisions/README.md)): branch `docs/state-pages`.

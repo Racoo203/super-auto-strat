@@ -74,6 +74,9 @@ Read these in order the first time. After that, jump to whatever you need.
 | [Game rules](docs/game-rules.md) | how the game is played: shop, levelling, battles, abilities, food |
 | [Architecture](docs/architecture.md) | how the code is organised, what happens in a training update, how self-play works, how to extend it |
 | [Glossary](docs/glossary.md) | ghost, seat, update, trial, objective… every term in one place |
+| [Fidelity](docs/fidelity.md) | where the engine still differs from the real Turtle Pack, and which branch fixes each difference |
+| [Roadmap](docs/roadmap.md) | what comes now, next and later, one branch per item |
+| [Decision records](docs/decisions/README.md) | why ghost self-play, why this objective, why a flat MLP |
 
 ### Use it
 
@@ -98,6 +101,7 @@ Read these in order the first time. After that, jump to whatever you need.
 | Page | What's there |
 |---|---|
 | [Command cheat sheet](docs/commands.md) | every command, where it runs (laptop / server), and what it does |
+| [Metrics reference](docs/metrics.md) | every logged metric: exact definition, unit, what it averages over, opponent, source line |
 | `make help` (on the server) | every Makefile target |
 | `python -m agents.ppo.run --help` | every training flag |
 | [`agents/ppo/config.py`](agents/ppo/config.py) | every hyperparameter, with comments |

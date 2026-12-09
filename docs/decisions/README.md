@@ -1,0 +1,12 @@
+# Architecture decision records
+
+Short records of design decisions that shape the project: the context, what was decided, and what
+it costs. They were reconstructed from the code and its docstrings when this folder was created
+(branch `docs/state-pages`). New decisions get the next number. A decision that is replaced keeps
+its file, with its status set to "Superseded by NNNN".
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](0001-ghost-self-play.md) | Self-play through asynchronous ghost opponents | Accepted |
+| [0002](0002-objective.md) | The objective is the battle win rate vs random teams | Accepted (to be replaced by `eval/benchmark-objective`) |
+| [0003](0003-flat-mlp.md) | A flat observation vector and a shared-trunk MLP actor-critic | Accepted |
