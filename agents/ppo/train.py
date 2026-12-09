@@ -23,8 +23,12 @@ Every cfg.eval_every updates it plays cfg.eval_episodes games on fixed seeds aga
 runs/<run>/replays/update_XXXX.jsonl, reports OBJECTIVE (eval/battle_win_rate) to Optuna and saves
 checkpoints; best.pt follows the same metric. eval/win_rate (whole games won) is still logged, but
 saturates at ~1.0 against random teams early on, so it can't rank runs.
-With ghosts it also plays policy 0 against the live pool (eval/vs_ghosts/*) and, with 2+ policies,
-against policy 1's own ghosts (eval/h2h_p0_vs_p1/*).
+With ghosts it also plays policy 0 against the live pool (eval/vs_ghosts/*), against the frozen
+imports alone when cfg.ghosts_from loaded some (eval/vs_imported/*) and, with 2+ policies, against
+policy 1's own ghosts (eval/h2h_p0_vs_p1/*); those games go to replays/<kind>/update_XXXX.jsonl.
+The ghost pool is saved at each eval and on exit (ghosts/latest.jsonl, plus ghosts/update_XXXX.jsonl
+at each eval) and restored on resume. cfg.log_rollouts_every > 0 keeps every k-th rollout as
+rollouts/update_XXXX.npz (agents/ppo/datasets.py). cfg.init_from warm-starts every policy.
 Checkpoints: latest.pt / best.pt are policy 0; other policies get latest_p1.pt, best_p1.pt, ...
 cfg.keep_checkpoints caps how many numbered update_XXXX.pt checkpoints are kept per policy.
 If training crashes or is interrupted, latest.pt is still written and the trial is marked FAIL.
@@ -43,20 +47,22 @@ import numpy as np
 import torch
 from torch import nn
 
-from sap.ghosts import GhostOpponent, GhostPool
+from sap.ghosts import IMPORTED_SOURCE, GhostOpponent, GhostPool
 
 from .advantages import compute_gae
 from .buffer import RolloutBuffer
-from .checkpoints import prune_checkpoints, save_checkpoint
+from .checkpoints import load_weights, prune_checkpoints, save_checkpoint
 from .config import PPOConfig, get_device
 from .envs import make_vec_env
 from .evaluate import evaluate, head_to_head, save_replays, summarize_records
 from .experiments import Run
 from .losses import entropy_bonus, ppo_clip_loss, value_loss
-from .network import ActorCritic
+from .network import ActorCritic, build_model
 from .policies import PolicySet, seat_policies
 from .rollout import collect_rollout
-from .selfplay import harvest, make_pool, opponent_sources, push_opponents, random_opponent_fraction
+from .selfplay import (
+    harvest, import_ghosts, make_pool, opponent_sources, push_opponents, random_opponent_fraction,
+)
 from .tracking import EpisodeTracker, summarize_episodes
 
 
@@ -165,8 +171,8 @@ def train(
     study_name: the study that trial goes in (default experiments.STUDY_NAME, "ppo").
     user_attrs: extra Optuna user attrs for the trial (e.g. where the hyperparameters came from).
     resume: continue runs/<run_name>/checkpoints/latest*.pt instead of starting from scratch
-    (model + optimizer state and the update counter; the self-play ghost pool is not persisted
-    and rebuilds within a few updates). Writes append to the same run directory. Opens a new
+    (model + optimizer state and the update counter, and the self-play ghost pool from
+    ghosts/latest.jsonl). Writes append to the same run directory. Opens a new
     Optuna trial either way -- Optuna's ask/tell doesn't support resuming one across restarts.
     """
     if cfg.opponent not in ("ghosts", "random"):
@@ -186,7 +192,7 @@ def train(
         envs, obs, mask = make_vec_env(cfg.n_envs, async_envs=cfg.async_envs, seed=cfg.seed, **env_kwargs)
         n_states = envs.single_observation_space.shape[0]
         n_actions = int(envs.single_action_space.n)
-        models = [ActorCritic(n_states, n_actions, hidden=cfg.hidden).to(device) for _ in range(n_policies)]
+        models = [build_model(cfg, n_states, n_actions).to(device) for _ in range(n_policies)]
         optimizers = [torch.optim.Adam(m.parameters(), lr=cfg.lr, eps=1e-5) for m in models]
         policies = PolicySet(models, seat_policies(cfg.n_envs, n_policies), optimizers)
         pool, pool_rng = make_pool(cfg), random.Random(cfg.seed)
@@ -197,6 +203,26 @@ def train(
         start_update = _resume_from(ckpt_dir, models, optimizers, device) if resume else 0
         if start_update:
             run.set_user_attr("resumed_from_update", start_update)
+        elif cfg.init_from:  # warm start: weights only, fresh optimizer, update 0
+            load_weights(cfg.init_from, models, device)
+            run.set_user_attr("init_from", cfg.init_from)
+            if log_fn:
+                log_fn(f"weights from {cfg.init_from}")
+        ghost_dir = run.dir / "ghosts"
+        if selfplay:
+            restored = _restore_pool(pool, ghost_dir / "latest.jsonl", cfg, pool_rng, resumed=bool(start_update))
+            if log_fn and restored:
+                log_fn(restored)
+            if len(pool):
+                push_opponents(envs, policies.seat_policy, pool, cfg)
+
+        def save_pool(update: int | None = None) -> None:
+            if not selfplay or not len(pool):
+                return
+            meta = {"run": run.name, "update": done}
+            pool.save(ghost_dir / "latest.jsonl", **meta)
+            if update is not None:
+                pool.save(ghost_dir / f"update_{update:04d}.jsonl", **meta)
         # Last update whose PPO step finished, i.e. what the weights reflect. Checkpoints record
         # this, not the loop index: an update interrupted mid-rollout must be redone on resume.
         done = start_update - 1
@@ -213,6 +239,10 @@ def train(
             for update in range(start_update, cfg.n_updates):
                 t0 = time.time()
                 obs, mask, last_value = collect_rollout(envs, policies, buffer, obs, mask, device, tracker)
+                if cfg.log_rollouts_every and update % cfg.log_rollouts_every == 0:
+                    from .datasets import save_rollout  # lazy: keeps `python -m agents.ppo.datasets` clean
+                    save_rollout(buffer, policies.seat_policy, run.dir / "rollouts" / f"update_{update:04d}.npz",
+                                 update=update, run=run.name)
                 if selfplay:  # this rollout's teams become the next rollout's opponents
                     harvest(envs, policies.seat_policy, pool, pool_rng)
                     push_opponents(envs, policies.seat_policy, pool, cfg)
@@ -243,7 +273,11 @@ def train(
                     ev = summarize_records(records)
                     metrics.update(ev)
                     if selfplay:
-                        metrics.update(selfplay_evals(models, pool, cfg, env_kwargs))
+                        sp_metrics, sp_records = selfplay_evals(models, pool, cfg, env_kwargs)
+                        metrics.update(sp_metrics)
+                        for kind, recs in sp_records.items():
+                            save_replays(recs, run.dir / "replays" / kind / f"update_{update:04d}.jsonl")
+                        save_pool(update)
                     for p in range(n_policies):
                         save("latest", p)
                     if run.report(update, ev[OBJECTIVE], prune=prune):
@@ -265,24 +299,50 @@ def train(
                 if done >= start_update:  # whatever happened, keep the latest weights
                     for p in range(n_policies):
                         save("latest", p)
+                    save_pool()
 
     return TrainResult(run.name, run.dir, run.best_value, models[0], models)
 
 
-def selfplay_evals(models: list[ActorCritic], pool: GhostPool, cfg: PPOConfig, env_kwargs: dict | None = None) -> dict[str, float]:
-    """Policy 0 against the live ghost pool (only the ghosts it trains against), and with 2+
-    policies against policy 1's own freshly played ghosts."""
+def selfplay_evals(
+    models: list[ActorCritic], pool: GhostPool, cfg: PPOConfig, env_kwargs: dict | None = None,
+) -> tuple[dict[str, float], dict[str, list]]:
+    """Policy 0 against the live ghost pool (only the ghosts it trains against), against the frozen
+    imports alone if there are any (a fixed yardstick across runs), and with 2+ policies against
+    policy 1's own freshly played ghosts.
+
+    Returns (metrics, {kind: records}) with kind "vs_ghosts", "vs_imported", "h2h_p0_vs_p1"; the
+    records are saved as replays/<kind>/update_XXXX.jsonl (no frames, to keep them small)."""
     env_kwargs = env_kwargs or {}
+    kw = dict(seed=cfg.seed, greedy=cfg.eval_greedy, record_frames=False)
     sources = opponent_sources(0, len(models), cfg.opponents)
-    vs_pool = evaluate(
-        models[0], cfg.eval_episodes, seed=cfg.seed, greedy=cfg.eval_greedy, record_frames=False,
-        env_kwargs={**env_kwargs, "opponent_fn": GhostOpponent(pool, sources)},
-    )
-    out = summarize_records(vs_pool, prefix="eval/vs_ghosts/")
+    records = {"vs_ghosts": evaluate(
+        models[0], cfg.eval_episodes, env_kwargs={**env_kwargs, "opponent_fn": GhostOpponent(pool, sources)}, **kw,
+    )}
+    if pool.count("frozen"):
+        records["vs_imported"] = evaluate(
+            models[0], cfg.eval_episodes,
+            env_kwargs={**env_kwargs, "opponent_fn": GhostOpponent(pool, {IMPORTED_SOURCE}, frozen_prob=1.0)}, **kw,
+        )
     if len(models) > 1:
-        h2h = head_to_head(models[0], models[1], cfg.eval_episodes, seed=cfg.seed, greedy=cfg.eval_greedy, env_kwargs=env_kwargs)
-        out.update(summarize_records(h2h, prefix="eval/h2h_p0_vs_p1/"))
-    return out
+        records["h2h_p0_vs_p1"] = head_to_head(models[0], models[1], cfg.eval_episodes, env_kwargs=env_kwargs, **kw)
+    out: dict[str, float] = {}
+    for kind, recs in records.items():
+        out.update(summarize_records(recs, prefix=f"eval/{kind}/"))
+    return out, records
+
+
+def _restore_pool(pool: GhostPool, saved: Path, cfg: PPOConfig, rng: random.Random, resumed: bool) -> str:
+    """Fill a fresh pool before the first rollout. On resume: the run's own saved pool (frozen
+    imports included). Otherwise: cfg.ghosts_from as frozen ghosts. Returns a log line ("" if none)."""
+    if resumed and saved.exists():
+        _, ghosts = GhostPool.read(saved)
+        n = pool.restore(ghosts)
+        return f"restored {n} ghosts from {saved}"
+    if cfg.ghosts_from:
+        n = import_ghosts(pool, cfg.ghosts_from, rng)
+        return f"imported {n} frozen ghosts from {', '.join(cfg.ghosts_from)}"
+    return ""
 
 
 def _progress_line(update: int, m: dict) -> str:
@@ -302,6 +362,8 @@ def _progress_line(update: int, m: dict) -> str:
         )
     if "eval/vs_ghosts/win_rate" in m:
         parts.append(f"vs ghosts: battles {m['eval/vs_ghosts/battle_win_rate']:.0%}")
+    if "eval/vs_imported/win_rate" in m:
+        parts.append(f"vs imported: battles {m['eval/vs_imported/battle_win_rate']:.0%}")
     if "eval/h2h_p0_vs_p1/win_rate" in m:
         parts.append(f"p0 vs p1: battles {m['eval/h2h_p0_vs_p1/battle_win_rate']:.0%}")
     return " | ".join(parts)

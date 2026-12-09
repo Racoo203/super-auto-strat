@@ -11,7 +11,7 @@ which you manage over SSH from a laptop. Rules and design notes are in [Context.
 | `main.py`, `sap/` | the game: engine (`game.py`, `battle.py`, `pets.py`, `abilities.py`, `items.py`, `perks.py`), CLI, pet data (`sap/data/pets.csv`) |
 | `sap/env/` | Gymnasium env `SuperAutoStrat-v0`: actions, masking, observation, text rendering |
 | `sap/ghosts.py` | ghost pool: snapshots of teams the agents built, used as self-play opponents |
-| `agents/ppo/` | PPO: `train.py` (loop), `run.py` (long run CLI), `tune.py` (Optuna search), `validate.py` (multi-seed recheck), `replay.py` / `watch.py` (inspect play). `agents/ppo/__init__.py` lists every module |
+| `agents/ppo/` | PPO: `train.py` (loop), `run.py` (long run CLI), `tune.py` (Optuna search), `validate.py` (multi-seed recheck), `replay.py` / `watch.py` (inspect play), `analysis.py` / `report.py` (data + HTML report), `datasets.py` / `distill.py` (reuse for training). `agents/ppo/__init__.py` lists every module |
 | `PPO.ipynb` | walkthrough of the PPO code, plus loading and plotting runs |
 | `tests/` | pytest suite (CI runs it on every push: `.github/workflows/ci.yml`) |
 | `Dockerfile`, `compose.yaml`, `Makefile`, `.env.example` | the server stack. `make help` lists the targets |
@@ -29,6 +29,7 @@ which you manage over SSH from a laptop. Rules and design notes are in [Context.
 | SSH from Windows/macOS: keys, `Host sas` alias, tunnels | [docs/remote-access.md](docs/remote-access.md) |
 | watch training: TensorBoard, Optuna dashboard, which metrics matter | [docs/monitoring.md](docs/monitoring.md) |
 | tune hyperparameters, validate the winner, launch the final run | [docs/tuning.md](docs/tuning.md) |
+| see what the agents build (report, ghosts, replays), reuse data to train other models | [docs/analysis.md](docs/analysis.md) |
 
 ## Command cheat sheet
 
@@ -56,6 +57,7 @@ tunnels are set up in [docs/remote-access.md](docs/remote-access.md).
 | `python -m agents.ppo.watch runs/<run> --delay 0.5` | laptop | watch the policy play a fresh game live |
 | `tensorboard --logdir runs` | laptop | training curves at http://localhost:6006 |
 | `optuna-dashboard sqlite:///runs/optuna.db` | laptop | every run as a trial at http://localhost:8080 |
+| `python -m agents.ppo.report runs/<run> [runs/<other>]` | laptop | HTML report: curves, win rate by round, pet meta, action mix, ghost pool |
 
 ### 3. Deploy to the server
 
@@ -110,3 +112,14 @@ tunnels are set up in [docs/remote-access.md](docs/remote-access.md).
 | `scp sas:<repo-dir>/runs/optuna.db runs/` | laptop | copy the Optuna database (all studies) |
 | `python -m agents.ppo.replay runs/<run>` / `python -m agents.ppo.watch runs/<run>` | laptop or server shell | inspect how it plays |
 | `PPO.ipynb`: `load_runs()`, `load_metrics("runs/<run>")` | laptop | compare runs and plot curves as DataFrames |
+| `make report NAME=<run>` | server | `runs/<run>/report.html`; then `scp sas:<repo-dir>/runs/<run>/report.html .` |
+
+### 8. Reuse data for training
+
+| Command | Where | What it does |
+|---|---|---|
+| `python -m agents.ppo.run --name <new> --ghosts-from runs/<old>` | laptop or server | train against an older run's saved ghosts (frozen), with `eval/vs_imported/*` as a fixed benchmark |
+| `python -m agents.ppo.distill --teacher runs/<run>/checkpoints/best.pt --name <student> --hidden 512 256` | laptop or server | distill a trained policy into a new network |
+| `python -m agents.ppo.run --name <ft> --init-from <ckpt>` | laptop or server | warm-start PPO from a checkpoint (weights only) |
+| `python -m agents.ppo.run ... --log-rollouts-every 10` | laptop or server | also keep raw rollouts for offline RL |
+| `python -m agents.ppo.datasets battles runs/<run> --simulate 20000 -o battles.csv.gz` | laptop or server | one row per battle, for battle-outcome models |

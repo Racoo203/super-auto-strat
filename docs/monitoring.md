@@ -26,6 +26,7 @@ and an `EVAL` line at each evaluation, `EVAL win 98% battles 81% ...`.
 | `eval/invalid_rate` | share of masked-out actions attempted. Should stay ~0 |
 | `eval/vs_ghosts/battle_win_rate` | vs the live self-play pool. Tends toward ~50% by design (it's playing itself), so a flat line is fine |
 | `eval/h2h_p0_vs_p1/*` | with `n_policies` > 1: policy 0 vs policy 1's ghosts |
+| `eval/vs_imported/battle_win_rate` | with `--ghosts-from`: vs the frozen imported ghosts only. A fixed benchmark, comparable across runs that import the same pool |
 | `train/*` | self-play games: drift toward 50%, so they say little about strength |
 | `loss/entropy` | falls slowly. A collapse to ~0 early means the policy stopped exploring (raise `entropy_coef`) |
 | `loss/approx_kl`, `loss/clip_frac` | step size. Persistently high KL (≫ 0.02) or clip_frac (> 0.3) means updates are too big (lower `lr` / `n_epochs`) |

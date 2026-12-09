@@ -13,7 +13,7 @@ RUN := $(COMPOSE) run --rm --no-deps
 
 .DEFAULT_GOAL := help
 .PHONY: help check build test gpu smoke up down stop restart logs ps shell backup \
-        tune tune-logs tune-stop validate validate-logs validate-stop
+        tune tune-logs tune-stop validate validate-logs validate-stop report
 
 help:  ## list targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -81,6 +81,10 @@ backup:  ## archive runs/ (checkpoints, metrics, optuna.db) to backups/
 	mkdir -p backups
 	tar czf backups/runs-$$(date +%Y%m%d-%H%M%S).tar.gz runs
 	@ls -lh backups | tail -3
+
+report: build  ## HTML report of run NAME (default RUN_NAME) -> runs/<run>/report.html
+	@test -n "$(or $(NAME),$(RUN_NAME))" || { echo "usage: make report NAME=<run>"; exit 1; }
+	$(RUN) train python -m agents.ppo.report runs/$(or $(NAME),$(RUN_NAME))
 
 tune: build  ## hyperparameter search in the background (study ppo-tune; TUNE_ARGS in .env)
 	$(require_idle)

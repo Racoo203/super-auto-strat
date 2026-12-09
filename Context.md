@@ -251,3 +251,10 @@ a frozen copy of a team some player had at round r. So K agents need no lockstep
   toward 50%); `eval/vs_ghosts/*` against the live pool; `eval/h2h_p0_vs_p1/*` policy 0 against
   policy 1's ghosts (`evaluate.head_to_head`). Against an equal opponent whole games are rarely won,
   so watch `battle_win_rate` there (50% = even).
+- **Persistence**: `GhostPool.save` / `load` write the pool as JSON lines (teams via
+  `sap/serialize.py`). Training saves `ghosts/latest.jsonl` at each eval and on exit, and restores it
+  on resume. A third per-round group, **frozen**, holds ghosts imported from other runs
+  (`--ghosts-from`, tagged `IMPORTED_SOURCE = -2`, never evicted, drawn with `ghost_frozen_prob`
+  and always allowed by `opponent_sources`). With frozen ghosts present, `eval/vs_imported/*` plays
+  policy 0 against them alone: a fixed benchmark across runs. Analysis and reuse of all this data:
+  docs/analysis.md.

@@ -52,3 +52,19 @@ class ActorCritic(nn.Module):
         dist, value = self.distribution(obs, action_mask)
         action = dist.sample()
         return action, dist.log_prob(action), value
+
+
+# Architectures by PPOConfig.arch. A new one only needs a constructor
+# `(n_states, n_actions, cfg) -> nn.Module` exposing forward(obs) -> (logits, value),
+# distribution(obs, mask) and act(obs, mask) like ActorCritic (subclassing it is the easy way).
+ARCHS = {
+    "mlp": lambda n_states, n_actions, cfg: ActorCritic(n_states, n_actions, hidden=tuple(cfg.hidden)),
+}
+
+
+def build_model(cfg, n_states: int, n_actions: int) -> nn.Module:
+    """The network `cfg.arch` names (default "mlp" = ActorCritic with `cfg.hidden`)."""
+    arch = getattr(cfg, "arch", "mlp") or "mlp"
+    if arch not in ARCHS:
+        raise ValueError(f"unknown arch {arch!r}; known: {sorted(ARCHS)}")
+    return ARCHS[arch](n_states, n_actions, cfg)

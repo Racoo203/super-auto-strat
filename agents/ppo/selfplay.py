@@ -11,16 +11,32 @@ Traffic is two vector-env calls per update (the pool is pickled once per env pro
 """
 
 import random
+from pathlib import Path
 
 import numpy as np
 
-from sap.ghosts import RANDOM_SOURCE, Ghost, GhostOpponent, GhostPool
+from sap.ghosts import IMPORTED_SOURCE, RANDOM_SOURCE, Ghost, GhostOpponent, GhostPool
 
 from .config import PPOConfig
 
 
 def make_pool(cfg: PPOConfig) -> GhostPool:
     return GhostPool(cfg.ghost_recent, cfg.ghost_history)
+
+
+def ghost_file(path: str | Path) -> Path:
+    """A saved pool: the file itself, or a run directory's ghosts/latest.jsonl."""
+    path = Path(path)
+    if path.is_dir():
+        path = path / "ghosts" / "latest.jsonl"
+    if not path.exists():
+        raise FileNotFoundError(f"no saved ghost pool at {path}")
+    return path
+
+
+def import_ghosts(pool: GhostPool, paths, rng: random.Random) -> int:
+    """Load every saved pool in `paths` (files or run dirs) into `pool` as frozen ghosts."""
+    return sum(pool.import_frozen(ghost_file(p), rng) for p in paths)
 
 
 def harvest(envs, seat_policy: np.ndarray, pool: GhostPool, rng: random.Random) -> int:
@@ -31,11 +47,12 @@ def harvest(envs, seat_policy: np.ndarray, pool: GhostPool, rng: random.Random) 
 
 
 def opponent_sources(policy: int, n_policies: int, opponents: str) -> set[int] | None:
-    """Whose ghosts a seat of `policy` may fight (None = anyone)."""
+    """Whose ghosts a seat of `policy` may fight (None = anyone). Imported (frozen) ghosts are
+    always allowed: they belong to no policy of this run."""
     if n_policies == 1 or opponents == "all":
         return None
     if opponents == "others":
-        return set(range(n_policies)) - {policy}
+        return set(range(n_policies)) - {policy} | {IMPORTED_SOURCE}
     raise ValueError(f"opponents must be 'others' or 'all', not {opponents!r}")
 
 
@@ -47,6 +64,7 @@ def push_opponents(envs, seat_policy: np.ndarray, pool: GhostPool, cfg: PPOConfi
         GhostOpponent(
             pool, opponent_sources(int(p), n_policies, cfg.opponents),
             history_prob=cfg.ghost_history_prob, random_prob=cfg.random_opponent_prob,
+            frozen_prob=cfg.ghost_frozen_prob if pool.count("frozen") else 0.0,
         )
         for p in seat_policy
     ]

@@ -51,6 +51,12 @@ python -m agents.ppo.run --help                                     # all flags
 | `--checkpoint-every` | `checkpoint_every` | 50 |
 | `--keep-checkpoints` | `keep_checkpoints` (numbered checkpoints kept, 0 = all) | 3 |
 | `--runs-dir` | `runs_dir` | runs |
+| `--hidden N [N ...]` | `hidden` (trunk layer sizes) | 2048 1024 512, or the `--init-from` checkpoint's |
+| `--arch` | `arch` (`network.ARCHS` key) | mlp |
+| `--init-from CKPT` | `init_from`: start every policy from these weights (fresh optimizer, update 0). Ignored when `--resume` finds a checkpoint | – |
+| `--ghosts-from RUN\|FILE` | `ghosts_from`: a saved ghost pool loaded as frozen opponents (repeatable) | – |
+| `--ghost-frozen-prob` | `ghost_frozen_prob`: chance an opponent is one of those frozen ghosts | 0.2 |
+| `--log-rollouts-every K` | `log_rollouts_every`: keep every K-th rollout as `rollouts/update_XXXX.npz` (0 = never) | 0 |
 | `--from-trial STUDY:N` | the tuned params (`lr, entropy_coef, clip_eps, gae_lambda, n_epochs`) of Optuna trial N | – |
 | `--params-json JSON\|FILE` | any `PPOConfig` fields, inline (`'{"lr": 1e-4}'`) or from a `.json` file | – |
 | `--storage` | Optuna storage `--from-trial` reads | `sqlite:///<runs-dir>/optuna.db` |
@@ -76,7 +82,14 @@ runs/
     config.json                 the PPOConfig
     metrics.jsonl               one JSON line per update
     tb/                         TensorBoard event files
-    replays/update_XXXX.jsonl   the evaluation games, every decision recorded
+    replays/update_XXXX.jsonl   the evaluation games vs random teams, every decision + frame recorded
+    replays/vs_ghosts/          the same evals vs the live ghost pool (no frames)
+    replays/vs_imported/        ... vs the frozen --ghosts-from ghosts, when there are any
+    replays/h2h_p0_vs_p1/       ... policy 0 vs policy 1's ghosts, with n_policies > 1
+    ghosts/latest.jsonl         the self-play ghost pool (each eval + on exit; restored by --resume)
+    ghosts/update_XXXX.jsonl    a snapshot of the pool at each eval
+    rollouts/update_XXXX.npz    with --log-rollouts-every: raw PPO rollouts (agents/ppo/datasets.py)
+    report.html                 written by `python -m agents.ppo.report runs/<run>`
     checkpoints/
       latest.pt                 newest weights + optimizer (each eval and on exit)
       best.pt                   weights at the best eval/battle_win_rate so far
@@ -96,7 +109,10 @@ Logged metrics are listed in the `agents/ppo/train.py` docstring. Which ones to 
   (Ctrl+C, SIGTERM, a crash) is redone on resume, not skipped.
 - `latest.pt` is written at every evaluation and on exit. After a hard kill (power cut, OOM-kill)
   you lose up to `eval_every` updates.
-- Not persisted: the self-play ghost pool (rebuilt within a few updates) and the RNG state.
+- The self-play ghost pool is restored from `ghosts/latest.jsonl` ("restored N ghosts" in the log),
+  frozen `--ghosts-from` imports included, so they aren't imported twice. After a hard kill it is
+  the pool of the last eval. Runs from before pools were saved rebuild theirs within a few updates.
+- Not persisted: the RNG state.
 - Writes append to the same `runs/<name>/` directory. Each launch opens a **new** Optuna trial,
   because Optuna can't resume a trial. One long run with restarts shows up as several trials.
 - Hyperparameter flags are re-read on every launch. Keep them the same for the whole run. To change
@@ -115,7 +131,8 @@ Logged metrics are listed in the `agents/ppo/train.py` docstring. Which ones to 
 | How does it play now? | `python -m agents.ppo.watch runs/<run> --delay 0.5` plays a fresh game: board, last battle, top actions with V(s). Options: `--greedy`, `--episodes N`, `--seed S`, `--battles-only`, `--no-clear` |
 | Against another policy? | `python -m agents.ppo.watch runs/<run> --vs runs/duel/checkpoints/latest_p1.pt` fights that policy's ghosts |
 | An untrained baseline? | `python -m agents.ppo.watch --random` |
-| Who beats whom? | TensorBoard `eval/vs_ghosts/*`, `eval/h2h_p0_vs_p1/*`. In code: `head_to_head(model_a, model_b, 20)` |
+| Who beats whom? | TensorBoard `eval/vs_ghosts/*`, `eval/h2h_p0_vs_p1/*`, `eval/vs_imported/*`. In code: `head_to_head(model_a, model_b, 20)` |
+| What does it build, and how does that change? | `python -m agents.ppo.report runs/<run>`: one HTML page, see [analysis.md](analysis.md) |
 
 On the server, run these inside `make shell`. Or copy the run to the laptop first:
 `scp -r sas:<repo-dir>/runs/<run> runs/`.

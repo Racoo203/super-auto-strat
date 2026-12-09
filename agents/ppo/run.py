@@ -5,6 +5,9 @@ unattended and be resumed if it's interrupted (crash, OOM, laptop sleep, closed 
     python -m agents.ppo.run --name final --updates 5000 --resume   # after a crash/interrupt
     python -m agents.ppo.run --name final --updates 5000 --from-trial ppo-tune:7   # tuned params
     python -m agents.ppo.run --name final --params-json '{"lr": 1e-4, "n_epochs": 6}'
+    python -m agents.ppo.run --name next --ghosts-from runs/final          # start vs final's ghosts
+    python -m agents.ppo.run --name ft --init-from runs/student/checkpoints/best.pt  # warm start
+    python -m agents.ppo.run --name logged --log-rollouts-every 10         # keep rollouts on disk
 
 Everything it writes goes to runs/<name>/ (see train.py's module docstring for the layout).
 
@@ -48,6 +51,10 @@ CONFIG_FLAGS = {
     "--eval-episodes": ("eval_episodes", int),
     "--checkpoint-every": ("checkpoint_every", int),
     "--keep-checkpoints": ("keep_checkpoints", int),
+    "--ghost-frozen-prob": ("ghost_frozen_prob", float),
+    "--log-rollouts-every": ("log_rollouts_every", int),
+    "--arch": ("arch", str),
+    "--init-from": ("init_from", str),
 }
 
 
@@ -58,6 +65,10 @@ def parser() -> argparse.ArgumentParser:
     for flag, (field, typ) in CONFIG_FLAGS.items():
         ap.add_argument(flag, type=typ, default=None, help=f"PPOConfig.{field} (default {getattr(PPOConfig, field)})")
     ap.add_argument("--opponent", choices=["ghosts", "random"], default=None, help=f"default {PPOConfig.opponent}")
+    ap.add_argument("--hidden", type=int, nargs="+", default=None, metavar="N",
+                    help=f"trunk layer sizes (default {' '.join(map(str, PPOConfig.hidden))}; with --init-from: the checkpoint's)")
+    ap.add_argument("--ghosts-from", action="append", default=None, metavar="RUN|FILE",
+                    help="load a saved ghost pool (run dir or ghosts/*.jsonl) as frozen opponents; repeatable")
     ap.add_argument("--runs-dir", default=None, help=f"default {PPOConfig.runs_dir}")
     ap.add_argument("--from-trial", metavar="STUDY:NUMBER", help="use the tuned params of this Optuna trial, e.g. ppo-tune:7")
     ap.add_argument("--params-json", metavar="JSON|FILE", help="PPOConfig fields as inline JSON or a .json file")
@@ -102,12 +113,23 @@ def json_params(spec: str) -> dict:
     return params
 
 
+def checkpoint_network(path: str) -> dict:
+    """The arch and hidden sizes a checkpoint was trained with, so --init-from builds a network
+    its weights fit."""
+    if not Path(path).exists():
+        raise SystemExit(f"--init-from: no checkpoint at {path}")
+    cfg = torch.load(path, map_location="cpu", weights_only=False).get("cfg", {})
+    return {k: cfg[k] for k in ("arch", "hidden") if k in cfg}
+
+
 def build_config(args: argparse.Namespace) -> PPOConfig:
-    """Defaults < --from-trial < --params-json < explicit flags."""
+    """Defaults < the --init-from checkpoint's network < --from-trial < --params-json < explicit flags."""
     from .experiments import default_storage
 
     runs_dir = args.runs_dir or PPOConfig.runs_dir
     values: dict = {}
+    if args.init_from:
+        values.update(checkpoint_network(args.init_from))
     if args.from_trial:
         values.update(trial_params(args.from_trial, args.storage or default_storage(runs_dir)))
     if args.params_json:
@@ -118,6 +140,10 @@ def build_config(args: argparse.Namespace) -> PPOConfig:
             values[field] = v
     if args.opponent is not None:
         values["opponent"] = args.opponent
+    if args.hidden is not None:
+        values["hidden"] = tuple(args.hidden)
+    if args.ghosts_from:
+        values["ghosts_from"] = tuple(args.ghosts_from)
     if args.runs_dir is not None:
         values["runs_dir"] = args.runs_dir
     return PPOConfig.from_dict({**PPOConfig().to_dict(), **values})

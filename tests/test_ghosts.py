@@ -8,7 +8,7 @@ import pytest
 
 from sap.battle import Outcome
 from sap.game import Game
-from sap.ghosts import RANDOM_SOURCE, Ghost, GhostOpponent, GhostPool
+from sap.ghosts import IMPORTED_SOURCE, RANDOM_SOURCE, Ghost, GhostOpponent, GhostPool
 from sap.pets import Pet, make_pet
 from sap.team import Team
 
@@ -180,7 +180,7 @@ def test_vector_env_harvest_and_push_opponents():
 
     push_opponents(envs, seats, pool, PPOConfig(n_policies=2, opponents="others", random_opponent_prob=0.0))
     fns = [e.unwrapped.opponent_fn for e in envs.envs]  # get_attr would call them
-    assert [f.sources for f in fns] == [{1}, {0}]
+    assert [f.sources for f in fns] == [{1, IMPORTED_SOURCE}, {0, IMPORTED_SOURCE}]  # + frozen imports
     _, _, _, _, info = envs.step(np.array([END_TURN, END_TURN]))
     assert list(info["opponent_source"]) == [1, 0]  # each seat fought the other policy's ghost
     envs.close()

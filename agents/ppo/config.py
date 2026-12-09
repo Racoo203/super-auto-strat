@@ -31,8 +31,10 @@ class PPOConfig:
 
     n_updates: int = 1000
 
-    # --- network ---
+    # --- network (agents/ppo/network.py: build_model) ---
+    arch: str = "mlp"           # network.ARCHS key; "mlp" = ActorCritic
     hidden: tuple[int, ...] = (2048, 1024, 512)  # trunk layer sizes of ActorCritic
+    init_from: str = ""         # checkpoint whose weights start every policy (fresh optimizer, update 0)
 
     # --- opponents / self-play (agents/ppo/selfplay.py, sap/ghosts.py) ---
     opponent: str = "ghosts"     # "ghosts": fight teams the policies built (self-play); "random": random teams
@@ -42,6 +44,9 @@ class PPOConfig:
     ghost_history: int = 64      # older ghosts kept per round (reservoir: a league of past policies)
     ghost_history_prob: float = 0.2    # chance an opponent comes from the older reservoir
     random_opponent_prob: float = 0.05  # chance of a random team anyway (a fixed reference point)
+    # saved ghost pools (run dirs or ghosts/*.jsonl) loaded as frozen, never-evicted opponents
+    ghosts_from: tuple[str, ...] = ()
+    ghost_frozen_prob: float = 0.2     # chance an opponent comes from those frozen imports (if any)
 
     # --- tracking / evaluation (agents/ppo/train.py) ---
     seed: int = 0
@@ -52,7 +57,9 @@ class PPOConfig:
     eval_greedy: bool = False   # evaluate with argmax actions instead of sampling
     checkpoint_every: int = 50  # updates between numbered checkpoints (latest.pt: each eval + at the end)
     keep_checkpoints: int = 3  # numbered update_XXXX.pt kept per policy (0 = keep all)
-    runs_dir: str = "runs"      # runs/<run name>/{checkpoints,replays,tb,metrics.jsonl}
+    runs_dir: str = "runs"      # runs/<run name>/{checkpoints,replays,ghosts,rollouts,tb,metrics.jsonl}
+    # --- data kept for later training (agents/ppo/datasets.py) ---
+    log_rollouts_every: int = 0  # every k-th update's rollout -> rollouts/update_XXXX.npz (0 = never)
 
     @property
     def batch_size(self) -> int:
@@ -64,8 +71,9 @@ class PPOConfig:
     @classmethod
     def from_dict(cls, d: dict) -> "PPOConfig":
         known = {k: v for k, v in d.items() if k in cls.__dataclass_fields__}
-        if "hidden" in known:
-            known["hidden"] = tuple(known["hidden"])
+        for key in ("hidden", "ghosts_from"):
+            if key in known:
+                known[key] = tuple(known[key])
         return cls(**known)
 
 

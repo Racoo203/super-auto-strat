@@ -27,6 +27,7 @@ from sap.battle import Outcome
 from sap.errors import ActionError
 from sap.game import Game
 from sap.ghosts import RANDOM_SOURCE
+from sap.serialize import team_to_dict
 from sap.team import Team
 
 from .actions import ACTIONS, apply_action, describe_action
@@ -134,9 +135,11 @@ class SapEnv(gym.Env):
         opponent = self.opponent_fn(self.game) if self.opponent_fn else self.game.make_opponent()
         source = getattr(self.opponent_fn, "last_source", RANDOM_SOURCE)
         opponent_str = str(opponent)
+        opponent_team = team_to_dict(opponent)
         round_ = self.game.round
         team = self.game.finish_shop()
         self.snapshots.append((round_, team.copy()))  # this team becomes a ghost for others
+        team_dict = team_to_dict(team)  # before the battle: what actually lined up
         result = self.game.play_battle(opponent)
         self.game.record_result(result)
         self.shop_actions = 0
@@ -146,7 +149,9 @@ class SapEnv(gym.Env):
         info["opponent_source"] = source
         info["battle_record"] = {
             "outcome": result.outcome.value, "opponent": opponent_str, "log": result.log,
-            "opponent_source": source,
+            "opponent_source": source, "round": round_,
+            # structured copies (sap/serialize.py) for analysis and datasets
+            "team": team_dict, "opponent_team": opponent_team,
         }
         return self.rewards[result.outcome]
 

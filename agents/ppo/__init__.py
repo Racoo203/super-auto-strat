@@ -19,15 +19,22 @@ Training and observability:
   evaluate.py     play_episode / evaluate: full games with every decision recorded (replays);
                   ghosts_from / head_to_head: one policy against another's ghosts
   replay.py       summarize / step through recorded games   (python -m agents.ppo.replay)
+  analysis.py     replays + ghost pools as DataFrames (games, battles, pets, actions, ghosts)
+  report.py       one HTML page per run / comparison         (python -m agents.ppo.report)
   watch.py        watch a policy play live, as text          (python -m agents.ppo.watch)
   tune.py         Optuna hyperparameter search               (python -m agents.ppo.tune)
   validate.py     rerun the top tuning trials with more seeds (python -m agents.ppo.validate)
   run.py          one long run from a terminal, resumable    (python -m agents.ppo.run)
+
+Reusing collected data:
+
+  datasets.py     logged rollouts (.npz) + battle table export (python -m agents.ppo.datasets)
+  distill.py      teacher checkpoint -> new network          (python -m agents.ppo.distill)
 """
 
 from .advantages import compute_gae
 from .buffer import RolloutBuffer
-from .checkpoints import load_checkpoint, prune_checkpoints, save_checkpoint
+from .checkpoints import load_checkpoint, load_weights, prune_checkpoints, save_checkpoint
 from .config import PPOConfig, get_device
 from .envs import make_vec_env
 from .evaluate import (
@@ -35,7 +42,7 @@ from .evaluate import (
 )
 from .experiments import Run, load_metrics, load_runs
 from .losses import entropy_bonus, ppo_clip_loss, value_loss
-from .network import ActorCritic
+from .network import ARCHS, ActorCritic, build_model
 from .policies import PolicySet, seat_policies
 from .rollout import collect_rollout
 from .selfplay import harvest, make_pool, push_opponents
@@ -43,10 +50,10 @@ from .tracking import EpisodeStats, EpisodeTracker
 from .train import TrainResult, ppo_update, train
 
 __all__ = [
-    "ActorCritic", "EpisodeRecord", "EpisodeStats", "EpisodeTracker", "PPOConfig", "PolicySet",
+    "ARCHS", "ActorCritic", "EpisodeRecord", "EpisodeStats", "EpisodeTracker", "PPOConfig", "PolicySet",
     "RolloutBuffer", "Run", "TrainResult", "collect_rollout", "compute_gae", "entropy_bonus",
-    "evaluate", "get_device", "ghosts_from", "harvest", "head_to_head", "load_checkpoint",
-    "load_metrics", "load_replays", "load_runs", "make_pool", "make_vec_env", "play_episode",
+    "build_model", "evaluate", "get_device", "ghosts_from", "harvest", "head_to_head", "load_checkpoint",
+    "load_metrics", "load_replays", "load_runs", "load_weights", "make_pool", "make_vec_env", "play_episode",
     "ppo_clip_loss", "ppo_update", "prune_checkpoints", "push_opponents", "save_checkpoint",
     "save_replays", "seat_policies", "train", "value_loss",
 ]
