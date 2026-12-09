@@ -27,5 +27,9 @@ Status values: **Open** (the engine still differs), **Fixed** (fixed, with the P
 - A fix closes a row (status **Fixed**, with the branch) and removes its xfail marker.
 - Any rule change makes old checkpoints and ghost pools measure a different game. Record it here
   and in [game-rules.md](game-rules.md).
+- Any change to `sap/data/pets.csv`, items (`sap/items.py`), perks (`sap/perks.py`), ability
+  behaviour or `sap/config.py` needs an `ENGINE_VERSION` bump in `sap/version.py`. Training then
+  refuses older checkpoints and ghost pools unless `--allow-engine-mismatch` is passed
+  ([architecture.md](architecture.md#engine-version)).
 
 See [roadmap.md](roadmap.md) for the order of these branches.

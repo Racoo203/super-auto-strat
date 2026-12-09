@@ -16,7 +16,7 @@ self-play that
 
 ## Decision
 
-Opponents are ghosts drawn from a `GhostPool` keyed by round (`sap/ghosts.py:81`). Each round
+Opponents are ghosts drawn from a `GhostPool` keyed by round (`sap/ghosts.py:84`). Each round
 holds three groups (`sap/ghosts.py:11`–`14`):
 
 - `recent`: a FIFO of the newest teams;
@@ -26,12 +26,12 @@ holds three groups (`sap/ghosts.py:11`–`14`):
 
 Once per update, after the rollout, every team that fought is harvested into the pool, tagged
 with the policy that built it. Then every seat gets a new `GhostOpponent` over the updated pool
-(`agents/ppo/selfplay.py:1`–`10`, `agents/ppo/train.py:246`–`248`). Opponents are therefore
+(`agents/ppo/selfplay.py:1`–`10`, `agents/ppo/train.py:250`–`252`). Opponents are therefore
 at most one update old. When no ghost exists for a round, or with probability
-`random_opponent_prob`, a seat fights a random team (`sap/ghosts.py:240`). With `n_policies > 1`
+`random_opponent_prob`, a seat fights a random team (`sap/ghosts.py:249`). With `n_policies > 1`
 and `opponents="others"`, a policy only meets other policies' ghosts and the imports
-(`agents/ppo/selfplay.py:49`). The pool is pure data and pickles, so vector-env workers get a copy
-(`sap/ghosts.py:19`). It is saved to `ghosts/*.jsonl` and restored on resume.
+(`agents/ppo/selfplay.py:50`). The pool is pure data and pickles, so vector-env workers get a copy
+(`sap/ghosts.py:21`). It is saved to `ghosts/*.jsonl` and restored on resume.
 
 ## Consequences
 

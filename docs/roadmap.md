@@ -11,7 +11,6 @@ learns rules that don't exist ([fidelity.md](fidelity.md)).
 
 | Branch | What it does | Depends on |
 |---|---|---|
-| [`engine/version-stamp`](plans/engine-version-stamp.md) | stamp an engine version and fingerprint into checkpoints and ghost pools; refuse to mix them silently | none |
 | [`engine/parity-reference`](plans/engine-parity-reference.md) | a pinned Turtle Pack reference from the wiki and parity tests, with each known mismatch as a strict xfail | version stamp |
 | [`engine/turtle-fidelity`](plans/engine-turtle-fidelity.md) | fix the deviations in [fidelity.md](fidelity.md) (Sloth, foods, lives, pet values). Old checkpoints stop loading | parity reference |
 | [`engine/level-up-choice`](plans/engine-level-up-choice.md) *(optional)* | the level-up choice of two pets; changes the action space | Turtle fidelity |
@@ -39,3 +38,8 @@ Replace "battle win rate vs random teams" with fixed, reproducible yardsticks.
 
 The documentation pages on the project's state ([metrics.md](metrics.md), [fidelity.md](fidelity.md), this
 roadmap, and the [decision records](decisions/README.md)): branch `docs/state-pages`.
+
+The engine version stamp: checkpoints, ghost pools and Optuna trials record `ENGINE_VERSION` and a
+fingerprint of the game data, and training refuses to mix engines unless `--allow-engine-mismatch`
+([architecture.md](architecture.md#engine-version)): branch
+[`engine/version-stamp`](plans/engine-version-stamp.md).

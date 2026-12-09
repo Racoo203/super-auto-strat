@@ -193,6 +193,35 @@ so self-play needs no lobby or lockstep.
 - The pool is saved as JSON lines (`ghosts/latest.jsonl`) at each eval and on exit, and restored by
   `--resume`. `--ghosts-from` imports another run's pool as *frozen* ghosts.
 
+### Engine version
+
+A checkpoint or ghost pool only means something under the rules it was made with. `sap/version.py`
+holds `ENGINE_VERSION` and `engine_fingerprint()`, a 12-character hash of `sap/data/pets.csv`
+(line endings normalised), the `ITEM_POOL` and `PERKS` definitions and the constants in
+`sap/config.py`.
+
+| Where | What is stored |
+|---|---|
+| ghost pool header (`GhostPool.save`) | `engine_version`, `engine_fingerprint` |
+| checkpoint (`save_checkpoint`) | `engine_version`, `engine_fingerprint` |
+| Optuna trial (`experiments.Run`) | user attrs `engine_version`, `engine_fingerprint` |
+
+`sap.version.check_engine` runs in `GhostPool.load`, `GhostPool.import_frozen`, `load_weights`
+and on `--resume` (each `latest*.pt` and `ghosts/latest.jsonl`), so it covers `--resume`,
+`--init-from` and `--ghosts-from`:
+
+- same version and fingerprint: loads silently;
+- different version or fingerprint: raises `EngineMismatchError`, unless
+  `--allow-engine-mismatch` (`PPOConfig.allow_engine_mismatch`) turns it into a warning;
+- no stamp (saved before versioning): loads with a warning.
+
+`GhostPool.read` and `load_checkpoint` don't check: they back the inspection tools (`watch`,
+`replay`, `analysis`, `datasets`, a distillation teacher).
+
+**Rule: any change to `pets.csv`, items, perks or `sap/config.py` needs an `ENGINE_VERSION` bump.**
+The fingerprint catches data edits even without a bump, but not ability code: a change to how an
+ability behaves in `sap/abilities.py` needs a bump too.
+
 ### Tooling around the loop
 
 | Module | Responsibility | Command |
@@ -266,6 +295,7 @@ Details of each file: [training.md](training.md#what-a-run-writes) and
 | add a hyperparameter | a field in `PPOConfig`; a flag in `run.py` if you want it on the command line |
 | log a new metric | add it to the `metrics` dict in `train.py`; it goes to TensorBoard and `metrics.jsonl` |
 
-After changing rules, the action space or the observation: run the tests
-(`python -m pytest`), and start a **new** run name. Old checkpoints and curves were made under the
+After changing rules, the action space or the observation: bump `ENGINE_VERSION` in
+`sap/version.py` (see [Engine version](#engine-version)), run the tests (`python -m pytest`), and
+start a **new** run name. Old checkpoints and curves were made under the
 old rules and can't be continued or compared.
