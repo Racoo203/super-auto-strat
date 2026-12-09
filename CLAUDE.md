@@ -28,7 +28,7 @@ These rules apply to every task in this repo. They override defaults.
 - `<base>` is `main`, unless the branch depends on a branch that is not merged yet (see the
   "Depends on" column in `docs/plans/pr-plan.md`): then build on top of that branch. The user
   merges the pull requests later, in order.
-- Run Python through the conda env: `conda run -n quant python -m pytest -q` from the worktree.
+- Run Python through uv: `uv run python -m pytest -q` from the worktree.
 
 ## 3. Commits
 
