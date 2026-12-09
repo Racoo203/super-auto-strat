@@ -202,3 +202,50 @@ def test_normalize_advantage_shrinks_the_policy_loss_toward_zero_mean():
                       PPOConfig(n_epochs=1, minibatch_size=4, normalize_advantage=False))
 
     assert abs(normalized["loss/policy"]) < abs(raw["loss/policy"])
+
+
+# --- engine version stamp on checkpoints ------------------------------------------
+def _checkpoint(tmp_path, **changes):
+    """A small saved checkpoint, its engine keys edited (a value of None drops the key)."""
+    from agents.ppo import save_checkpoint
+
+    path = save_checkpoint(tmp_path / "c.pt", small_model(), None, PPOConfig(hidden=(16,)), update=0)
+    ckpt = torch.load(path, weights_only=False)
+    for k, v in changes.items():
+        if v is None:
+            ckpt.pop(k, None)
+        else:
+            ckpt[k] = v
+    torch.save(ckpt, path)
+    return path
+
+
+def test_checkpoint_carries_the_engine_stamp_and_warm_starts(tmp_path, recwarn):
+    from agents.ppo import load_weights
+    from sap.version import EngineVersionWarning, engine_stamp
+
+    path = _checkpoint(tmp_path)
+    ckpt = load_weights(path, [ActorCritic(N_STATES, N_ACTIONS, hidden=(16,))], device="cpu")
+    assert {k: ckpt[k] for k in engine_stamp()} == engine_stamp()
+    assert not [w for w in recwarn if issubclass(w.category, EngineVersionWarning)]
+
+
+def test_checkpoint_from_another_engine_is_refused_unless_allowed(tmp_path):
+    from agents.ppo import load_weights
+    from sap.version import ENGINE_VERSION, EngineMismatchError, EngineVersionWarning
+
+    path = _checkpoint(tmp_path, engine_version=ENGINE_VERSION + 1)
+    model = ActorCritic(N_STATES, N_ACTIONS, hidden=(16,))
+    with pytest.raises(EngineMismatchError):
+        load_weights(path, [model], device="cpu")
+    with pytest.warns(EngineVersionWarning):
+        load_weights(path, [model], device="cpu", allow_engine_mismatch=True)
+
+
+def test_checkpoint_without_an_engine_stamp_loads_with_a_warning(tmp_path):
+    from agents.ppo import load_weights
+    from sap.version import EngineVersionWarning
+
+    path = _checkpoint(tmp_path, engine_version=None, engine_fingerprint=None)
+    with pytest.warns(EngineVersionWarning, match="before engine versioning"):
+        load_weights(path, [ActorCritic(N_STATES, N_ACTIONS, hidden=(16,))], device="cpu")
