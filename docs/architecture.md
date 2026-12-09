@@ -1,0 +1,271 @@
+# How the code fits together
+
+[← Documentation home](../README.md#documentation)
+
+This page explains how the system works, from one pet attack up to a full training run on the
+server. Read it once before changing code. The other guides tell you how to *use* each part; this
+one tells you how the parts *connect*.
+
+Unfamiliar words (ghost, seat, update, trial…) are defined in the [glossary](glossary.md).
+
+## The four layers
+
+```
+┌──────────────────────────────────────────────────────────────────────────┐
+│ 4. Operations   Docker, Makefile, compose.yaml, dashboards, deploy/      │  runs it on the GPU server
+├──────────────────────────────────────────────────────────────────────────┤
+│ 3. Agent        agents/ppo/   PPO, self-play, evaluation, tools          │  learns to play
+├──────────────────────────────────────────────────────────────────────────┤
+│ 2. Environment  sap/env/      Gymnasium wrapper: actions, mask, obs      │  turns the game into numbers
+├──────────────────────────────────────────────────────────────────────────┤
+│ 1. Game engine  sap/          rules, shop, battle, abilities             │  the game itself, no I/O
+└──────────────────────────────────────────────────────────────────────────┘
+       ▲ main.py + sap/cli.py let a human play layer 1 directly
+```
+
+Each layer only depends on the ones below it. The engine knows nothing about RL. The environment
+knows nothing about PPO. That is why you can play the game in a terminal, plug the env into another
+RL library (e.g. sb3-contrib's `MaskablePPO`), or swap the network without touching the rules.
+
+## Layer 1: the game engine (`sap/`)
+
+A pure-Python model of the game. Rules are in [game-rules.md](game-rules.md).
+
+| Module | Responsibility |
+|---|---|
+| `config.py` | every balance constant: lives, credits, costs, team size, slot schedule, tier unlocks |
+| `game.py` | `Game`: the state machine (lives, wins, round, stage) and the action API the CLI and env call |
+| `store.py` | `Store`: shop slots, credits, buy / sell / reroll / freeze / stack |
+| `team.py` | `Team`: an ordered roster of up to 5 pets |
+| `pets.py` | `Pet`, `PET_POOL` (loaded from `data/pets.csv`), levelling and xp |
+| `items.py`, `perks.py` | food (eaten for an effect) and perks (held by a pet) |
+| `events.py` | the ability system: `Trigger`, `Event`, `Context`, the `@ability` registry, the event queue |
+| `abilities.py` | one decorated function per pet ability (all 61 Turtle Pack pets) |
+| `battle.py` | `fight(team_a, team_b)`: simultaneous strikes on copies of both teams → `BattleResult` |
+| `ghosts.py` | `GhostPool`, `GhostOpponent`: saved teams used as opponents (self-play) |
+| `serialize.py` | teams ↔ JSON-friendly dicts (used by ghost files and replays) |
+| `errors.py` | `ActionError`: raised by any illegal action; the state is left unchanged |
+| `cli.py` | the terminal interface (the only place in `sap/` that prints or reads input) |
+
+### Design rules the engine follows
+
+- **No `print()` or `input()` in the engine.** Methods return results or raise `ActionError`. Only
+  `cli.py` talks to a human. That is what lets an agent drive the same code.
+- **Data-driven content.** Pet stats come from `sap/data/pets.csv`. Behaviour comes from small
+  registered functions, not one class per pet.
+- **Seeded randomness.** `Game(seed=...)` owns a `random.Random`. Every shop roll, random target and
+  tie-break uses it, so any game can be replayed exactly.
+
+### How an ability fires
+
+Every ability is a **trigger** plus an **effect**:
+
+```python
+@ability("Ant", Trigger.FAINT)
+def ant(ctx, pet, ev, lv):
+    """Faint -> give one random friend +L/+L."""
+    for friend in ctx.random_friends(pet, 1, ev.team):
+        ctx.buff(friend, lv, lv, source=pet)
+```
+
+1. Something happens: a pet faints, is bought, or the turn ends. The engine pushes an `Event` onto
+   a queue.
+2. The dispatcher finds every pet with an ability registered for that trigger. When several react,
+   the highest attack goes first, and ties are broken by the seeded RNG.
+3. Each effect acts only through `ctx` verbs (`damage`, `buff`, `summon`, `give_perk`,
+   `gain_gold`, …). Those verbs can push new events (a hit causes *hurt*, a death causes *faint*),
+   and the queue keeps going until it is empty.
+
+`lv` is the level the effect acts at. It is usually the pet's level, but a Parrot (copies an
+ability) or a Tiger (repeats one) can change it. Perks work the same way through `@perk_ability`.
+
+### One round, end to end
+
+```
+Game.start()  ─►  STORE  ── buy / sell / reroll / freeze / move ... ──►  Game.end_turn()
+                    ▲                                                       │
+                    │       finish_shop()   end-of-turn abilities fire      │
+                    │       play_battle()   fight() on copies of both teams │
+                    │       record_result() wins/losses/lives, then either  │
+                    └───────────── next round (new shop, 10 credits) ◄──────┘
+                                   or Stage.OVER
+```
+
+`end_turn()` is split into those three steps so the environment can grab the team *between*
+`finish_shop()` and `play_battle()` and save it as a ghost (see self-play below).
+
+## Layer 2: the environment (`sap/env/`)
+
+`SapEnv` wraps one `Game` in the Gymnasium API. `import sap.env` registers it as
+`SuperAutoStrat-v0`.
+
+| Module | Responsibility |
+|---|---|
+| `actions.py` | the 132 discrete actions, their labels, and `apply_action(game, a)` |
+| `masking.py` | which actions are legal right now (mirrors the store rules) |
+| `observation.py` | `Game` → a flat `float32` vector of 1146 numbers, plus `observation_layout()` |
+| `render.py` | a text frame of the current state (used by `watch`, replays and `render_mode="ansi"`) |
+| `sap_env.py` | `SapEnv`: `reset`, `step`, reward, episode limits, the opponent hook |
+
+**One step = one shop action.** The agent never controls the battle. When it picks *end turn*, the
+env runs the battle and returns the reward.
+
+| | |
+|---|---|
+| Actions | `Discrete(132)`: buy pet (into a free slot or stacked onto a team pet), buy item (onto a team pet), sell, combine, move, freeze pet, freeze item, reroll, end turn. `SapEnv.describe_action(a)` gives a readable label |
+| Action mask | `info["action_mask"]` / `env.action_masks()`. An illegal action changes nothing and costs `invalid_action_penalty` (−0.05). Tests check the mask against the real rules |
+| Observation | globals (round, lives, wins, credits, tier, shop actions used), then 5 team pets, 7 shop pets and 6 shop items. Each slot: present flag, one-hot species / perk / item, scaled stats, frozen flag |
+| Reward | +1 battle won, −1 lost, 0 draw (constructor arguments) |
+| Episode end | the game ends (10 wins or 0 lives). Truncated after `max_rounds` (40). A round is ended automatically after `max_shop_actions` (50), so the agent can't stall |
+| Opponent | `opponent_fn(game) -> Team`. Default: a random team of the unlocked tiers. Self-play sets this to a `GhostOpponent`. Every team that fights is kept in `env.snapshots`; `info["opponent_source"]` says whose ghost was fought (−1 = random) |
+
+## Layer 3: the PPO agent (`agents/ppo/`)
+
+PPO written from scratch in PyTorch, one concept per module. `PPO.ipynb` walks through it
+step by step.
+
+### Core algorithm
+
+| Module | Responsibility |
+|---|---|
+| `config.py` | `PPOConfig`: every hyperparameter, with comments. `get_device()` |
+| `network.py` | `ActorCritic`: shared MLP trunk → action logits + value V(s). Illegal actions get logit −1e9 *before* the softmax. `ARCHS` registry for other networks |
+| `envs.py` | N `SapEnv`s in parallel (one process each by default) |
+| `rollout.py` | play T steps in every env with the current policy, filling the buffer |
+| `buffer.py` | the (T, N) rollout storage and minibatching |
+| `advantages.py` | GAE (a pure function) |
+| `losses.py` | clipped policy loss, value loss, entropy bonus |
+| `policies.py` | `PolicySet`: which policy plays which env (seat) |
+| `selfplay.py` | glue between the envs and the ghost pool |
+| `tracking.py` | per-episode stats for logging |
+
+### What happens in one update
+
+`train()` in `train.py` repeats this `n_updates` times:
+
+```
+ 1. rollout     every env plays 128 steps (8 envs × 128 = 1024 transitions)   rollout.py
+ 2. harvest     teams that fought this rollout → ghost pool                    selfplay.py
+ 3. push        every env gets a fresh GhostOpponent over the updated pool     selfplay.py
+ 4. GAE         advantages and returns from rewards + values                   advantages.py
+ 5. PPO step    4 epochs of minibatch gradient steps, per policy               train.py: ppo_update
+ 6. log         train/*, loss/*, ghosts/*, perf/sps → TensorBoard + metrics    experiments.py
+ 7. every 25 updates (eval_every):
+      evaluate  50 games vs random teams (fixed seeds) → eval/*, replays/      evaluate.py
+                + 50 vs the live ghost pool (+ vs imported ghosts, + head-to-head)
+      save      latest.pt, best.pt (if eval/battle_win_rate improved), ghosts/latest.jsonl
+      report    the objective to Optuna (the trial's value; may prune in tuning)
+ 8. every 50 updates (checkpoint_every): update_XXXX.pt, older ones pruned
+```
+
+The numbers are the `PPOConfig` defaults.
+
+### Self-play with ghosts
+
+The agent doesn't fight a live opponent. As in Super Auto Pets, at round *r* it fights a
+**ghost**: a frozen copy of a team that some player built at round *r*. Nobody waits for anybody,
+so self-play needs no lobby or lockstep.
+
+```
+            ┌──────────── rollout: N envs (seats) play their own games ──────────┐
+            │  seat 0 (policy 0)   seat 1 (policy 0)   ...   seat N-1          │
+            └─────┬──────────────────────────────────────────────────▲─────────┘
+     teams that   │ harvest                                           │ push_opponents
+     fought       ▼                                                   │ (GhostOpponent per seat)
+            ┌─────────────────────────── GhostPool ─────────────────────────────┐
+            │  per round:  recent (newest 32)  history (reservoir of 64 older)  │
+            │              frozen (imported from other runs, never evicted)      │
+            └────────────────────────────────────────────────────────────────────┘
+```
+
+- A ghost is drawn from the same round, or the nearest earlier round if that one is empty. Empty
+  teams are never saved as ghosts.
+- Opponents are at most one update old. The *history* reservoir keeps older policies around, which
+  gives a league of past selves at no extra cost.
+- When the pool has nothing for a round (at the start), or 5% of the time anyway
+  (`random_opponent_prob`), the opponent is a random team.
+- With `n_policies = P > 1`, env *i* is played by policy *i mod P*, and with `opponents="others"`
+  each policy only fights the other policies' ghosts. Each policy gets its own PPO update on its
+  own columns of the buffer.
+- **Why evaluation is against random teams.** In self-play the agent is playing itself, so its
+  win rate drifts toward 50% whatever its strength. Random teams on fixed seeds are a yardstick
+  that doesn't move, so `eval/battle_win_rate` against them is the objective.
+- The pool is saved as JSON lines (`ghosts/latest.jsonl`) at each eval and on exit, and restored by
+  `--resume`. `--ghosts-from` imports another run's pool as *frozen* ghosts.
+
+### Tooling around the loop
+
+| Module | Responsibility | Command |
+|---|---|---|
+| `run.py` | one long, resumable run from the terminal | `python -m agents.ppo.run` |
+| `experiments.py` | `Run`: one Optuna trial + TensorBoard + `metrics.jsonl`; `load_runs()`, `load_metrics()` | |
+| `checkpoints.py` | save / load / prune checkpoints | |
+| `evaluate.py` | full games with every decision recorded (replays); head-to-head between policies | |
+| `tune.py` | Optuna hyperparameter search | `python -m agents.ppo.tune` |
+| `validate.py` | rerun the top tuning trials with more seeds | `python -m agents.ppo.validate` |
+| `replay.py` | summarise or step through recorded eval games | `python -m agents.ppo.replay` |
+| `watch.py` | watch a policy play a new game live | `python -m agents.ppo.watch` |
+| `analysis.py` | replays and ghost pools as pandas DataFrames | |
+| `report.py` | one self-contained HTML report per run | `python -m agents.ppo.report` |
+| `datasets.py` | logged rollouts and a battle table for other models | `python -m agents.ppo.datasets` |
+| `distill.py` | train a new network to imitate a trained one | `python -m agents.ppo.distill` |
+
+## Layer 4: operations
+
+Training runs in Docker on a GPU server you reach over SSH. The full setup is in
+[deploy/README.md](../deploy/README.md).
+
+```
+laptop ── git push ──► GitHub (CI: tests + smoke train) ──► server: git pull, make up
+   ▲                                                                   │
+   └──── ssh tunnel: TensorBoard :6006, Optuna dashboard :8080 ◄───────┘
+```
+
+| File | Role |
+|---|---|
+| `Dockerfile` | the image: Python 3.13, the locked dependencies (`uv sync --frozen`), the code |
+| `compose.yaml` | three services: `train` (always `run.py --resume`, restarts on failure, GPU), `tensorboard`, `optuna-dashboard` |
+| `Makefile` | the commands you type on the server (`make help`). Also refuses to run train / tune / validate at the same time |
+| `.env` (from `.env.example`) | which run to train and with which settings |
+| `deploy/check-host.sh` | preflight check: driver, Docker, GPU visible inside containers |
+| `.github/workflows/ci.yml` | tests and a 2-update training smoke test on every push |
+
+**Why it survives crashes.** The `train` service always passes `--resume`. A fresh name starts
+from scratch, a crashed run continues from `latest.pt`, and a finished run exits with "nothing to
+do". Docker restarts it on failure and after a reboot, but not after `make stop`.
+
+## Where everything is written
+
+```
+runs/
+  optuna.db               every run, tuning trial and validation rerun (Optuna studies)
+  <run>/
+    config.json           the PPOConfig used
+    metrics.jsonl, tb/    one line / TensorBoard point per update
+    checkpoints/          latest.pt, best.pt, update_XXXX.pt (+ _p1, _p2 … per extra policy)
+    replays/              recorded eval games (one .jsonl per eval, one folder per eval kind)
+    ghosts/               the self-play ghost pool (latest + one snapshot per eval)
+    rollouts/             raw rollouts, only with --log-rollouts-every
+    report.html           written by agents.ppo.report
+```
+
+Details of each file: [training.md](training.md#what-a-run-writes) and
+[analysis.md](analysis.md#what-a-run-stores).
+
+## Extending the code
+
+| You want to… | Do this |
+|---|---|
+| change a balance number | edit `sap/config.py` |
+| add or change a pet's stats | edit its rows in `sap/data/pets.csv` (one row per level) |
+| give a pet an ability | add an `@ability("Name", Trigger.X)` function in `sap/abilities.py`, acting only through `ctx` |
+| add food or a perk | food: `ITEM_POOL` in `sap/items.py`. Perk: its data in `PERKS` (`sap/perks.py`); damage-changing perks are applied by the engine, other behaviour goes in an `@perk_ability` function in `sap/abilities.py` |
+| change what the agent sees | `sap/env/observation.py` (the observation size changes, so old checkpoints won't load) |
+| add an action | `sap/env/actions.py` and its legality in `sap/env/masking.py` (the action count changes, too) |
+| try a new network | add a constructor to `ARCHS` in `agents/ppo/network.py`, then `--arch <name>` |
+| add a hyperparameter | a field in `PPOConfig`; a flag in `run.py` if you want it on the command line |
+| log a new metric | add it to the `metrics` dict in `train.py`; it goes to TensorBoard and `metrics.jsonl` |
+
+After changing rules, the action space or the observation: run the tests
+(`python -m pytest`), and start a **new** run name. Old checkpoints and curves were made under the
+old rules and can't be continued or compared.

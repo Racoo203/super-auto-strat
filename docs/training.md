@@ -1,5 +1,7 @@
 # Training the PPO agent
 
+[← Documentation home](../README.md#documentation)
+
 `agents/ppo/` is a from-scratch PPO; [PPO.ipynb](../PPO.ipynb) walks through the code. This page
 covers running it: from Python, from the `run.py` CLI, what a run writes, resuming, and inspecting
 how the agent plays. For the server see [deploy/README.md](../deploy/README.md). For hyperparameter
@@ -17,7 +19,7 @@ result.best_objective   # best eval/battle_win_rate seen (the Optuna trial value
 ```
 
 Opponents are **ghosts** by default. This is self-play as in Super Auto Pets: each player fights a
-snapshot of a team another player built at the same round (Context.md §9). `PPOConfig` in
+snapshot of a team another player built at the same round ([architecture.md](architecture.md#self-play-with-ghosts)). `PPOConfig` in
 `agents/ppo/config.py` holds every hyperparameter, with comments.
 
 Async envs spawn subprocesses, so on Windows scripts need an `if __name__ == "__main__":` guard.

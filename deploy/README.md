@@ -1,10 +1,12 @@
 # Running PPO training on the Ubuntu server
 
+[← Documentation home](../README.md#documentation)
+
 Training runs in Docker on the server's NVIDIA GPU. Checkpoints, metrics, TensorBoard logs and
 `optuna.db` are written to `runs/` on the host. If the process crashes or the machine reboots,
 training resumes from the last checkpoint on its own. You manage it over SSH from the laptop.
 SSH setup is in [docs/remote-access.md](../docs/remote-access.md). Every command is also listed in
-the [README cheat sheet](../README.md#command-cheat-sheet).
+the [command cheat sheet](../docs/commands.md).
 
 ```
 laptop ── git push ──► GitHub (CI runs the tests on Ubuntu) ──► server: git pull, make up
@@ -142,8 +144,9 @@ scp sas:<repo-dir>/runs/optuna.db runs/                      # all studies (copy
 - **Optuna storage fails** (study deleted in the dashboard, locked `optuna.db`). Training logs a
   warning and keeps going. Only the Optuna record of that run is lost.
 
-Resuming restores the model, the optimizer and the update counter. The self-play ghost pool is
-rebuilt within a few updates. Every restart opens a new Optuna trial on the same run directory.
+Resuming restores the model, the optimizer, the update counter and the self-play ghost pool (saved
+at each evaluation in `ghosts/latest.jsonl`). Every restart opens a new Optuna trial on the same run
+directory. Full details: [docs/training.md](../docs/training.md#resume-semantics).
 
 ## Troubleshooting
 

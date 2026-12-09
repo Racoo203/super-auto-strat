@@ -1,5 +1,7 @@
 # Remote access: SSH from the laptop to the server
 
+[← Documentation home](../README.md#documentation)
+
 Everything on the server is run over SSH. This page sets up key login, a short `ssh sas` alias
 that also opens the dashboard tunnels, and a fixed server address.
 

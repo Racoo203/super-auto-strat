@@ -1,5 +1,7 @@
 # Looking at the collected data, and reusing it
 
+[← Documentation home](../README.md#documentation)
+
 Training keeps more than curves. This page covers what a run stores about the games it plays, how
 to see it (an HTML report, or DataFrames in a notebook), and how to reuse it to train other models:
 saved ghost pools, distillation, warm starts, logged rollouts and a battle dataset.

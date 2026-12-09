@@ -1,6 +1,9 @@
 # The game, the engine and the environment
 
-Rules and design notes: [Context.md](../Context.md).
+[← Documentation home](../README.md#documentation)
+
+How the game is played: [game-rules.md](game-rules.md). How the engine, the environment and the agent
+connect: [architecture.md](architecture.md).
 
 ## Install and play
 
@@ -32,7 +35,8 @@ print(result.outcome, game.lives, game.wins)
 ```
 
 Pet abilities live in `sap/abilities.py` (one decorated function per pet), food in `sap/items.py`,
-perks in `sap/perks.py`. The content pack is `config.PACK` (default Turtle Pack). See Context.md §6–7.
+perks in `sap/perks.py`. The content pack is `config.PACK` (default Turtle Pack). Rules: [game-rules.md](game-rules.md).
+How abilities fire: [architecture.md](architecture.md#how-an-ability-fires).
 
 Invalid actions raise `sap.errors.ActionError` and leave the state unchanged.
 
@@ -52,7 +56,9 @@ while not done:
 ```
 
 With sb3-contrib, `MaskablePPO("MlpPolicy", env)` picks up `env.action_masks()` automatically.
-See Context.md §8 for the action, observation and reward layout, and §9 for self-play (ghosts).
+The action, observation and reward layout is in
+[architecture.md](architecture.md#layer-2-the-environment-sapenv), and self-play (ghosts) in
+[architecture.md](architecture.md#self-play-with-ghosts).
 
 The environment renders itself as text: `gym.make("SuperAutoStrat-v0", render_mode="ansi")` and
 `env.render()` (or `render_mode="human"` to print every step).

@@ -1,5 +1,7 @@
 # Monitoring training
 
+[← Documentation home](../README.md#documentation)
+
 Two dashboards run next to training on the server (`make up` starts them, and `make tune` /
 `make validate` start them too). Both are bound to `127.0.0.1` on the server and reached through
 the SSH tunnel: `ssh sas` (or `ssh -N sas`) from the laptop, see

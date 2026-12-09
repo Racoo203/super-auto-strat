@@ -1,5 +1,7 @@
 # Hyperparameter tuning
 
+[← Documentation home](../README.md#documentation)
+
 The workflow: **search** (`make tune`) → **validate** the top few with more seeds
 (`make validate`) → **launch** the winner as a long run (`EXTRA_ARGS=--from-trial ...`). Every
 command runs on the server, in `<repo-dir>`.
