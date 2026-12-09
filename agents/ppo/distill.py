@@ -100,7 +100,7 @@ def distill(
     pool = None
     if cfg.ghosts_from:
         pool = GhostPool(cfg.ghost_recent, cfg.ghost_history)
-        import_ghosts(pool, cfg.ghosts_from, random.Random(cfg.seed))
+        import_ghosts(pool, cfg.ghosts_from, random.Random(cfg.seed), cfg.allow_engine_mismatch)
     eval_kwargs = {"opponent_fn": GhostOpponent(pool, frozen_prob=1.0)} if pool else {}
 
     rollouts = None

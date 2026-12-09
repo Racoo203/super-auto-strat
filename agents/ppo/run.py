@@ -69,6 +69,9 @@ def parser() -> argparse.ArgumentParser:
                     help=f"trunk layer sizes (default {' '.join(map(str, PPOConfig.hidden))}; with --init-from: the checkpoint's)")
     ap.add_argument("--ghosts-from", action="append", default=None, metavar="RUN|FILE",
                     help="load a saved ghost pool (run dir or ghosts/*.jsonl) as frozen opponents; repeatable")
+    ap.add_argument("--allow-engine-mismatch", action="store_true", default=None,
+                    help="load checkpoints / ghost pools from a different engine version with a warning "
+                         "instead of refusing them (--resume, --init-from, --ghosts-from)")
     ap.add_argument("--runs-dir", default=None, help=f"default {PPOConfig.runs_dir}")
     ap.add_argument("--from-trial", metavar="STUDY:NUMBER", help="use the tuned params of this Optuna trial, e.g. ppo-tune:7")
     ap.add_argument("--params-json", metavar="JSON|FILE", help="PPOConfig fields as inline JSON or a .json file")
@@ -144,6 +147,8 @@ def build_config(args: argparse.Namespace) -> PPOConfig:
         values["hidden"] = tuple(args.hidden)
     if args.ghosts_from:
         values["ghosts_from"] = tuple(args.ghosts_from)
+    if args.allow_engine_mismatch:
+        values["allow_engine_mismatch"] = True
     if args.runs_dir is not None:
         values["runs_dir"] = args.runs_dir
     return PPOConfig.from_dict({**PPOConfig().to_dict(), **values})

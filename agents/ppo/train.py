@@ -48,6 +48,7 @@ import torch
 from torch import nn
 
 from sap.ghosts import IMPORTED_SOURCE, GhostOpponent, GhostPool
+from sap.version import check_engine
 
 from .advantages import compute_gae
 from .buffer import RolloutBuffer
@@ -133,9 +134,11 @@ def ppo_update(model, optimizer, buffer: RolloutBuffer, cfg: PPOConfig, envs=Non
     return out
 
 
-def _resume_from(ckpt_dir: Path, models: list[ActorCritic], optimizers: list, device) -> int:
+def _resume_from(ckpt_dir: Path, models: list[ActorCritic], optimizers: list, device,
+                 allow_engine_mismatch: bool = False) -> int:
     """Load each policy's latest.pt in place (model + optimizer state). Returns the update to
-    resume from (one past the highest `update` recorded), or 0 if no checkpoint exists yet."""
+    resume from (one past the highest `update` recorded), or 0 if no checkpoint exists yet.
+    Refuses checkpoints from a different engine unless allow_engine_mismatch."""
     starts = []
     for p, (model, opt) in enumerate(zip(models, optimizers)):
         stem = "latest" if p == 0 else f"latest_p{p}"
@@ -143,6 +146,7 @@ def _resume_from(ckpt_dir: Path, models: list[ActorCritic], optimizers: list, de
         if not path.exists():
             return 0
         ckpt = torch.load(path, map_location=device, weights_only=False)
+        check_engine(ckpt, path, allow_engine_mismatch)
         model.load_state_dict(ckpt["model"])
         if ckpt.get("optimizer") is not None:
             opt.load_state_dict(ckpt["optimizer"])
@@ -200,11 +204,11 @@ def train(
         tracker = EpisodeTracker(cfg.n_envs)
         ckpt_dir = run.dir / "checkpoints"
 
-        start_update = _resume_from(ckpt_dir, models, optimizers, device) if resume else 0
+        start_update = _resume_from(ckpt_dir, models, optimizers, device, cfg.allow_engine_mismatch) if resume else 0
         if start_update:
             run.set_user_attr("resumed_from_update", start_update)
         elif cfg.init_from:  # warm start: weights only, fresh optimizer, update 0
-            load_weights(cfg.init_from, models, device)
+            load_weights(cfg.init_from, models, device, cfg.allow_engine_mismatch)
             run.set_user_attr("init_from", cfg.init_from)
             if log_fn:
                 log_fn(f"weights from {cfg.init_from}")
@@ -334,13 +338,15 @@ def selfplay_evals(
 
 def _restore_pool(pool: GhostPool, saved: Path, cfg: PPOConfig, rng: random.Random, resumed: bool) -> str:
     """Fill a fresh pool before the first rollout. On resume: the run's own saved pool (frozen
-    imports included). Otherwise: cfg.ghosts_from as frozen ghosts. Returns a log line ("" if none)."""
+    imports included). Otherwise: cfg.ghosts_from as frozen ghosts. Returns a log line ("" if none).
+    Either way the saved engine stamp is checked (cfg.allow_engine_mismatch)."""
     if resumed and saved.exists():
-        _, ghosts = GhostPool.read(saved)
+        header, ghosts = GhostPool.read(saved)
+        check_engine(header, saved, cfg.allow_engine_mismatch)
         n = pool.restore(ghosts)
         return f"restored {n} ghosts from {saved}"
     if cfg.ghosts_from:
-        n = import_ghosts(pool, cfg.ghosts_from, rng)
+        n = import_ghosts(pool, cfg.ghosts_from, rng, cfg.allow_engine_mismatch)
         return f"imported {n} frozen ghosts from {', '.join(cfg.ghosts_from)}"
     return ""
 
