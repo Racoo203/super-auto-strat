@@ -19,6 +19,9 @@ and an `EVAL` line at each evaluation, `EVAL win 98% battles 81% ...`.
 
 ## Which metrics matter
 
+Exact definitions of every key (unit, what it averages over, opponent, source line) are in
+[metrics.md](metrics.md).
+
 | Metric | Read it as |
 |---|---|
 | `eval/battle_win_rate` | **the objective.** Battles won vs random teams on fixed seeds. Comparable over time and across runs |
