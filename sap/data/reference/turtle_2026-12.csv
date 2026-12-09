@@ -1,0 +1,181 @@
+pet,tier,attack,health,level,trigger,numbers,uses_limit,limit_scope,source_url,notes
+Ant,1,2,2,1,Faint,attack_gain=1;health_gain=1;targets=1,,,https://superautopets.wiki.gg/wiki/Ant,
+Ant,1,2,2,2,Faint,attack_gain=2;health_gain=2;targets=1,,,https://superautopets.wiki.gg/wiki/Ant,
+Ant,1,2,2,3,Faint,attack_gain=3;health_gain=3;targets=1,,,https://superautopets.wiki.gg/wiki/Ant,
+Beaver,1,3,2,1,Sell,attack_gain=1;targets=2,,,https://superautopets.wiki.gg/wiki/Beaver,
+Beaver,1,3,2,2,Sell,attack_gain=2;targets=2,,,https://superautopets.wiki.gg/wiki/Beaver,
+Beaver,1,3,2,3,Sell,attack_gain=3;targets=2,,,https://superautopets.wiki.gg/wiki/Beaver,
+Cricket,1,1,3,1,Faint,summon_count=1;summon_attack=1;summon_health=1,,,https://superautopets.wiki.gg/wiki/Cricket,
+Cricket,1,1,3,2,Faint,summon_count=1;summon_attack=2;summon_health=2,,,https://superautopets.wiki.gg/wiki/Cricket,
+Cricket,1,1,3,3,Faint,summon_count=1;summon_attack=3;summon_health=3,,,https://superautopets.wiki.gg/wiki/Cricket,
+Duck,1,2,2,1,Sell,health_gain=1,,,https://superautopets.wiki.gg/wiki/Duck,
+Duck,1,2,2,2,Sell,health_gain=2,,,https://superautopets.wiki.gg/wiki/Duck,
+Duck,1,2,2,3,Sell,health_gain=3,,,https://superautopets.wiki.gg/wiki/Duck,
+Fish,1,2,3,1,Level-up,attack_gain=1;health_gain=1;targets=2,,,https://superautopets.wiki.gg/wiki/Fish,"Level-up text: L1 row = reaching level 2, L2 row = reaching level 3; L3 has no ability"
+Fish,1,2,3,2,Level-up,attack_gain=2;health_gain=2;targets=2,,,https://superautopets.wiki.gg/wiki/Fish,"Level-up text: L1 row = reaching level 2, L2 row = reaching level 3; L3 has no ability"
+Fish,1,2,3,3,Level-up,,,,https://superautopets.wiki.gg/wiki/Fish,"Level-up text: L1 row = reaching level 2, L2 row = reaching level 3; L3 has no ability"
+Horse,1,2,1,1,Friend summoned,attack_gain=1,,,https://superautopets.wiki.gg/wiki/Horse,wiki: until next turn; engine: until end of battle (same effect in practice)
+Horse,1,2,1,2,Friend summoned,attack_gain=2,,,https://superautopets.wiki.gg/wiki/Horse,wiki: until next turn; engine: until end of battle (same effect in practice)
+Horse,1,2,1,3,Friend summoned,attack_gain=3,,,https://superautopets.wiki.gg/wiki/Horse,wiki: until next turn; engine: until end of battle (same effect in practice)
+Mosquito,1,2,2,1,Start of battle,damage=1;targets=1,,,https://superautopets.wiki.gg/wiki/Mosquito,Strategy prose says 3/2; infobox 2/2 used
+Mosquito,1,2,2,2,Start of battle,damage=1;targets=2,,,https://superautopets.wiki.gg/wiki/Mosquito,Strategy prose says 3/2; infobox 2/2 used
+Mosquito,1,2,2,3,Start of battle,damage=1;targets=3,,,https://superautopets.wiki.gg/wiki/Mosquito,Strategy prose says 3/2; infobox 2/2 used
+Otter,1,1,4,1,Buy,health_gain=1;targets=1,,,https://superautopets.wiki.gg/wiki/Otter,
+Otter,1,1,4,2,Buy,health_gain=1;targets=2,,,https://superautopets.wiki.gg/wiki/Otter,
+Otter,1,1,4,3,Buy,health_gain=1;targets=3,,,https://superautopets.wiki.gg/wiki/Otter,
+Pig,1,4,1,1,Sell,gold=1,,,https://superautopets.wiki.gg/wiki/Pig,
+Pig,1,4,1,2,Sell,gold=2,,,https://superautopets.wiki.gg/wiki/Pig,
+Pig,1,4,1,3,Sell,gold=3,,,https://superautopets.wiki.gg/wiki/Pig,
+Pigeon,1,3,2,1,Sell,stock_count=1;price=0,,,https://superautopets.wiki.gg/wiki/Pigeon,stocks Bread Crumbs
+Pigeon,1,3,2,2,Sell,stock_count=2;price=0,,,https://superautopets.wiki.gg/wiki/Pigeon,stocks Bread Crumbs
+Pigeon,1,3,2,3,Sell,stock_count=3;price=0,,,https://superautopets.wiki.gg/wiki/Pigeon,stocks Bread Crumbs
+Crab,2,4,1,1,Start of battle,percent=25,,,https://superautopets.wiki.gg/wiki/Crab,"Gain health equal to 25/50/75% of the most healthy friend (0.40, was copy 50/100/150%)"
+Crab,2,4,1,2,Start of battle,percent=50,,,https://superautopets.wiki.gg/wiki/Crab,"Gain health equal to 25/50/75% of the most healthy friend (0.40, was copy 50/100/150%)"
+Crab,2,4,1,3,Start of battle,percent=75,,,https://superautopets.wiki.gg/wiki/Crab,"Gain health equal to 25/50/75% of the most healthy friend (0.40, was copy 50/100/150%)"
+Flamingo,2,3,2,1,Faint,attack_gain=1;health_gain=1;targets=2,,,https://superautopets.wiki.gg/wiki/Flamingo,
+Flamingo,2,3,2,2,Faint,attack_gain=2;health_gain=2;targets=2,,,https://superautopets.wiki.gg/wiki/Flamingo,
+Flamingo,2,3,2,3,Faint,attack_gain=3;health_gain=3;targets=2,,,https://superautopets.wiki.gg/wiki/Flamingo,
+Hedgehog,2,4,2,1,Faint,damage=2,,,https://superautopets.wiki.gg/wiki/Hedgehog,
+Hedgehog,2,4,2,2,Faint,damage=4,,,https://superautopets.wiki.gg/wiki/Hedgehog,
+Hedgehog,2,4,2,3,Faint,damage=6,,,https://superautopets.wiki.gg/wiki/Hedgehog,
+Kangaroo,2,2,2,1,Friend ahead attacks,attack_gain=1;health_gain=1,,,https://superautopets.wiki.gg/wiki/Kangaroo,
+Kangaroo,2,2,2,2,Friend ahead attacks,attack_gain=2;health_gain=2,,,https://superautopets.wiki.gg/wiki/Kangaroo,
+Kangaroo,2,2,2,3,Friend ahead attacks,attack_gain=3;health_gain=3,,,https://superautopets.wiki.gg/wiki/Kangaroo,
+Peacock,2,2,5,1,Hurt,attack_gain=3,,,https://superautopets.wiki.gg/wiki/Peacock,
+Peacock,2,2,5,2,Hurt,attack_gain=6,,,https://superautopets.wiki.gg/wiki/Peacock,
+Peacock,2,2,5,3,Hurt,attack_gain=9,,,https://superautopets.wiki.gg/wiki/Peacock,
+Rat,2,3,6,1,Faint,summon_count=1;summon_attack=1;summon_health=1,,,https://superautopets.wiki.gg/wiki/Rat,Dirty Rats go to the opponent; wiki: doesn't trigger any summon abilities
+Rat,2,3,6,2,Faint,summon_count=2;summon_attack=1;summon_health=1,,,https://superautopets.wiki.gg/wiki/Rat,Dirty Rats go to the opponent; wiki: doesn't trigger any summon abilities
+Rat,2,3,6,3,Faint,summon_count=3;summon_attack=1;summon_health=1,,,https://superautopets.wiki.gg/wiki/Rat,Dirty Rats go to the opponent; wiki: doesn't trigger any summon abilities
+Snail,2,2,3,1,End turn,attack_gain=1;health_gain=0;targets=3,,,https://superautopets.wiki.gg/wiki/Snail,"If you lost last battle, give the three nearest friends ahead +L attack"
+Snail,2,2,3,2,End turn,attack_gain=2;health_gain=0;targets=3,,,https://superautopets.wiki.gg/wiki/Snail,"If you lost last battle, give the three nearest friends ahead +L attack"
+Snail,2,2,3,3,End turn,attack_gain=3;health_gain=0;targets=3,,,https://superautopets.wiki.gg/wiki/Snail,"If you lost last battle, give the three nearest friends ahead +L attack"
+Spider,2,2,2,1,Faint,summon_count=1;summon_attack=2;summon_health=2;summon_level=1,,,https://superautopets.wiki.gg/wiki/Spider,
+Spider,2,2,2,2,Faint,summon_count=1;summon_attack=4;summon_health=4;summon_level=2,,,https://superautopets.wiki.gg/wiki/Spider,
+Spider,2,2,2,3,Faint,summon_count=1;summon_attack=6;summon_health=6;summon_level=3,,,https://superautopets.wiki.gg/wiki/Spider,
+Swan,2,1,2,1,Start of turn,gold=1,,,https://superautopets.wiki.gg/wiki/Swan,History 0.16 says stats changed to 1/3; infobox 1/2 used
+Swan,2,1,2,2,Start of turn,gold=2,,,https://superautopets.wiki.gg/wiki/Swan,History 0.16 says stats changed to 1/3; infobox 1/2 used
+Swan,2,1,2,3,Start of turn,gold=3,,,https://superautopets.wiki.gg/wiki/Swan,History 0.16 says stats changed to 1/3; infobox 1/2 used
+Worm,2,1,4,1,Start of turn,stock_count=1;price=2;food_level=1,,,https://superautopets.wiki.gg/wiki/Worm,Apple / Better Apple / Best Apple
+Worm,2,1,4,2,Start of turn,stock_count=1;price=2;food_level=2,,,https://superautopets.wiki.gg/wiki/Worm,Apple / Better Apple / Best Apple
+Worm,2,1,4,3,Start of turn,stock_count=1;price=2;food_level=3,,,https://superautopets.wiki.gg/wiki/Worm,Apple / Better Apple / Best Apple
+Badger,3,6,3,1,Faint,percent=50,,,https://superautopets.wiki.gg/wiki/Badger,damage = percent of attack to adjacent pets
+Badger,3,6,3,2,Faint,percent=100,,,https://superautopets.wiki.gg/wiki/Badger,damage = percent of attack to adjacent pets
+Badger,3,6,3,3,Faint,percent=150,,,https://superautopets.wiki.gg/wiki/Badger,damage = percent of attack to adjacent pets
+Camel,3,3,3,1,Hurt,attack_gain=1;health_gain=2;targets=1,,,https://superautopets.wiki.gg/wiki/Camel,
+Camel,3,3,3,2,Hurt,attack_gain=2;health_gain=4;targets=1,,,https://superautopets.wiki.gg/wiki/Camel,
+Camel,3,3,3,3,Hurt,attack_gain=3;health_gain=6;targets=1,,,https://superautopets.wiki.gg/wiki/Camel,
+Dodo,3,4,2,1,Start of battle,percent=50,,,https://superautopets.wiki.gg/wiki/Dodo,History 0.35 says base stats 4/2 -> 3/2; infobox 4/2 used
+Dodo,3,4,2,2,Start of battle,percent=100,,,https://superautopets.wiki.gg/wiki/Dodo,History 0.35 says base stats 4/2 -> 3/2; infobox 4/2 used
+Dodo,3,4,2,3,Start of battle,percent=150,,,https://superautopets.wiki.gg/wiki/Dodo,History 0.35 says base stats 4/2 -> 3/2; infobox 4/2 used
+Dog,3,3,2,1,Friend summoned,attack_gain=2;health_gain=1,,,https://superautopets.wiki.gg/wiki/Dog,
+Dog,3,3,2,2,Friend summoned,attack_gain=4;health_gain=2,,,https://superautopets.wiki.gg/wiki/Dog,
+Dog,3,3,2,3,Friend summoned,attack_gain=6;health_gain=3,,,https://superautopets.wiki.gg/wiki/Dog,
+Dolphin,3,4,3,1,Start of battle,damage=4;repeats=1,,,https://superautopets.wiki.gg/wiki/Dolphin,
+Dolphin,3,4,3,2,Start of battle,damage=4;repeats=2,,,https://superautopets.wiki.gg/wiki/Dolphin,
+Dolphin,3,4,3,3,Start of battle,damage=4;repeats=3,,,https://superautopets.wiki.gg/wiki/Dolphin,
+Elephant,3,3,7,1,After attack,damage=1;repeats=1,,,https://superautopets.wiki.gg/wiki/Elephant,
+Elephant,3,3,7,2,After attack,damage=1;repeats=2,,,https://superautopets.wiki.gg/wiki/Elephant,
+Elephant,3,3,7,3,After attack,damage=1;repeats=3,,,https://superautopets.wiki.gg/wiki/Elephant,
+Giraffe,3,1,2,1,Start of turn,attack_gain=1;health_gain=1;targets=1,,,https://superautopets.wiki.gg/wiki/Giraffe,trigger changed End turn -> Start of turn in 0.35
+Giraffe,3,1,2,2,Start of turn,attack_gain=1;health_gain=1;targets=2,,,https://superautopets.wiki.gg/wiki/Giraffe,trigger changed End turn -> Start of turn in 0.35
+Giraffe,3,1,2,3,Start of turn,attack_gain=1;health_gain=1;targets=3,,,https://superautopets.wiki.gg/wiki/Giraffe,trigger changed End turn -> Start of turn in 0.35
+Ox,3,1,3,1,Friend ahead faints,attack_gain=1,1,turn,https://superautopets.wiki.gg/wiki/Ox,gains Melon and +1 attack at every level
+Ox,3,1,3,2,Friend ahead faints,attack_gain=1,2,turn,https://superautopets.wiki.gg/wiki/Ox,gains Melon and +1 attack at every level
+Ox,3,1,3,3,Friend ahead faints,attack_gain=1,3,turn,https://superautopets.wiki.gg/wiki/Ox,gains Melon and +1 attack at every level
+Rabbit,3,1,2,1,Friendly ate food,health_gain=1,3,turn,https://superautopets.wiki.gg/wiki/Rabbit,limit 4 -> 3 in 0.40
+Rabbit,3,1,2,2,Friendly ate food,health_gain=2,3,turn,https://superautopets.wiki.gg/wiki/Rabbit,limit 4 -> 3 in 0.40
+Rabbit,3,1,2,3,Friendly ate food,health_gain=3,3,turn,https://superautopets.wiki.gg/wiki/Rabbit,limit 4 -> 3 in 0.40
+Sheep,3,2,2,1,Faint,summon_count=2;summon_attack=2;summon_health=2,,,https://superautopets.wiki.gg/wiki/Sheep,
+Sheep,3,2,2,2,Faint,summon_count=2;summon_attack=4;summon_health=4,,,https://superautopets.wiki.gg/wiki/Sheep,
+Sheep,3,2,2,3,Faint,summon_count=2;summon_attack=6;summon_health=6,,,https://superautopets.wiki.gg/wiki/Sheep,
+Bison,4,4,4,1,End turn,attack_gain=2;health_gain=2,,,https://superautopets.wiki.gg/wiki/Bison,if this has a level 3 friend; 'Works for 1 Bison' (0.46)
+Bison,4,4,4,2,End turn,attack_gain=4;health_gain=4,,,https://superautopets.wiki.gg/wiki/Bison,if this has a level 3 friend; 'Works for 1 Bison' (0.46)
+Bison,4,4,4,3,End turn,attack_gain=6;health_gain=6,,,https://superautopets.wiki.gg/wiki/Bison,if this has a level 3 friend; 'Works for 1 Bison' (0.46)
+Blowfish,4,3,6,1,Hurt,damage=3;targets=1,,,https://superautopets.wiki.gg/wiki/Blowfish,
+Blowfish,4,3,6,2,Hurt,damage=6;targets=1,,,https://superautopets.wiki.gg/wiki/Blowfish,
+Blowfish,4,3,6,3,Hurt,damage=9;targets=1,,,https://superautopets.wiki.gg/wiki/Blowfish,
+Deer,4,2,2,1,Faint,summon_count=1;summon_attack=5;summon_health=3,,,https://superautopets.wiki.gg/wiki/Deer,Bus with Chili
+Deer,4,2,2,2,Faint,summon_count=1;summon_attack=10;summon_health=6,,,https://superautopets.wiki.gg/wiki/Deer,Bus with Chili
+Deer,4,2,2,3,Faint,summon_count=1;summon_attack=15;summon_health=9,,,https://superautopets.wiki.gg/wiki/Deer,Bus with Chili
+Hippo,4,4,7,1,Knock out,attack_gain=3;health_gain=3,3,battle,https://superautopets.wiki.gg/wiki/Hippo,History 0.35 says base stats 4/7 -> 4/6; infobox 4/7 used
+Hippo,4,4,7,2,Knock out,attack_gain=6;health_gain=6,3,battle,https://superautopets.wiki.gg/wiki/Hippo,History 0.35 says base stats 4/7 -> 4/6; infobox 4/7 used
+Hippo,4,4,7,3,Knock out,attack_gain=9;health_gain=9,3,battle,https://superautopets.wiki.gg/wiki/Hippo,History 0.35 says base stats 4/7 -> 4/6; infobox 4/7 used
+Parrot,4,4,2,1,End turn,copy_level=1,,,https://superautopets.wiki.gg/wiki/Parrot,wiki: copy until next turn; engine: until end of battle
+Parrot,4,4,2,2,End turn,copy_level=2,,,https://superautopets.wiki.gg/wiki/Parrot,wiki: copy until next turn; engine: until end of battle
+Parrot,4,4,2,3,End turn,copy_level=3,,,https://superautopets.wiki.gg/wiki/Parrot,wiki: copy until next turn; engine: until end of battle
+Penguin,4,2,3,1,Start of turn,attack_gain=1;health_gain=1;targets=2,,,https://superautopets.wiki.gg/wiki/Penguin,two level 2 and level 3 friends; trigger End turn -> Start of turn in 0.40
+Penguin,4,2,3,2,Start of turn,attack_gain=2;health_gain=2;targets=2,,,https://superautopets.wiki.gg/wiki/Penguin,two level 2 and level 3 friends; trigger End turn -> Start of turn in 0.40
+Penguin,4,2,3,3,Start of turn,attack_gain=3;health_gain=3;targets=2,,,https://superautopets.wiki.gg/wiki/Penguin,two level 2 and level 3 friends; trigger End turn -> Start of turn in 0.40
+Skunk,4,3,5,1,Start of battle,percent=33,,,https://superautopets.wiki.gg/wiki/Skunk,
+Skunk,4,3,5,2,Start of battle,percent=66,,,https://superautopets.wiki.gg/wiki/Skunk,
+Skunk,4,3,5,3,Start of battle,percent=99,,,https://superautopets.wiki.gg/wiki/Skunk,
+Squirrel,4,2,5,1,Start of turn,discount=1,,,https://superautopets.wiki.gg/wiki/Squirrel,
+Squirrel,4,2,5,2,Start of turn,discount=2,,,https://superautopets.wiki.gg/wiki/Squirrel,
+Squirrel,4,2,5,3,Start of turn,discount=3,,,https://superautopets.wiki.gg/wiki/Squirrel,
+Turtle,4,2,5,1,Faint,targets=1,,,https://superautopets.wiki.gg/wiki/Turtle,gives Melon to the nearest L friends behind
+Turtle,4,2,5,2,Faint,targets=2,,,https://superautopets.wiki.gg/wiki/Turtle,gives Melon to the nearest L friends behind
+Turtle,4,2,5,3,Faint,targets=3,,,https://superautopets.wiki.gg/wiki/Turtle,gives Melon to the nearest L friends behind
+Whale,4,3,7,1,Start of battle,summon_level=1,,,https://superautopets.wiki.gg/wiki/Whale,"swallow the friend ahead, release it at level L on faint"
+Whale,4,3,7,2,Start of battle,summon_level=2,,,https://superautopets.wiki.gg/wiki/Whale,"swallow the friend ahead, release it at level L on faint"
+Whale,4,3,7,3,Start of battle,summon_level=3,,,https://superautopets.wiki.gg/wiki/Whale,"swallow the friend ahead, release it at level L on faint"
+Armadillo,5,4,8,1,Start of battle,health_gain=8,,,https://superautopets.wiki.gg/wiki/Armadillo,ALL pets
+Armadillo,5,4,8,2,Start of battle,health_gain=16,,,https://superautopets.wiki.gg/wiki/Armadillo,ALL pets
+Armadillo,5,4,8,3,Start of battle,health_gain=24,,,https://superautopets.wiki.gg/wiki/Armadillo,ALL pets
+Cow,5,4,6,1,Buy,stock_count=2;price=0;food_level=1,,,https://superautopets.wiki.gg/wiki/Cow,Milk / Better Milk / Best Milk
+Cow,5,4,6,2,Buy,stock_count=2;price=0;food_level=2,,,https://superautopets.wiki.gg/wiki/Cow,Milk / Better Milk / Best Milk
+Cow,5,4,6,3,Buy,stock_count=2;price=0;food_level=3,,,https://superautopets.wiki.gg/wiki/Cow,Milk / Better Milk / Best Milk
+Crocodile,5,8,4,1,Start of battle,damage=8;repeats=1,,,https://superautopets.wiki.gg/wiki/Crocodile,
+Crocodile,5,8,4,2,Start of battle,damage=8;repeats=2,,,https://superautopets.wiki.gg/wiki/Crocodile,
+Crocodile,5,8,4,3,Start of battle,damage=8;repeats=3,,,https://superautopets.wiki.gg/wiki/Crocodile,
+Monkey,5,1,2,1,End turn,attack_gain=2;health_gain=2,,,https://superautopets.wiki.gg/wiki/Monkey,
+Monkey,5,1,2,2,End turn,attack_gain=4;health_gain=4,,,https://superautopets.wiki.gg/wiki/Monkey,
+Monkey,5,1,2,3,End turn,attack_gain=6;health_gain=6,,,https://superautopets.wiki.gg/wiki/Monkey,
+Rhino,5,6,7,1,Knock out,damage=4,,,https://superautopets.wiki.gg/wiki/Rhino,double against tier 1 pets
+Rhino,5,6,7,2,Knock out,damage=8,,,https://superautopets.wiki.gg/wiki/Rhino,double against tier 1 pets
+Rhino,5,6,7,3,Knock out,damage=12,,,https://superautopets.wiki.gg/wiki/Rhino,double against tier 1 pets
+Rooster,5,6,4,1,Faint,summon_count=1;summon_health=1;percent=50,,,https://superautopets.wiki.gg/wiki/Rooster,
+Rooster,5,6,4,2,Faint,summon_count=2;summon_health=1;percent=50,,,https://superautopets.wiki.gg/wiki/Rooster,
+Rooster,5,6,4,3,Faint,summon_count=3;summon_health=1;percent=50,,,https://superautopets.wiki.gg/wiki/Rooster,
+Scorpion,5,1,3,1,Summoned,,,,https://superautopets.wiki.gg/wiki/Scorpion,gains Peanut; same at every level
+Scorpion,5,1,3,2,Summoned,,,,https://superautopets.wiki.gg/wiki/Scorpion,gains Peanut; same at every level
+Scorpion,5,1,3,3,Summoned,,,,https://superautopets.wiki.gg/wiki/Scorpion,gains Peanut; same at every level
+Seal,5,3,8,1,Eats food,attack_gain=1;targets=3,,,https://superautopets.wiki.gg/wiki/Seal,
+Seal,5,3,8,2,Eats food,attack_gain=2;targets=3,,,https://superautopets.wiki.gg/wiki/Seal,
+Seal,5,3,8,3,Eats food,attack_gain=3;targets=3,,,https://superautopets.wiki.gg/wiki/Seal,
+Shark,5,2,2,1,Friend faints,attack_gain=2;health_gain=2,,,https://superautopets.wiki.gg/wiki/Shark,
+Shark,5,2,2,2,Friend faints,attack_gain=4;health_gain=4,,,https://superautopets.wiki.gg/wiki/Shark,
+Shark,5,2,2,3,Friend faints,attack_gain=6;health_gain=6,,,https://superautopets.wiki.gg/wiki/Shark,
+Turkey,5,3,4,1,Friend summoned,attack_gain=3;health_gain=1,,,https://superautopets.wiki.gg/wiki/Turkey,
+Turkey,5,3,4,2,Friend summoned,attack_gain=6;health_gain=2,,,https://superautopets.wiki.gg/wiki/Turkey,
+Turkey,5,3,4,3,Friend summoned,attack_gain=9;health_gain=3,,,https://superautopets.wiki.gg/wiki/Turkey,
+Boar,6,10,6,1,Before attack,attack_gain=4;health_gain=2,,,https://superautopets.wiki.gg/wiki/Boar,
+Boar,6,10,6,2,Before attack,attack_gain=8;health_gain=4,,,https://superautopets.wiki.gg/wiki/Boar,
+Boar,6,10,6,3,Before attack,attack_gain=12;health_gain=6,,,https://superautopets.wiki.gg/wiki/Boar,
+Cat,6,4,5,1,Passive,multiplier=2,2,turn,https://superautopets.wiki.gg/wiki/Cat,Shop food gives two/three/four times attack and health
+Cat,6,4,5,2,Passive,multiplier=3,2,turn,https://superautopets.wiki.gg/wiki/Cat,Shop food gives two/three/four times attack and health
+Cat,6,4,5,3,Passive,multiplier=4,2,turn,https://superautopets.wiki.gg/wiki/Cat,Shop food gives two/three/four times attack and health
+Dragon,6,3,8,1,Tier 1 friend bought,attack_gain=1;health_gain=1,4,turn,https://superautopets.wiki.gg/wiki/Dragon,limit 5 -> 4 in 0.44
+Dragon,6,3,8,2,Tier 1 friend bought,attack_gain=2;health_gain=2,4,turn,https://superautopets.wiki.gg/wiki/Dragon,limit 5 -> 4 in 0.44
+Dragon,6,3,8,3,Tier 1 friend bought,attack_gain=3;health_gain=3,4,turn,https://superautopets.wiki.gg/wiki/Dragon,limit 5 -> 4 in 0.44
+Fly,6,4,4,1,Friend faints,summon_count=1;summon_attack=4;summon_health=4,3,turn,https://superautopets.wiki.gg/wiki/Fly,
+Fly,6,4,4,2,Friend faints,summon_count=1;summon_attack=8;summon_health=8,3,turn,https://superautopets.wiki.gg/wiki/Fly,
+Fly,6,4,4,3,Friend faints,summon_count=1;summon_attack=12;summon_health=12,3,turn,https://superautopets.wiki.gg/wiki/Fly,
+Gorilla,6,7,10,1,Hurt,,1,turn,https://superautopets.wiki.gg/wiki/Gorilla,"gains Coconut; wiki says per turn, engine docstring says per battle"
+Gorilla,6,7,10,2,Hurt,,2,turn,https://superautopets.wiki.gg/wiki/Gorilla,"gains Coconut; wiki says per turn, engine docstring says per battle"
+Gorilla,6,7,10,3,Hurt,,3,turn,https://superautopets.wiki.gg/wiki/Gorilla,"gains Coconut; wiki says per turn, engine docstring says per battle"
+Leopard,6,10,4,1,Start of battle,percent=50;targets=1,,,https://superautopets.wiki.gg/wiki/Leopard,
+Leopard,6,10,4,2,Start of battle,percent=50;targets=2,,,https://superautopets.wiki.gg/wiki/Leopard,
+Leopard,6,10,4,3,Start of battle,percent=50;targets=3,,,https://superautopets.wiki.gg/wiki/Leopard,
+Mammoth,6,4,12,1,Faint,attack_gain=2;health_gain=2,,,https://superautopets.wiki.gg/wiki/Mammoth,last stat change 3/10 -> 4/12 has no version number
+Mammoth,6,4,12,2,Faint,attack_gain=4;health_gain=4,,,https://superautopets.wiki.gg/wiki/Mammoth,last stat change 3/10 -> 4/12 has no version number
+Mammoth,6,4,12,3,Faint,attack_gain=6;health_gain=6,,,https://superautopets.wiki.gg/wiki/Mammoth,last stat change 3/10 -> 4/12 has no version number
+Snake,6,8,3,1,Friend ahead attacks,damage=5;targets=1,5,turn,https://superautopets.wiki.gg/wiki/Snake,limit added in 0.44
+Snake,6,8,3,2,Friend ahead attacks,damage=10;targets=1,5,turn,https://superautopets.wiki.gg/wiki/Snake,limit added in 0.44
+Snake,6,8,3,3,Friend ahead attacks,damage=15;targets=1,5,turn,https://superautopets.wiki.gg/wiki/Snake,limit added in 0.44
+Tiger,6,6,4,1,Passive,copy_level=1,,,https://superautopets.wiki.gg/wiki/Tiger,friend ahead repeats its ability at level L
+Tiger,6,6,4,2,Passive,copy_level=2,,,https://superautopets.wiki.gg/wiki/Tiger,friend ahead repeats its ability at level L
+Tiger,6,6,4,3,Passive,copy_level=3,,,https://superautopets.wiki.gg/wiki/Tiger,friend ahead repeats its ability at level L
+Wolverine,6,5,7,1,Four friends hurt,health_loss=3,,,https://superautopets.wiki.gg/wiki/Wolverine,
+Wolverine,6,5,7,2,Four friends hurt,health_loss=6,,,https://superautopets.wiki.gg/wiki/Wolverine,
+Wolverine,6,5,7,3,Four friends hurt,health_loss=9,,,https://superautopets.wiki.gg/wiki/Wolverine,
