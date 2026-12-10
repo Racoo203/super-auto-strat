@@ -2,14 +2,17 @@
 and the env settings reaching every SapEnv a run creates."""
 
 from dataclasses import fields
+from pathlib import Path
 
 import pytest
 
 torch = pytest.importorskip("torch")
 
 from agents.ppo import ExperimentConfig, load_checkpoint, save_checkpoint, train  # noqa: E402
-from agents.ppo.config import FLAT_KEYS, GROUPS  # noqa: E402
+from agents.ppo.config import FLAT_KEYS, GROUPS, ConfigError, load_config  # noqa: E402
 from tests.test_tracking import tiny_cfg, tiny_model  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 # --- groups and the flat format ------------------------------------------------------
@@ -70,3 +73,55 @@ def test_env_config_reaches_training_and_evaluation_envs(tmp_path, monkeypatch):
     assert kinds == {"train", "eval"}
     for _, kw in seen:
         assert kw["max_rounds"] == 5 and kw["win_reward"] == 2.0 and kw["draw_reward"] == 0.5
+
+
+# --- YAML files and precedence --------------------------------------------------------
+def _write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_precedence_defaults_files_experiment_trial_overrides(tmp_path):
+    _write(tmp_path / "base.yaml", "run: {seed: 1, n_updates: 10}\nppo: {lr: 1.0e-3, n_epochs: 3, clip_eps: 0.3}\n")
+    _write(tmp_path / "mid.yaml", "defaults: [base.yaml]\nppo: {n_epochs: 5}\neval: {every: 9}\n")
+    exp = _write(tmp_path / "exp" / "x.yaml",
+                 "defaults:\n  - ../mid.yaml\nrun: {n_updates: 20}\nppo: {lr: 2.0e-3, entropy_coef: 0.03}\n")
+    cfg = load_config(exp, ["ppo.entropy_coef=0.04", "run.hidden=[8,4]"],
+                      trial_params={"lr": 5e-4, "clip_eps": 0.15, "entropy_coef": 0.02})
+    d = ExperimentConfig()
+    assert cfg.ppo.gamma == d.ppo.gamma            # dataclass default
+    assert cfg.run.seed == 1                       # defaults file of a defaults file
+    assert cfg.ppo.n_epochs == 5 and cfg.eval.every == 9  # a defaults file beats its own defaults
+    assert cfg.run.n_updates == 20                 # the experiment file beats its defaults
+    assert cfg.ppo.lr == 5e-4 and cfg.ppo.clip_eps == 0.15  # --from-trial beats every file
+    assert cfg.ppo.entropy_coef == 0.04            # an override beats the trial
+    assert cfg.run.hidden == (8, 4)
+    assert load_config() == d and load_config(None, ["eval.every=3"]).eval.every == 3
+
+
+def test_unknown_keys_bad_types_and_cycles_are_errors(tmp_path):
+    with pytest.raises(ConfigError, match=r"now ppo.lr"):
+        load_config(_write(tmp_path / "flat.yaml", "lr: 1.0e-4\n"))
+    with pytest.raises(ConfigError, match=r"eval.eval_every \(did you mean eval.every\?\)"):
+        load_config(_write(tmp_path / "leaf.yaml", "eval: {eval_every: 3}\n"))
+    with pytest.raises(ConfigError, match="did you mean ppo.lr"):
+        load_config(None, ["run.lr=1e-4"])
+    with pytest.raises(ConfigError, match="group.key=value"):
+        load_config(None, ["--lr"])
+    with pytest.raises(ConfigError, match="overrides"):
+        load_config(None, ["run.n_updates=lots"])
+    with pytest.raises(ConfigError, match="from-trial"):
+        load_config(None, trial_params={"nope": 1})
+    _write(tmp_path / "a.yaml", "defaults: [b.yaml]\n")
+    _write(tmp_path / "b.yaml", "defaults: [a.yaml]\n")
+    with pytest.raises(ConfigError, match="cycle"):
+        load_config(tmp_path / "a.yaml")
+    with pytest.raises(ConfigError, match="no config file"):
+        load_config(_write(tmp_path / "c.yaml", "defaults: [missing.yaml]\n"))
+
+
+def test_repo_configs_load():
+    cfg = load_config(ROOT / "configs" / "experiments" / "baseline-selfplay.yaml")
+    assert cfg.eval.benchmark == "benchmarks/bench-v1.jsonl" and cfg.run.n_updates == 5000
+    assert (ROOT / cfg.eval.benchmark).exists()

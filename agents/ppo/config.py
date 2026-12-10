@@ -11,12 +11,26 @@ An ExperimentConfig groups the settings of one training run:
 Before the split all of these were fields of one flat PPOConfig. Checkpoints and run dirs saved then
 hold that flat dict; FLAT_KEYS maps each old name to its new place, and from_dict / from_flat read
 both shapes. Optuna params keep the flat names, so old and new trials sit in one dashboard.
+
+Experiments are YAML files under configs/ (OmegaConf, no Hydra), loaded by load_config. Lowest to
+highest precedence: these dataclass defaults < the files in the YAML's `defaults:` list < the
+experiment file < --from-trial params < `group.key=value` overrides:
+
+    # configs/experiments/baseline-selfplay.yaml
+    defaults: [../base.yaml]
+    run: {n_updates: 5000}
+    selfplay: {opponent: ghosts}
+
+    cfg = load_config("configs/experiments/baseline-selfplay.yaml", ["ppo.lr=1e-4"])
 """
 
 import os
 from dataclasses import asdict, dataclass, field, fields
+from pathlib import Path
 
 import torch
+from omegaconf import OmegaConf
+from omegaconf.errors import OmegaConfBaseException
 
 
 @dataclass
@@ -170,6 +184,118 @@ class ExperimentConfig:
         if unknown:
             raise TypeError(f"not config fields: {sorted(unknown)}")
         return self.from_flat(self.to_flat(), **kw)
+
+
+# --- YAML files (OmegaConf) ----------------------------------------------------------------
+class ConfigError(ValueError):
+    """A config file, override or trial param that doesn't fit ExperimentConfig."""
+
+
+Layer = tuple[str, dict]  # (where it came from, nested dict of the keys it sets)
+
+
+def config_layers(path: str | Path | None = None, overrides=(), trial_params: dict | None = None,
+                  ignore: tuple[str, ...] = ()) -> list[Layer]:
+    """Every source of settings, lowest precedence first:
+
+        files in the YAML's `defaults:` list (paths relative to that file, in order, recursively)
+        < the YAML file itself < trial_params (flat names, from --from-trial) < overrides ("group.key=value")
+
+    The dataclass defaults sit below all of them (merge_layers). Top-level keys in `ignore` are
+    dropped from files (tune.py's `search:` section). Unknown keys raise ConfigError.
+    """
+    layers: list[Layer] = []
+    if path is not None:
+        layers += _file_layers(Path(path), ignore, ())
+    if trial_params:
+        unknown = set(trial_params) - set(FLAT_KEYS)
+        if unknown:
+            raise ConfigError(f"--from-trial: not config fields: {sorted(unknown)}")
+        layers.append(("--from-trial", _nest({FLAT_KEYS[k]: v for k, v in trial_params.items()})))
+    if overrides:
+        bad = [o for o in overrides if "=" not in o]
+        if bad:
+            raise ConfigError(f"overrides must be group.key=value (e.g. ppo.lr=1e-4), got {bad}")
+        layers.append(("overrides", _check(OmegaConf.to_container(OmegaConf.from_dotlist(list(overrides))), "overrides")))
+    return layers
+
+
+def merge_layers(layers: list[Layer]) -> ExperimentConfig:
+    """The dataclass defaults with every layer merged on top, in order, type-checked."""
+    merged = OmegaConf.structured(ExperimentConfig)
+    for source, layer in layers:
+        try:
+            merged = OmegaConf.merge(merged, layer)
+        except OmegaConfBaseException as e:
+            raise ConfigError(f"{source}: {e}") from None
+    return OmegaConf.to_object(merged)
+
+
+def load_config(path: str | Path | None = None, overrides=(), trial_params: dict | None = None) -> ExperimentConfig:
+    """config_layers merged onto the defaults: load_config("configs/experiments/x.yaml", ["ppo.lr=1e-4"])."""
+    return merge_layers(config_layers(path, overrides, trial_params))
+
+
+def layers_set(layers: list[Layer], dotted: str) -> bool:
+    """Whether any layer sets `dotted` ("run.hidden")."""
+    group, key = dotted.split(".")
+    return any(key in (layer.get(group) or {}) for _, layer in layers)
+
+
+def to_yaml(cfg: ExperimentConfig) -> str:
+    return OmegaConf.to_yaml(OmegaConf.structured(cfg))
+
+
+def _file_layers(path: Path, ignore: tuple[str, ...], stack: tuple[Path, ...]) -> list[Layer]:
+    resolved = path.resolve()
+    if resolved in stack:
+        chain = " -> ".join(str(p) for p in (*stack, resolved))
+        raise ConfigError(f"defaults: cycle {chain}")
+    if not path.exists():
+        where = f" (in the defaults of {stack[-1]})" if stack else ""
+        raise ConfigError(f"no config file {path}{where}")
+    data = OmegaConf.to_container(OmegaConf.load(path)) or {}
+    if not isinstance(data, dict):
+        raise ConfigError(f"{path}: expected a mapping at the top level")
+    defaults = data.pop("defaults", []) or []
+    if isinstance(defaults, str):
+        defaults = [defaults]
+    layers: list[Layer] = []
+    for d in defaults:
+        layers += _file_layers(path.parent / d, ignore, (*stack, resolved))
+    for key in ignore:
+        data.pop(key, None)
+    layers.append((str(path), _check(data, str(path))))
+    return layers
+
+
+def _nest(dotted: dict) -> dict:
+    out: dict[str, dict] = {}
+    for path, v in dotted.items():
+        group, key = path.split(".")
+        out.setdefault(group, {})[key] = v
+    return out
+
+
+def _check(data: dict, source: str) -> dict:
+    """Refuse keys ExperimentConfig doesn't have, pointing old flat names at their new place."""
+    problems = []
+    for group, sub in data.items():
+        if group not in GROUPS:
+            hint = f" (now {FLAT_KEYS[group]})" if group in FLAT_KEYS else ""
+            problems.append(f"{group}{hint}")
+            continue
+        if not isinstance(sub, dict):
+            problems.append(f"{group} (a group: expected a mapping, got {sub!r})")
+            continue
+        for key in sub:
+            if key not in GROUPS[group].__dataclass_fields__:
+                hint = f" (did you mean {FLAT_KEYS[key]}?)" if key in FLAT_KEYS else ""
+                problems.append(f"{group}.{key}{hint}")
+    if problems:
+        raise ConfigError(f"{source}: unknown config keys: {', '.join(problems)}. "
+                          f"Groups: {', '.join(GROUPS)}; fields: agents/ppo/config.py")
+    return data
 
 
 def get_device() -> torch.device:
