@@ -54,9 +54,12 @@ class PPOConfig:
     # --- tracking / evaluation (agents/ppo/train.py) ---
     seed: int = 0
     eval_every: int = 25        # updates between evaluations (0 = never); also saves replays
-    # games per evaluation (each kind: vs random teams, and with ghosts vs the pool). 50, not 20:
-    # with 20 games eval/battle_win_rate (the Optuna objective) is too noisy to rank trials by.
-    eval_episodes: int = 50
+    # games per evaluation, for each kind (vs random teams, vs the benchmark, with ghosts vs the
+    # pool). 200: a game win rate over fewer games is too noisy to rank trials by.
+    eval_episodes: int = 200
+    # benchmark file (agents/ppo/benchmark.py, e.g. benchmarks/bench-v1.jsonl). Set: the objective
+    # is eval/bench/win_rate (games won against it). Empty: the old eval/battle_win_rate vs random teams.
+    benchmark: str = ""
     eval_greedy: bool = False   # evaluate with argmax actions instead of sampling
     checkpoint_every: int = 50  # updates between numbered checkpoints (latest.pt: each eval + at the end)
     keep_checkpoints: int = 3  # numbered update_XXXX.pt kept per policy (0 = keep all)

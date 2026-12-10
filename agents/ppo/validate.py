@@ -124,12 +124,15 @@ def main(argv=None) -> None:
     ap.add_argument("--eval-every", type=int, default=PPOConfig.eval_every)
     ap.add_argument("--eval-episodes", type=int, default=PPOConfig.eval_episodes)
     ap.add_argument("--n-envs", type=int, default=PPOConfig.n_envs)
+    ap.add_argument("--benchmark", default=PPOConfig.benchmark, metavar="FILE",
+                    help="benchmark file: the objective becomes eval/bench/win_rate (agents/ppo/benchmark.py)")
     ap.add_argument("--baseline", action="store_true", help="also run the default PPOConfig")
     ap.add_argument("--dry-run", action="store_true", help="list the runs and the summary so far; train nothing")
     ap.add_argument("--storage", default=None, help="default sqlite:///runs/optuna.db")
     args = ap.parse_args(argv)
 
-    base = PPOConfig(n_updates=args.updates, eval_every=args.eval_every, eval_episodes=args.eval_episodes, n_envs=args.n_envs)
+    base = PPOConfig(n_updates=args.updates, eval_every=args.eval_every, eval_episodes=args.eval_episodes, n_envs=args.n_envs,
+                     benchmark=args.benchmark)
     storage = args.storage or default_storage(base.runs_dir)
     from .run import _raise_keyboard_interrupt
 

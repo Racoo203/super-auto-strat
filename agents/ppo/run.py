@@ -55,6 +55,7 @@ CONFIG_FLAGS = {
     "--log-rollouts-every": ("log_rollouts_every", int),
     "--arch": ("arch", str),
     "--init-from": ("init_from", str),
+    "--benchmark": ("benchmark", str),
 }
 
 
