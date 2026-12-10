@@ -33,12 +33,11 @@ from pathlib import Path
 
 import optuna
 
-from .config import PATH_TO_FLAT, ConfigError, ExperimentConfig, file_sections, load_config
+from .config import PATH_TO_FLAT, SEARCH_KEY, ConfigError, ExperimentConfig, file_sections, load_config
 from .experiments import default_storage
 from .train import train
 
 DEFAULT_CONFIG = "configs/tune/ppo-core.yaml"
-SEARCH_KEY = "search"
 # What trials from before the search space moved to YAML tuned (they have no "tuned_params" attr).
 TUNED_PARAMS = ("lr", "entropy_coef", "clip_eps", "gae_lambda", "n_epochs")
 
@@ -141,7 +140,7 @@ def main(argv=None) -> None:
     args = ap.parse_intermixed_args(argv)
 
     try:
-        base = load_config(args.config, args.overrides, ignore=(SEARCH_KEY,))
+        base = load_config(args.config, args.overrides)  # without the search: section
         space = load_search_space(args.config)
     except ConfigError as e:
         raise SystemExit(f"config: {e}") from None

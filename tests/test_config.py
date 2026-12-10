@@ -157,3 +157,5 @@ def test_repo_configs_load():
     cfg = load_config(ROOT / "configs" / "experiments" / "baseline-selfplay.yaml")
     assert cfg.eval.benchmark == "benchmarks/bench-v1.jsonl" and cfg.run.n_updates == 5000
     assert (ROOT / cfg.eval.benchmark).exists()
+    tune = load_config(ROOT / "configs" / "tune" / "ppo-core.yaml")  # its search: section is skipped
+    assert (tune.run.n_updates, tune.eval.every, tune.eval.benchmark) == (200, 20, cfg.eval.benchmark)

@@ -31,7 +31,7 @@ import optuna
 from .config import ConfigError, ExperimentConfig, load_config
 from .experiments import default_storage, load_run_config
 from .train import LEGACY_OBJECTIVE, objective_for, train
-from .tune import DEFAULT_CONFIG, SEARCH_KEY, tuned_param_names
+from .tune import DEFAULT_CONFIG, tuned_param_names
 
 VALIDATE_STUDY = "ppo-validate"
 log = logging.getLogger(__name__)
@@ -143,7 +143,7 @@ def main(argv=None) -> None:
     args = ap.parse_intermixed_args(argv)
 
     try:
-        base = load_config(args.config, [f"run.n_updates={args.updates}", *args.overrides], ignore=(SEARCH_KEY,))
+        base = load_config(args.config, [f"run.n_updates={args.updates}", *args.overrides])
     except ConfigError as e:
         raise SystemExit(f"config: {e}") from None
     storage = args.storage or default_storage(base.run.runs_dir)

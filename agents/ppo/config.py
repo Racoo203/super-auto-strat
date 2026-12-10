@@ -192,17 +192,21 @@ class ConfigError(ValueError):
 
 
 Layer = tuple[str, dict]  # (where it came from, nested dict of the keys it sets)
+# Top-level sections a config file may hold besides the groups: tune.py's search space.
+SEARCH_KEY = "search"
+EXTRA_SECTIONS = (SEARCH_KEY,)
 
 
 def config_layers(path: str | Path | None = None, overrides=(), trial_params: dict | None = None,
-                  ignore: tuple[str, ...] = ()) -> list[Layer]:
+                  ignore: tuple[str, ...] = EXTRA_SECTIONS) -> list[Layer]:
     """Every source of settings, lowest precedence first:
 
         files in the YAML's `defaults:` list (paths relative to that file, in order, recursively)
         < the YAML file itself < trial_params (flat names, from --from-trial) < overrides ("group.key=value")
 
-    The dataclass defaults sit below all of them (merge_layers). Top-level keys in `ignore` are
-    dropped from files (tune.py's `search:` section). Unknown keys raise ConfigError.
+    The dataclass defaults sit below all of them (merge_layers). Top-level sections in `ignore`
+    (default: tune.py's `search:`) are dropped from files, so a tuning file also works as an
+    experiment file. Unknown keys raise ConfigError.
     """
     layers: list[Layer] = []
     if path is not None:
@@ -232,7 +236,7 @@ def merge_layers(layers: list[Layer]) -> ExperimentConfig:
 
 
 def load_config(path: str | Path | None = None, overrides=(), trial_params: dict | None = None,
-                ignore: tuple[str, ...] = ()) -> ExperimentConfig:
+                ignore: tuple[str, ...] = EXTRA_SECTIONS) -> ExperimentConfig:
     """config_layers merged onto the defaults: load_config("configs/experiments/x.yaml", ["ppo.lr=1e-4"])."""
     return merge_layers(config_layers(path, overrides, trial_params, ignore))
 
