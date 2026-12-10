@@ -32,6 +32,7 @@ Guide: [training.md](training.md)
 | `python -m agents.ppo.run --help` | laptop | every flag: `--lr`, `--entropy-coef`, `--clip-eps`, `--gae-lambda`, `--n-epochs`, `--eval-episodes`, `--from-trial`, `--params-json`, … |
 | `python -m agents.ppo.replay runs/<run>` | laptop | summary of the latest evaluation games; `-e 0 --play` steps through one |
 | `python -m agents.ppo.watch runs/<run> --delay 0.5` | laptop | watch the policy play a fresh game live |
+| `python -m agents.baselines.play --bot greedy --games 300 --seed 0 [--save-ghosts <path>.jsonl]` | laptop | a scripted bot (`greedy`, `stacker`, `buy_one`) vs random teams: game and battle win rate; optionally its teams as a ghost pool ([training.md](training.md#scripted-baseline-bots)) |
 | `tensorboard --logdir runs` | laptop | training curves at http://localhost:6006 |
 | `optuna-dashboard sqlite:///runs/optuna.db` | laptop | every run as a trial at http://localhost:8080 |
 | `python -m agents.ppo.report runs/<run> [runs/<other>]` | laptop | HTML report: curves, win rate by round, pet meta, action mix, ghost pool |

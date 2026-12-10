@@ -18,7 +18,6 @@ Replace "battle win rate vs random teams" with fixed, reproducible yardsticks.
 
 | Branch | What it does | Depends on |
 |---|---|---|
-| [`eval/scripted-bots`](plans/eval-scripted-bots.md) | non-learning reference players (greedy, stacker, buy_one) | Turtle fidelity |
 | [`eval/benchmark-objective`](plans/eval-benchmark-objective.md) | a frozen benchmark ghost set becomes the objective (see [ADR 0002](decisions/0002-objective.md)) | scripted bots |
 | [`eval/ratings-league`](plans/eval-ratings-league.md) | Bradley–Terry / TrueSkill ratings anchored to the greedy bot | benchmark objective |
 | [`config/omegaconf-yaml`](plans/config-omegaconf-yaml.md) | experiment configs in YAML with OmegaConf | benchmark objective |
@@ -59,3 +58,9 @@ branch brief first described); combining two level-2 pets earns no reward. The a
 unchanged, but the observation gains a linked flag per pet, and `ENGINE_VERSION` is 3, so older
 checkpoints and ghost pools don't load: branch
 [`engine/level-up-choice`](plans/engine-level-up-choice.md).
+
+The scripted baseline bots: `greedy`, `stacker` and `buy_one` in `agents/baselines/` are fixed
+reference players. `play_episode` accepts them in place of a network. `python -m agents.baselines.play`
+reports their win rates against random teams and can save their teams as a ghost pool
+([training.md](training.md#scripted-baseline-bots)): branch
+[`eval/scripted-bots`](plans/eval-scripted-bots.md).

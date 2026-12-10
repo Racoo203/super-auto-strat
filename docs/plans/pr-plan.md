@@ -29,7 +29,7 @@ PRs 9 and 10 can run alongside 6–8 if you want two streams.
 - [x] 3. `engine/parity-reference`
 - [x] 4. `engine/turtle-fidelity`
 - [x] 5. `engine/level-up-choice` (optional)
-- [ ] 6. `eval/scripted-bots`
+- [x] 6. `eval/scripted-bots`
 - [ ] 7. `eval/benchmark-objective`
 - [ ] 8. `eval/ratings-league`
 - [ ] 9. `config/omegaconf-yaml`
