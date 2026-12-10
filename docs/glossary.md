@@ -25,7 +25,7 @@ The words this project uses, in plain terms. Grouped by topic, alphabetical with
 | **Action** | one of 132 numbered shop moves (buy pet 2 into slot 0, reroll, end turn…) |
 | **Action mask** | a true/false list saying which of the 132 actions are legal right now |
 | **Episode** | one whole game, from the first shop to victory, defeat or truncation |
-| **Observation** | the game state as 1146 numbers, which is what the network sees |
+| **Observation** | the game state as 1176 numbers, which is what the network sees |
 | **Step** | one action. A round is many steps (shop actions) ending with *end turn* |
 
 ## Training (PPO)

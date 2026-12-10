@@ -107,7 +107,7 @@ Game.start()  ─►  STORE  ── buy / sell / reroll / freeze / move ... ─�
 |---|---|
 | `actions.py` | the 132 discrete actions, their labels, and `apply_action(game, a)` |
 | `masking.py` | which actions are legal right now (mirrors the store rules) |
-| `observation.py` | `Game` → a flat `float32` vector of 1146 numbers, plus `observation_layout()` |
+| `observation.py` | `Game` → a flat `float32` vector of 1176 numbers, plus `observation_layout()` |
 | `render.py` | a text frame of the current state (used by `watch`, replays and `render_mode="ansi"`) |
 | `sap_env.py` | `SapEnv`: `reset`, `step`, reward, episode limits, the opponent hook |
 
@@ -118,7 +118,7 @@ env runs the battle and returns the reward.
 |---|---|
 | Actions | `Discrete(132)`: buy pet (into a free slot or stacked onto a team pet), buy item (onto a team pet), sell, combine, move, freeze pet, freeze item, reroll, end turn. `SapEnv.describe_action(a)` gives a readable label |
 | Action mask | `info["action_mask"]` / `env.action_masks()`. An illegal action changes nothing and costs `invalid_action_penalty` (−0.05). Tests check the mask against the real rules |
-| Observation | globals (round, lives, wins, credits, tier, shop actions used), then 5 team pets, 7 shop pets and 6 shop items. Each slot: present flag, one-hot species / perk / item, scaled stats, frozen flag |
+| Observation | globals (round, lives, wins, credits, tier, shop actions used), then 5 team pets, 7 shop pets and 6 shop items. Each slot: present flag, one-hot species / perk / item, scaled stats, frozen flag; pets also a linked flag (a level-up reward pet, see [game-rules.md](game-rules.md#levelling)) |
 | Reward | +1 battle won, −1 lost, 0 draw (constructor arguments) |
 | Episode end | the game ends (10 wins or 0 lives). Truncated after `max_rounds` (40). A round is ended automatically after `max_shop_actions` (50), so the agent can't stall |
 | Opponent | `opponent_fn(game) -> Team`. Default: a random team of the unlocked tiers. Self-play sets this to a `GhostOpponent`. Every team that fights is kept in `env.snapshots`; `info["opponent_source"]` says whose ghost was fought (−1 = random) |

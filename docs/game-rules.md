@@ -75,8 +75,12 @@ Pet stats come from `sap/data/pets.csv` and match the wiki
   **3 copies → level 2, 6 copies → level 3** (the maximum).
 - A stacked pet keeps the **higher attack and the higher health** of the two, **+1/+1**, and keeps
   a perk if either had one.
-- **Level-up bonus.** When a pet levels up in the shop (by stacking or eating Chocolate), one pet
-  from the tier *above* the unlocked one (max tier 6) is added to the shop as an extra slot.
+- **Level-up reward.** When a pet levels up in the shop (by stacking or eating Chocolate), two
+  different pets from the tier *above* the unlocked one (max tier 6) appear **linked** at the left
+  of the shop (`~LINKED~`). They cost the normal price; buying one removes the other. Freezing one
+  freezes both; a reroll removes an unfrozen pair. Sold slots make room for the pair; if the shop
+  (7 pet slots) still has no room for both, the reward is lost. **Combining two level-2 pets**
+  into a level-3 pet earns no reward.
 
 ## The fight
 
@@ -146,7 +150,5 @@ The terminal game uses random teams.
 - In the scraped pet data, the level-3 ability text repeats level 2's for pets whose ability
   didn't change in `engine/turtle-fidelity`. That text is only for display; the code is the source
   of truth, checked against the wiki by `tests/parity/`.
-- A level-up adds one random next-tier pet to the shop; the real game offers a choice of two
-  ([fidelity.md](fidelity.md), row 6).
 - Values are taken from the Super Auto Pets wiki, simplified: one front pet fights at a time, and
   a fixed 10 credits per round.

@@ -11,10 +11,10 @@ slots, and fixed numbers of shop pet and item slots.
 
 ## Decision
 
-- **Observation:** one flat `float32` vector (`sap/env/observation.py:1`–`10`): globals, then a
+- **Observation:** one flat `float32` vector (`sap/env/observation.py:1`–`11`): globals, then a
   fixed-size block per team slot, shop pet slot and shop item slot. Pet blocks hold a species
-  one-hot, stats, level, xp, tier, a perk one-hot and frozen. Its size is `OBS_SIZE`
-  (`sap/env/observation.py:31`).
+  one-hot, stats, level, xp, tier, a perk one-hot, frozen and linked. Its size is `OBS_SIZE`
+  (`sap/env/observation.py:32`).
 - **Network:** `ActorCritic`, a ReLU MLP trunk (default `(2048, 1024, 512)`) shared by a policy
   head (logits) and a value head V(s) (`agents/ppo/network.py:1`, `:21`–`30`).
 - **Masking:** illegal actions get logit `-1e9` before the softmax, not `-inf`, which would give
