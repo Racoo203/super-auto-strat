@@ -15,7 +15,9 @@ from agents.ppo import PPOConfig, train
 result = train(PPOConfig(n_updates=300), "baseline")                   # tracked run -> runs/baseline/
 train(PPOConfig(n_updates=300, n_policies=2), "duel")                 # two agents trained against each other
 train(PPOConfig(n_updates=300, opponent="random"), "random")          # the original: random opponent teams
-result.best_objective   # best eval/battle_win_rate seen (the Optuna trial value)
+train(PPOConfig(benchmark="benchmarks/bench-v1.jsonl"), "bench")  # objective: games won vs the benchmark
+result.best_objective   # best objective seen (the Optuna trial value): eval/bench/win_rate with a
+                        # benchmark, else eval/battle_win_rate (with a warning)
 ```
 
 Opponents are **ghosts** by default. This is self-play as in Super Auto Pets: each player fights a
@@ -49,7 +51,8 @@ python -m agents.ppo.run --help                                     # all flags
 | `--opponent` | `opponent`: `ghosts` (self-play) or `random` | ghosts |
 | `--seed` | `seed` | 0 |
 | `--eval-every` | `eval_every` (updates between evaluations, 0 = never) | 25 |
-| `--eval-episodes` | `eval_episodes` (games per evaluation) | 50 |
+| `--eval-episodes` | `eval_episodes` (games per evaluation, for each opponent kind) | 200 |
+| `--benchmark FILE` | `benchmark`: a benchmark file ([benchmarks/README.md](../benchmarks/README.md)). Policy 0 plays `eval_episodes` games against it at each eval, and its game win rate `eval/bench/win_rate` becomes the objective. A benchmark from another engine is always refused | – (old objective, with a warning) |
 | `--checkpoint-every` | `checkpoint_every` | 50 |
 | `--keep-checkpoints` | `keep_checkpoints` (numbered checkpoints kept, 0 = all) | 3 |
 | `--runs-dir` | `runs_dir` | runs |
@@ -69,12 +72,15 @@ then explicit flags. So `--from-trial ppo-tune:7 --lr 1e-4` uses trial 7's param
 `--from-trial` only copies the five tuned params. The trial's own `n_updates`, `n_envs`, etc. are
 not copied.
 
-**Evaluation cost.** Each evaluation plays `eval_episodes` games against random teams. With ghosts
-it also plays `eval_episodes` games against the live ghost pool, so an eval with the default of 50
-plays 100 games. An untrained network takes about 0.3–0.4 s per game on a laptop CPU, and trained
-agents survive more rounds, so expect an eval to take about a minute. That is comparable to the
-25 updates between evals. If that is too slow, use `--eval-every 50` or `--eval-episodes 30`. Eval
-games use fixed seeds (`seed + 10000 + i`), so evaluations of one run are comparable over time.
+**Evaluation cost.** Each evaluation plays `eval_episodes` games against random teams. With
+`--benchmark` it plays `eval_episodes` more against the benchmark, and with ghosts `eval_episodes`
+more against the live ghost pool. So a self-play eval with a benchmark and the default of 200 plays
+600 games. An untrained network takes about 0.3–0.4 s per game on a laptop CPU, and trained agents
+survive more rounds, so expect an eval to take a few minutes. If that is too slow, use
+`--eval-every 50`. Lowering `--eval-episodes` makes the objective noisier: at a win rate of 0.5,
+200 games give a standard error of about 0.035. Eval games vs random teams use fixed seeds
+(`seed + 10000 + i`), so evaluations of one run are comparable over time. Benchmark games use the
+same seeds (`10000 + i`) for every run, so runs are comparable with each other too.
 
 ## What a run writes
 
@@ -95,7 +101,7 @@ runs/
     report.html                 written by `python -m agents.ppo.report runs/<run>`
     checkpoints/
       latest.pt                 newest weights + optimizer (each eval and on exit)
-      best.pt                   weights at the best eval/battle_win_rate so far
+      best.pt                   weights at the best objective so far (eval/bench/win_rate, or eval/battle_win_rate)
       update_XXXX.pt            every checkpoint_every updates, newest keep_checkpoints kept
       latest_p1.pt, best_p1.pt  the other policies, with n_policies > 1
 ```

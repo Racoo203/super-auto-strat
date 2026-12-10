@@ -78,7 +78,8 @@ python -m agents.ppo.run --name next --ghosts-from runs/final [--ghosts-from run
 Imported ghosts are **frozen**: never evicted, tagged `source = -2`, drawn with probability
 `ghost_frozen_prob` (0.2), and fought by every policy. The run also logs
 `eval/vs_imported/battle_win_rate`, policy 0 against the imported ghosts alone. Runs that import
-the same pool get a fixed, comparable benchmark that a self-play win rate can't give you.
+the same pool get a fixed, comparable yardstick that a self-play win rate can't give you. To rank
+runs, use a benchmark file instead (`--benchmark`, [benchmarks/README.md](../benchmarks/README.md)).
 
 ### A new architecture: distillation
 

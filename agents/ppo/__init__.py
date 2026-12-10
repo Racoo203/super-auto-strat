@@ -18,6 +18,7 @@ Training and observability:
   checkpoints.py  save_checkpoint / load_checkpoint / prune_checkpoints
   evaluate.py     play_episode / evaluate: full games with every decision recorded (replays);
                   ghosts_from / head_to_head: one policy against another's ghosts
+  benchmark.py    fixed benchmark ghost pools: build, load, score (python -m agents.ppo.benchmark)
   replay.py       summarize / step through recorded games   (python -m agents.ppo.replay)
   analysis.py     replays + ghost pools as DataFrames (games, battles, pets, actions, ghosts)
   report.py       one HTML page per run / comparison         (python -m agents.ppo.report)

@@ -20,14 +20,31 @@ They are kept separate so that the pruner only compares tuning trials with each 
 
 ## The objective
 
-A trial's value is its **best `eval/battle_win_rate`**: battles won ÷ battles fought in the
-evaluation games against random teams. `best.pt` follows the same metric.
+With `--benchmark FILE`, a trial's value is its **best `eval/bench/win_rate`**: the share of
+evaluation games won against the benchmark, a frozen pool of scripted-bot teams
+([ADR 0002](decisions/0002-objective.md), [benchmarks/README.md](../benchmarks/README.md)).
+`best.pt` follows the same metric. Tune with a benchmark:
+
+```bash
+python -m agents.ppo.tune --benchmark benchmarks/bench-v1.jsonl --trials 20
+```
+
+(on the server: `TUNE_ARGS=--benchmark benchmarks/bench-v1.jsonl ...` and the same in
+`VALIDATE_ARGS`). Every trial in one study should use the same benchmark file and `eval_episodes`.
+Otherwise the values don't compare.
+
+Without a benchmark the value is the old objective, the **best `eval/battle_win_rate`**: battles
+won ÷ battles fought in the evaluation games against random teams. Training warns about it.
+Random teams are weak: the scripted `greedy` bot wins 0.83 of its battles against them, so this
+objective saturates as well.
+
+History of the random-team objective:
 
 The old objective was `eval/win_rate`, the share of whole games won. It saturates: against random
 teams it sits at 0.9–1.0 from about update 175 onward. At p = 0.9 with 20 games its standard error
 is about 0.07, so trials couldn't be told apart, and `best.pt` stopped updating once a run hit 1.0.
 `eval/battle_win_rate` keeps improving after that. Evaluations are also larger now
-(`eval_episodes` 50, up from 20), which makes the objective less noisy.
+(`eval_episodes` 200, up from 20), which makes the objective less noisy.
 
 Runs started before this change (e.g. `server-selfplay-01`) have `eval/win_rate` as their Optuna
 value. Compare them with new runs through the `eval/battle_win_rate` curve in TensorBoard (logged
@@ -45,7 +62,7 @@ make tune-stop     # graceful stop: the running trial is marked FAIL and saves i
 - Arguments come from `TUNE_ARGS` in `.env`, e.g. `TUNE_ARGS=--trials 20 --updates 200`. Without
   that line it uses the `tune.py` defaults, which are the same. `make tune` always passes
   `--n-envs $N_ENVS` first, and a `--n-envs` in `TUNE_ARGS` overrides it. Other flags:
-  `--eval-every` (default 20), `--eval-episodes` (default 50), `--seed`, `--study`, `--storage`
+  `--eval-every` (default 20), `--eval-episodes` (default 200), `--benchmark`, `--seed`, `--study`, `--storage`
   (`python -m agents.ppo.tune --help`).
 - It searches `lr` (1e-5–1e-3, log scale), `entropy_coef` (0–0.05), `clip_eps` (0.1–0.3),
   `gae_lambda` (0.9–0.99) and `n_epochs` (2–8).
@@ -81,7 +98,7 @@ luck-driven than the single best eval), with the standard deviation and the best
 (illustrative numbers):
 
 ```
-eval/battle_win_rate: mean of each run's last 3 evals, then mean ± std over seeds
+eval/bench/win_rate: mean of each run's last 3 evals, then mean ± std over seeds
       t007  ppo-tune:7       0.842 ± 0.012   (best eval 0.861, 3/3 seeds)
       t012  ppo-tune:12      0.829 ± 0.031   (best eval 0.858, 3/3 seeds)
    default  default          0.801 ± 0.018   (best eval 0.823, 3/3 seeds)

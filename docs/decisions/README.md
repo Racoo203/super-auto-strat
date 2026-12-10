@@ -8,5 +8,5 @@ its file, with its status set to "Superseded by NNNN".
 | # | Decision | Status |
 |---|---|---|
 | [0001](0001-ghost-self-play.md) | Self-play through asynchronous ghost opponents | Accepted |
-| [0002](0002-objective.md) | The objective is the battle win rate vs random teams | Accepted (to be replaced by `eval/benchmark-objective`) |
+| [0002](0002-objective.md) | The objective is the game win rate against a fixed benchmark | Accepted (revised in `eval/benchmark-objective`; before, the battle win rate vs random teams) |
 | [0003](0003-flat-mlp.md) | A flat observation vector and a shared-trunk MLP actor-critic | Accepted |
