@@ -20,7 +20,7 @@ slots, and fixed numbers of shop pet and item slots.
 - **Masking:** illegal actions get logit `-1e9` before the softmax, not `-inf`, which would give
   NaN entropy. The masked `Categorical(logits=...)` gives stable log-probs, and the same
   distribution is rebuilt during the update (`agents/ppo/network.py:3`–`11`, `:18`).
-- **Extensibility:** architectures are chosen by `PPOConfig.arch` through the `ARCHS` registry,
+- **Extensibility:** architectures are chosen by `run.arch` (`RunConfig.arch`) through the `ARCHS` registry,
   which has only `"mlp"` (`agents/ppo/network.py:57`–`70`).
 
 ## Consequences

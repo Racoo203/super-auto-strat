@@ -20,18 +20,18 @@ They are kept separate so that the pruner only compares tuning trials with each 
 
 ## The objective
 
-With `--benchmark FILE`, a trial's value is its **best `eval/bench/win_rate`**: the share of
+With `eval.benchmark` set, a trial's value is its **best `eval/bench/win_rate`**: the share of
 evaluation games won against the benchmark, a frozen pool of scripted-bot teams
 ([ADR 0002](decisions/0002-objective.md), [benchmarks/README.md](../benchmarks/README.md)).
-`best.pt` follows the same metric. Tune with a benchmark:
+`best.pt` follows the same metric. `configs/base.yaml` sets `benchmarks/bench-v1.jsonl`, and
+`configs/tune/ppo-core.yaml` lists it under `defaults:`, so tuning uses it:
 
 ```bash
-python -m agents.ppo.tune --benchmark benchmarks/bench-v1.jsonl --trials 20
+python -m agents.ppo.tune --config configs/tune/ppo-core.yaml --trials 20
 ```
 
-(on the server: `TUNE_ARGS=--benchmark benchmarks/bench-v1.jsonl ...` and the same in
-`VALIDATE_ARGS`). Every trial in one study should use the same benchmark file and `eval_episodes`.
-Otherwise the values don't compare.
+Every trial in one study should use the same benchmark file and `eval.episodes`. Otherwise the
+values don't compare.
 
 Without a benchmark the value is the old objective, the **best `eval/battle_win_rate`**: battles
 won ÷ battles fought in the evaluation games against random teams. Training warns about it.
@@ -44,7 +44,7 @@ The old objective was `eval/win_rate`, the share of whole games won. It saturate
 teams it sits at 0.9–1.0 from about update 175 onward. At p = 0.9 with 20 games its standard error
 is about 0.07, so trials couldn't be told apart, and `best.pt` stopped updating once a run hit 1.0.
 `eval/battle_win_rate` keeps improving after that. Evaluations are also larger now
-(`eval_episodes` 200, up from 20), which makes the objective less noisy.
+(`eval.episodes` 200, up from 20), which makes the objective less noisy.
 
 Runs started before this change (e.g. `server-selfplay-01`) have `eval/win_rate` as their Optuna
 value. Compare them with new runs through the `eval/battle_win_rate` curve in TensorBoard (logged
@@ -59,16 +59,36 @@ make tune-logs     # follow it (Ctrl+C stops following, not tuning)
 make tune-stop     # graceful stop: the running trial is marked FAIL and saves its latest.pt
 ```
 
-- Arguments come from `TUNE_ARGS` in `.env`, e.g. `TUNE_ARGS=--trials 20 --updates 200`. Without
-  that line it uses the `tune.py` defaults, which are the same. `make tune` always passes
-  `--n-envs $N_ENVS` first, and a `--n-envs` in `TUNE_ARGS` overrides it. Other flags:
-  `--eval-every` (default 20), `--eval-episodes` (default 200), `--benchmark`, `--seed`, `--study`, `--storage`
-  (`python -m agents.ppo.tune --help`).
-- It searches `lr` (1e-5–1e-3, log scale), `entropy_coef` (0–0.05), `clip_eps` (0.1–0.3),
-  `gae_lambda` (0.9–0.99) and `n_epochs` (2–8).
+- The trials' settings and the search space come from `TUNE_CONFIG` in `.env` (default
+  `configs/tune/ppo-core.yaml`). Arguments come from `TUNE_ARGS`, e.g. `TUNE_ARGS=--trials 20`.
+  `make tune` passes `run.n_envs=$N_ENVS`. Other arguments: `group.key=value` overrides of the
+  fixed settings (e.g. `run.n_updates=300 eval.every=25`), `--study`, `--storage`
+  (`python -m agents.ppo.tune --help`). The old `--updates`, `--eval-every`, `--eval-episodes`,
+  `--n-envs`, `--seed` and `--benchmark` flags are now `run.n_updates`, `eval.every`,
+  `eval.episodes`, `run.n_envs`, `run.seed` and `eval.benchmark`.
+- `configs/tune/ppo-core.yaml` runs 200 updates per trial with an eval every 20, and searches
+  `ppo.lr` (1e-5–1e-3, log scale), `ppo.entropy_coef` (0–0.05), `ppo.clip_eps` (0.1–0.3),
+  `ppo.gae_lambda` (0.9–0.99) and `ppo.n_epochs` (2–8).
+- **The search space** is the file's `search:` section, by config path:
+
+  ```yaml
+  search:
+    ppo:
+      lr: {type: float, low: 1.0e-5, high: 1.0e-3, log: true}
+      n_epochs: {type: int, low: 2, high: 8}
+    selfplay:
+      opponents: {type: categorical, choices: [others, all]}
+  ```
+
+  `type` is `float`, `int` or `categorical`; `log` and `step` are optional. `search:` sections in
+  files listed under `defaults:` are merged too, and a later file replaces an entry for the same
+  path. Optuna names each param by its flat name (`ppo.lr` → `lr`), as before the configs moved to
+  YAML, so older trials stay comparable. Each trial records the names it searched as the user attr
+  `tuned_params`; `--from-trial` and `make validate` copy exactly those. Keep the search space the
+  same within one study, or start a new `--study`. Write floats with a decimal point (`1.0e-5`).
 - **Pruning.** `MedianPruner`: after 3 complete trials, a trial whose objective falls below the
   median of earlier trials at the same update is stopped early (marked PRUNED). There's no pruning
-  in the first `2 × eval_every` updates.
+  in the first `2 × eval.every` updates.
 - **Rerunning continues the study.** `make tune` again with the same study name loads it
   (`load_if_exists`) and runs `--trials` **more** trials, using everything learned so far.
 - **Failures.** A trial that crashes is marked FAIL and the search moves on to the next trial. An
@@ -78,7 +98,7 @@ make tune-stop     # graceful stop: the running trial is marked FAIL and saves i
   while `train` is running.
 - Rough cost: 200 updates at ~1.6 s (≈ 5 min) plus 10 evals at up to a minute each, so roughly
   10–15 min per unpruned trial and a few hours for 20 trials (pruned ones stop early). Check the
-  real timings in `make tune-logs` and lower `--eval-episodes` if evals dominate.
+  real timings in `make tune-logs` and lower `eval.episodes` if evals dominate.
 
 ## 2. Validate the top configs: `make validate`
 
@@ -93,6 +113,10 @@ make validate-stop    # graceful stop; `make validate` again continues where it 
 
 This takes the top `--top` COMPLETE trials of `--study` (default `ppo-tune`) and trains each one
 with every seed in `--seeds`. Runs that already finished are skipped and unfinished ones resume.
+Each run takes its fixed settings from `--config` (`make validate` passes `TUNE_CONFIG`, so they
+match the trials'; its `search:` section is ignored), then `--updates` (default 500), then any
+`group.key=value` overrides (put them before `--seeds`), then the trial's tuned params and the
+seed.
 The table at the end ranks configs by the mean, over seeds, of each run's **last 3 evals** (less
 luck-driven than the single best eval), with the standard deviation and the best eval
 (illustrative numbers):
@@ -106,7 +130,8 @@ eval/bench/win_rate: mean of each run's last 3 evals, then mean ± std over seed
 launch it: EXTRA_ARGS=--from-trial ppo-tune:7   (in .env, with a new RUN_NAME)
 ```
 
-Add `--baseline` to `VALIDATE_ARGS` to include the default `PPOConfig` as a reference row. To see
+Add `--baseline` to `VALIDATE_ARGS` to include the config without tuned params (the dataclass
+defaults for the searched ones) as a reference row. To see
 the plan and the summary so far without training anything, run
 `make shell`, then `python -m agents.ppo.validate --dry-run` (with the same flags).
 
@@ -116,7 +141,8 @@ runs of roughly 15 min training plus 20 evals each: plan for an evening (4–5 h
 `--seeds 1 2` / `--top 2` to halve it.
 
 Doing it by hand instead works too: one run per (trial, seed),
-`python -m agents.ppo.run --name val-t7-s1 --updates 500 --seed 1 --from-trial ppo-tune:7`.
+`python -m agents.ppo.run --config configs/tune/ppo-core.yaml --name val-t7-s1 --from-trial ppo-tune:7 run.n_updates=500 run.seed=1`
+(`run.py` ignores the `search:` section).
 
 ## 3. Launch the final run with the tuned params
 
@@ -125,7 +151,7 @@ baseline) and put the trial in `EXTRA_ARGS`:
 
 ```ini
 RUN_NAME=server-tuned-01
-UPDATES=5000
+CONFIG=configs/experiments/baseline-selfplay.yaml
 EXTRA_ARGS=--from-trial ppo-tune:7
 ```
 
@@ -133,13 +159,16 @@ Then `make up` and `make logs`. The first lines show
 `hyperparameters from ppo-tune:7 (COMPLETE, value 0.861): {...}`. Other ways to set them:
 
 ```ini
-# explicit flags (they win over --from-trial if you combine them)
-EXTRA_ARGS=--lr 1.3e-4 --entropy-coef 0.021 --clip-eps 0.17 --gae-lambda 0.94 --n-epochs 6
-# a JSON file under runs/ (mounted in the container), any PPOConfig fields
-EXTRA_ARGS=--params-json runs/final-params.json
+# overrides (they win over --from-trial if you combine them)
+EXTRA_ARGS=ppo.lr=1.3e-4 ppo.entropy_coef=0.021 ppo.clip_eps=0.17 ppo.gae_lambda=0.94 ppo.n_epochs=6
 ```
+
+or, best for a run you want to repeat, write the values into a new experiment file (e.g.
+`configs/experiments/tuned-01.yaml` with `defaults: [baseline-selfplay.yaml]` and a `ppo:` group)
+and point `CONFIG` at it.
 
 No quotes in `.env`. Compose passes the value to `run.py` as-is. `--from-trial` reads
 `runs/optuna.db` on every (re)start, so **don't delete that trial or study** while the run is
-going: the next restart would fail to find it. If you need to prune the database, switch to
-explicit flags first.
+going: the next restart would fail to find it. If you need to prune the database, move the values
+into the experiment file first: the saved `runs/<run>/config.yaml` has them, and `--resume` accepts
+the same values from a file.

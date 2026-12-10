@@ -76,7 +76,7 @@ authentication.
 ```bash
 sudo apt-get install -y git make
 git clone https://github.com/Racoo203/super-auto-strat.git <repo-dir> && cd <repo-dir>
-cp .env.example .env && nano .env    # RUN_NAME, UPDATES, N_ENVS (~ physical cores)
+cp .env.example .env && nano .env    # RUN_NAME, CONFIG, N_ENVS (~ physical cores)
 make check                           # driver, docker, GPU in containers: all OK?
 make test                            # build the image, run pytest inside it
 make gpu                             # should print the GPU, not "NO GPU"
@@ -105,7 +105,7 @@ show "resuming from update N".
 **Deploy new code.** `git pull && make restart` rebuilds the image and **resumes the current
 `RUN_NAME` with the new code**. That's right for fixes that don't change what is measured. If the
 change affects evaluation, the objective or the config (e.g. a new metric, different
-`eval_episodes`, a different network), start a new `RUN_NAME` instead. Otherwise one run mixes
+`eval.episodes`, a different network), start a new `RUN_NAME` instead. Otherwise one run mixes
 two regimes and its curves can't be read. To avoid interrupting a run at all, wait until
 `make logs` shows `done: <run> ...`.
 
@@ -134,7 +134,7 @@ scp sas:<repo-dir>/runs/optuna.db runs/                      # all studies (copy
   The trainer always runs with `--resume`, so it picks up from `latest.pt`, which is saved at
   every evaluation and on exit.
 - **The server reboots or loses power.** Docker starts on boot and brings the trainer back. With
-  a power cut you lose up to `eval_every` updates of progress.
+  a power cut you lose up to `eval.every` updates of progress.
 - **You stop it** (`make stop` / `docker compose stop`). Docker sends SIGTERM. The trainer
   finishes cleanly, saves `latest.pt` and is not restarted. `make up` resumes it.
 - **The run finishes.** Exit code 0, so Docker does not restart it. Running `make up` again with the
@@ -194,7 +194,7 @@ session. Log out and back in after `usermod -aG docker` (step 2).
   `git_commit` in Optuna (`-dirty` if the checkout had local edits). Deploy committed code only.
   Start containers through `make` (`make up`, `make tune`, …): it exports `GIT_COMMIT`, `UID` and
   `GID`. A bare `docker compose run` tags runs `git_commit=unknown` and uses the `:latest` image.
-- **Config.** Each run writes `runs/<run>/config.json`. Every hyperparameter is also an Optuna
+- **Config.** Each run writes its resolved config to `runs/<run>/config.yaml`. Every hyperparameter is also an Optuna
   param, so runs can be compared in the dashboard or with `load_runs()`.
 - **CI.** `.github/workflows/ci.yml` runs the tests and a short training smoke test on Ubuntu
   for every push.
@@ -205,7 +205,7 @@ session. Log out and back in after `usermod -aG docker` (step 2).
 curl -LsSf https://astral.sh/uv/install.sh | sh
 uv sync --frozen
 uv run python -m pytest -q
-tmux new -s train 'uv run python -m agents.ppo.run --resume --name <run> --updates 5000'
+tmux new -s train 'uv run python -m agents.ppo.run --resume --name <run> --config configs/experiments/baseline-selfplay.yaml'
 ```
 
 This uses the same locked dependencies. You lose automatic restarts and the container isolation.

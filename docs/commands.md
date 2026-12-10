@@ -27,9 +27,9 @@ Guide: [training.md](training.md)
 
 | Command | Where | What it does |
 |---|---|---|
-| `python -m agents.ppo.run --name <run> --updates 300` | laptop | one tracked training run → `runs/<run>/` |
-| `python -m agents.ppo.run --name <run> --updates 300 --resume` | laptop | continue it after an interrupt (no-op once finished) |
-| `python -m agents.ppo.run --help` | laptop | every flag: `--lr`, `--entropy-coef`, `--clip-eps`, `--gae-lambda`, `--n-epochs`, `--eval-episodes`, `--from-trial`, `--params-json`, … |
+| `python -m agents.ppo.run --config configs/experiments/baseline-selfplay.yaml --name <run> run.n_updates=300` | laptop | one tracked training run → `runs/<run>/`, its resolved config in `config.yaml` |
+| `python -m agents.ppo.run --config configs/experiments/baseline-selfplay.yaml --name <run> run.n_updates=300 --resume` | laptop | continue it after an interrupt (no-op once finished; refuses a changed config unless `--force`) |
+| `python -m agents.ppo.run --config configs/experiments/baseline-selfplay.yaml --print-config` | laptop | the resolved config as YAML; every key is in `agents/ppo/config.py`, overrides are `group.key=value` ([training.md](training.md#configuration)) |
 | `python -m agents.ppo.replay runs/<run>` | laptop | summary of the latest evaluation games; `-e 0 --play` steps through one |
 | `python -m agents.ppo.watch runs/<run> --delay 0.5` | laptop | watch the policy play a fresh game live |
 | `python -m agents.baselines.play --bot greedy --games 300 --seed 0 [--save-ghosts <path>.jsonl]` | laptop | a scripted bot (`greedy`, `stacker`, `buy_one`) vs random teams: game and battle win rate; optionally its teams as a ghost pool ([training.md](training.md#scripted-baseline-bots)) |
@@ -46,7 +46,7 @@ Guide: [deploy/README.md](../deploy/README.md)
 | `git push` | laptop | publish the code; CI runs the tests on Ubuntu |
 | `ssh sas` | laptop | log in to the server, with the dashboard tunnels open |
 | `cd <repo-dir> && git pull` | server | fetch the new code |
-| `cp .env.example .env && nano .env` | server | first time only: `RUN_NAME`, `UPDATES`, `N_ENVS`, … |
+| `cp .env.example .env && nano .env` | server | first time only: `RUN_NAME`, `CONFIG`, `N_ENVS`, … |
 | `make check` | server | driver, Docker, GPU-in-container preflight |
 | `make test` / `make gpu` / `make smoke` | server | tests in the image / which device / 2-update GPU run + resume |
 | `make up` | server | build, start (or resume) training plus both dashboards |
@@ -74,7 +74,7 @@ Guide: [tuning.md](tuning.md)
 | Command | Where | What it does |
 |---|---|---|
 | `make stop` | server | free the GPU first: only one of train / tune / validate at a time |
-| `make tune` | server | Optuna search in the background (study `ppo-tune`, args from `TUNE_ARGS`). Rerunning it continues the study |
+| `make tune` | server | Optuna search in the background (study `ppo-tune`, settings and search space from `TUNE_CONFIG`, args from `TUNE_ARGS`). Rerunning it continues the study |
 | `make tune-logs` / `make tune-stop` | server | follow it / stop it gracefully |
 | `make validate` | server | rerun the top 3 trials with seeds 1 2 3 for 500 updates (`VALIDATE_ARGS`) |
 | `make validate-logs` / `make validate-stop` | server | follow it (summary table at the end) / stop it; rerun to continue |
@@ -108,11 +108,11 @@ Guide: [analysis.md](analysis.md#reusing-the-data-for-training)
 
 | Command | Where | What it does |
 |---|---|---|
-| `python -m agents.ppo.run --name <new> --ghosts-from runs/<old>` | laptop or server | train against an older run's saved ghosts (frozen), with `eval/vs_imported/*` as a shared yardstick |
-| `python -m agents.ppo.run --name <new> --benchmark benchmarks/bench-v1.jsonl` | laptop or server | train with the benchmark objective (`eval/bench/win_rate`) |
+| `python -m agents.ppo.run --config configs/experiments/baseline-selfplay.yaml --name <new> "selfplay.ghosts_from=[runs/<old>]"` | laptop or server | train against an older run's saved ghosts (frozen), with `eval/vs_imported/*` as a shared yardstick |
+| `python -m agents.ppo.run --name <new> eval.benchmark=benchmarks/bench-v1.jsonl` | laptop or server | train with the benchmark objective (`eval/bench/win_rate`); `configs/base.yaml` already sets it |
 | `python -m agents.ppo.benchmark build --out benchmarks/bench-vN.jsonl [--checkpoint runs/<run>]` | laptop | build a new benchmark file (never overwrites; adds a row to `benchmarks/README.md`) |
 | `python -m agents.ppo.benchmark eval benchmarks/bench-v1.jsonl bot:greedy` | laptop or server | score a bot or a checkpoint against a benchmark |
 | `python -m agents.ppo.distill --teacher runs/<run>/checkpoints/best.pt --name <student> --hidden 512 256` | laptop or server | distill a trained policy into a new network |
-| `python -m agents.ppo.run --name <ft> --init-from <ckpt>` | laptop or server | warm-start PPO from a checkpoint (weights only) |
-| `python -m agents.ppo.run ... --log-rollouts-every 10` | laptop or server | also keep raw rollouts for offline RL |
+| `python -m agents.ppo.run --config configs/experiments/baseline-selfplay.yaml --name <ft> run.init_from=<ckpt>` | laptop or server | warm-start PPO from a checkpoint (weights only) |
+| `python -m agents.ppo.run ... run.log_rollouts_every=10` | laptop or server | also keep raw rollouts for offline RL |
 | `python -m agents.ppo.datasets battles runs/<run> --simulate 20000 -o battles.csv.gz` | laptop or server | one row per battle, for battle-outcome models |

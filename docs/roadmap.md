@@ -14,13 +14,12 @@ All engine fidelity branches are merged (see "Already done"). New deviations go 
 
 ## Next: measure strength properly
 
-Measure strength with fixed, reproducible yardsticks. The benchmark objective is done (see
-"Already done"). Ratings come next.
+Measure strength with fixed, reproducible yardsticks. The benchmark objective and the YAML
+configs are done (see "Already done"). Ratings come next.
 
 | Branch | What it does | Depends on |
 |---|---|---|
 | [`eval/ratings-league`](plans/eval-ratings-league.md) | Bradley–Terry / TrueSkill ratings anchored to the greedy bot | benchmark objective |
-| [`config/omegaconf-yaml`](plans/config-omegaconf-yaml.md) | experiment configs in YAML with OmegaConf | benchmark objective |
 
 ## Later: scale the training
 
@@ -66,8 +65,17 @@ reports their win rates against random teams and can save their teams as a ghost
 [`eval/scripted-bots`](plans/eval-scripted-bots.md).
 
 The benchmark objective: `benchmarks/bench-v1.jsonl` is a frozen pool of the scripted bots' teams
-(500 games each), and `--benchmark` makes the game win rate against it (`eval/bench/win_rate`) the
+(500 games each), and `eval.benchmark` makes the game win rate against it (`eval/bench/win_rate`) the
 objective that Optuna and `best.pt` follow. The battle win rate against random teams stays as a
 logged sanity floor. Benchmarks are never edited, and training refuses one from another engine
 ([ADR 0002](decisions/0002-objective.md), [benchmarks/README.md](../benchmarks/README.md)): branch
 [`eval/benchmark-objective`](plans/eval-benchmark-objective.md).
+
+The YAML experiment configs: the flat `PPOConfig` is an `ExperimentConfig` of five groups (`run`,
+`ppo`, `selfplay`, `eval`, `env`), and experiments are YAML files under `configs/` layered with
+OmegaConf (dataclass defaults < `defaults:` files < the experiment file < `--from-trial` <
+`group.key=value` overrides). `run.py`, `tune.py` and `validate.py` take `--config`; the tuning
+search space is `configs/tune/ppo-core.yaml`; a run saves `config.yaml` and `--resume` refuses a
+changed config unless `--force`. Old checkpoints and run dirs still load through the flat field
+names ([training.md](training.md#configuration)): branch
+[`config/omegaconf-yaml`](plans/config-omegaconf-yaml.md).

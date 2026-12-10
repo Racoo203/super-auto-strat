@@ -27,7 +27,7 @@ A **benchmark** is a frozen ghost pool, built once and never edited
 every team that the scripted bots `greedy`, `stacker` and `buy_one` fought with over 500 games
 each.
 
-With `--benchmark FILE` (`PPOConfig.benchmark`), policy 0 plays `eval_episodes` (default 200)
+With a benchmark file set (`eval.benchmark`, which `configs/base.yaml` sets), policy 0 plays `eval.episodes` (default 200)
 games against the benchmark at every eval. Every battle is against one of its ghosts
 (`GhostOpponent(pool, frozen_prob=1.0)`), and the seeds are fixed and the same for every run. The
 objective is **`eval/bench/win_rate`, the share of games won** (`BENCH_OBJECTIVE`,
@@ -49,7 +49,7 @@ Definitions are in [metrics.md](../metrics.md#evalbench-policy-0-vs-the-benchmar
 ## Consequences
 
 - Runs that use the same benchmark file are comparable, across seeds and over time, as long as
-  `eval_episodes` is the same. The Optuna trial attrs `objective` and `benchmark_name` say which
+  `eval.episodes` is the same. The Optuna trial attrs `objective` and `benchmark_name` say which
   number a trial's value is.
 - Optuna values from before this change, and from runs without a benchmark, are battle win rates
   vs random teams. Don't compare them with benchmark values.

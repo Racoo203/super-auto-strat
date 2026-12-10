@@ -7,22 +7,64 @@ covers running it: from Python, from the `run.py` CLI, what a run writes, resumi
 how the agent plays. For the server see [deploy/README.md](../deploy/README.md). For hyperparameter
 search see [tuning.md](tuning.md).
 
+## Configuration
+
+A run's settings are an `ExperimentConfig` (`agents/ppo/config.py`) of five groups. Every field
+has a comment there.
+
+| Group | Class | Holds |
+|---|---|---|
+| `run` | `RunConfig` | seed, `n_updates`, `n_envs`, network (`arch`, `hidden`, `init_from`), checkpoints, `runs_dir`, `log_rollouts_every` |
+| `ppo` | `PPOParams` | the PPO hyperparameters: `n_steps`, `gamma`, `gae_lambda`, `lr`, `n_epochs`, `minibatch_size`, `clip_eps`, `max_grad_norm`, `value_coef`, `entropy_coef`, `normalize_advantage` |
+| `selfplay` | `SelfPlayConfig` | opponents: `opponent`, `n_policies`, `opponents`, ghost pool sizes and probabilities, `ghosts_from` |
+| `eval` | `EvalConfig` | `every`, `episodes`, `benchmark` (the objective), `greedy` |
+| `env` | `EnvConfig` | `SapEnv` arguments for training and every evaluation: `win_reward`, `loss_reward`, `draw_reward`, `invalid_action_penalty`, `max_shop_actions`, `max_rounds` |
+
+Experiments are YAML files under `configs/`, loaded with OmegaConf (not Hydra):
+
+```yaml
+# configs/experiments/baseline-selfplay.yaml
+defaults:
+  - ../base.yaml        # shared settings: the benchmark
+run:
+  n_updates: 5000
+selfplay:
+  opponent: ghosts
+```
+
+**Precedence**, lowest to highest: the dataclass defaults, the files in the YAML's `defaults:` list
+(paths relative to that file, in order, recursively), the experiment file itself, `--from-trial`,
+then `group.key=value` overrides on the command line. So `--from-trial ppo-tune:7 ppo.lr=1e-4` uses
+trial 7's params, except `lr`. A key that doesn't exist is an error, and an old flat name gets a hint
+(`lr` → `ppo.lr`). Paths inside values (`eval.benchmark`, `run.init_from`, `selfplay.ghosts_from`)
+are relative to the working directory, not to the YAML file.
+
+| File | What |
+|---|---|
+| `configs/base.yaml` | settings every experiment shares (`eval.benchmark: benchmarks/bench-v1.jsonl`) |
+| `configs/experiments/baseline-selfplay.yaml` | the server's default long run: shared-policy self-play, 5000 updates |
+| `configs/tune/ppo-core.yaml` | the tuning trials' fixed settings and search space ([tuning.md](tuning.md)) |
+
 ## From Python
 
 ```python
-from agents.ppo import PPOConfig, train
+from agents.ppo import ExperimentConfig, train
+from agents.ppo.config import load_config
 
-result = train(PPOConfig(n_updates=300), "baseline")                   # tracked run -> runs/baseline/
-train(PPOConfig(n_updates=300, n_policies=2), "duel")                 # two agents trained against each other
-train(PPOConfig(n_updates=300, opponent="random"), "random")          # the original: random opponent teams
-train(PPOConfig(benchmark="benchmarks/bench-v1.jsonl"), "bench")  # objective: games won vs the benchmark
+cfg = ExperimentConfig.from_flat  # build from the flat field names, e.g. n_updates, lr
+result = train(cfg(n_updates=300), "baseline")                       # tracked run -> runs/baseline/
+train(cfg(n_updates=300, n_policies=2), "duel")                     # two agents trained against each other
+train(cfg(n_updates=300, opponent="random"), "random")              # the original: random opponent teams
+train(cfg(benchmark="benchmarks/bench-v1.jsonl"), "bench")          # objective: games won vs the benchmark
+train(load_config("configs/experiments/baseline-selfplay.yaml", ["run.n_updates=300"]), "yaml")
 result.best_objective   # best objective seen (the Optuna trial value): eval/bench/win_rate with a
                         # benchmark, else eval/battle_win_rate (with a warning)
 ```
 
-Opponents are **ghosts** by default. This is self-play as in Super Auto Pets: each player fights a
-snapshot of a team another player built at the same round ([architecture.md](architecture.md#self-play-with-ghosts)). `PPOConfig` in
-`agents/ppo/config.py` holds every hyperparameter, with comments.
+`from_flat` takes the field names of the old flat `PPOConfig` (`config.FLAT_KEYS` maps each one to
+its group), and `cfg.with_flat(lr=1e-4)` returns a changed copy. Opponents are **ghosts** by default.
+This is self-play as in Super Auto Pets: each player fights a snapshot of a team another player
+built at the same round ([architecture.md](architecture.md#self-play-with-ghosts)).
 
 Async envs spawn subprocesses, so on Windows scripts need an `if __name__ == "__main__":` guard.
 Use `run.py` (below) rather than a notebook for anything long.
@@ -30,54 +72,69 @@ Use `run.py` (below) rather than a notebook for anything long.
 ## `run.py`: one long, resumable run
 
 ```
-python -m agents.ppo.run --name final --updates 5000
-python -m agents.ppo.run --name final --updates 5000 --resume       # after a crash/interrupt
-python -m agents.ppo.run --name final --updates 5000 --from-trial ppo-tune:7
-python -m agents.ppo.run --help                                     # all flags
+E=configs/experiments/baseline-selfplay.yaml
+python -m agents.ppo.run --config $E --name final
+python -m agents.ppo.run --config $E --name final --resume                 # after a crash/interrupt
+python -m agents.ppo.run --config $E --name final --from-trial ppo-tune:7  # tuned hyperparameters
+python -m agents.ppo.run --config $E --name final ppo.lr=1e-4 run.n_updates=8000
+python -m agents.ppo.run --config $E --print-config                        # the resolved config, as YAML
+python -m agents.ppo.run --help
 ```
 
-| Flag | `PPOConfig` field | Default |
+| Argument | What | Default |
 |---|---|---|
+| `--config YAML` | the experiment file | none: the dataclass defaults |
+| `group.key=value` | overrides, any number, e.g. `ppo.lr=1e-4 'run.hidden=[512,256]'` | – |
 | `--name` | run directory `runs/<name>/` | a timestamp |
-| `--resume` | continue `runs/<name>/checkpoints/latest*.pt` | off |
-| `--updates` | `n_updates` | 1000 |
-| `--lr` | `lr` | 2.5e-4 |
-| `--entropy-coef` | `entropy_coef` | 0.01 |
-| `--clip-eps` | `clip_eps` | 0.2 |
-| `--gae-lambda` | `gae_lambda` | 0.95 |
-| `--n-epochs` | `n_epochs` | 4 |
-| `--n-envs` | `n_envs` (env worker processes, ~ physical cores) | 8 |
-| `--n-policies` | `n_policies` (P > 1: P agents trained against each other) | 1 |
-| `--opponent` | `opponent`: `ghosts` (self-play) or `random` | ghosts |
-| `--seed` | `seed` | 0 |
-| `--eval-every` | `eval_every` (updates between evaluations, 0 = never) | 25 |
-| `--eval-episodes` | `eval_episodes` (games per evaluation, for each opponent kind) | 200 |
-| `--benchmark FILE` | `benchmark`: a benchmark file ([benchmarks/README.md](../benchmarks/README.md)). Policy 0 plays `eval_episodes` games against it at each eval, and its game win rate `eval/bench/win_rate` becomes the objective. A benchmark from another engine is always refused | – (old objective, with a warning) |
-| `--checkpoint-every` | `checkpoint_every` | 50 |
-| `--keep-checkpoints` | `keep_checkpoints` (numbered checkpoints kept, 0 = all) | 3 |
-| `--runs-dir` | `runs_dir` | runs |
-| `--hidden N [N ...]` | `hidden` (trunk layer sizes) | 2048 1024 512, or the `--init-from` checkpoint's |
-| `--arch` | `arch` (`network.ARCHS` key) | mlp |
-| `--init-from CKPT` | `init_from`: start every policy from these weights (fresh optimizer, update 0). Ignored when `--resume` finds a checkpoint | – |
-| `--ghosts-from RUN\|FILE` | `ghosts_from`: a saved ghost pool loaded as frozen opponents (repeatable) | – |
-| `--ghost-frozen-prob` | `ghost_frozen_prob`: chance an opponent is one of those frozen ghosts | 0.2 |
-| `--allow-engine-mismatch` | `allow_engine_mismatch`: load checkpoints and ghost pools saved by a different engine version (`--resume`, `--init-from`, `--ghosts-from`) with a warning instead of an error ([architecture.md](architecture.md#engine-version)) | off |
-| `--log-rollouts-every K` | `log_rollouts_every`: keep every K-th rollout as `rollouts/update_XXXX.npz` (0 = never) | 0 |
-| `--from-trial STUDY:N` | the tuned params (`lr, entropy_coef, clip_eps, gae_lambda, n_epochs`) of Optuna trial N | – |
-| `--params-json JSON\|FILE` | any `PPOConfig` fields, inline (`'{"lr": 1e-4}'`) or from a `.json` file | – |
-| `--storage` | Optuna storage `--from-trial` reads | `sqlite:///<runs-dir>/optuna.db` |
+| `--resume` | continue `runs/<name>/checkpoints/latest*.pt`; refuses a changed config (below) | off |
+| `--force` | with `--resume`: continue even though the config changed | off |
+| `--from-trial STUDY:N` | the tuned params of Optuna trial N: the names in its `tuned_params` attr (older trials: `lr, entropy_coef, clip_eps, gae_lambda, n_epochs`). The trial's own `n_updates`, `n_envs`, etc. are not copied | – |
+| `--storage` | Optuna storage `--from-trial` reads | `sqlite:///<run.runs_dir>/optuna.db` |
+| `--allow-engine-mismatch` | same as `run.allow_engine_mismatch=true`: load checkpoints and ghost pools saved by a different engine version (`--resume`, `run.init_from`, `selfplay.ghosts_from`) with a warning instead of an error ([architecture.md](architecture.md#engine-version)) | off |
+| `--print-config` | print the resolved config and exit | off |
 
-**Precedence**, lowest to highest: `PPOConfig` defaults, then `--from-trial`, then `--params-json`,
-then explicit flags. So `--from-trial ppo-tune:7 --lr 1e-4` uses trial 7's params, except `lr`.
-`--from-trial` only copies the five tuned params. The trial's own `n_updates`, `n_envs`, etc. are
-not copied.
+With `run.init_from` set, `run.arch` and `run.hidden` come from that checkpoint unless a file or an
+override sets them. `run.init_from` is ignored when `--resume` finds a checkpoint.
 
-**Evaluation cost.** Each evaluation plays `eval_episodes` games against random teams. With
-`--benchmark` it plays `eval_episodes` more against the benchmark, and with ghosts `eval_episodes`
+### The old flags
+
+`run.py` had one flag per field before configs moved to YAML. Each now names its key and refuses to
+run (`--updates is gone: ... Use run.n_updates=<value>`).
+
+| Old flag | Key now | Default |
+|---|---|---|
+| `--updates` | `run.n_updates` | 1000 |
+| `--lr` | `ppo.lr` | 2.5e-4 |
+| `--entropy-coef` | `ppo.entropy_coef` | 0.01 |
+| `--clip-eps` | `ppo.clip_eps` | 0.2 |
+| `--gae-lambda` | `ppo.gae_lambda` | 0.95 |
+| `--n-epochs` | `ppo.n_epochs` | 4 |
+| `--n-envs` | `run.n_envs` (env worker processes, ~ physical cores) | 8 |
+| `--n-policies` | `selfplay.n_policies` (P > 1: P agents trained against each other) | 1 |
+| `--opponent` | `selfplay.opponent`: `ghosts` (self-play) or `random` | ghosts |
+| `--seed` | `run.seed` | 0 |
+| `--eval-every` | `eval.every` (updates between evaluations, 0 = never) | 25 |
+| `--eval-episodes` | `eval.episodes` (games per evaluation, for each opponent kind) | 200 |
+| `--benchmark FILE` | `eval.benchmark`: a benchmark file ([benchmarks/README.md](../benchmarks/README.md)). Policy 0 plays `eval.episodes` games against it at each eval, and its game win rate `eval/bench/win_rate` becomes the objective. A benchmark from another engine is always refused | empty (old objective, with a warning); `configs/base.yaml` sets `benchmarks/bench-v1.jsonl` |
+| `--checkpoint-every` | `run.checkpoint_every` | 50 |
+| `--keep-checkpoints` | `run.keep_checkpoints` (numbered checkpoints kept, 0 = all) | 3 |
+| `--runs-dir` | `run.runs_dir` | runs |
+| `--hidden N [N ...]` | `run.hidden`, a list: `'run.hidden=[512,256]'` | [2048, 1024, 512], or the `run.init_from` checkpoint's |
+| `--arch` | `run.arch` (`network.ARCHS` key) | mlp |
+| `--init-from CKPT` | `run.init_from`: start every policy from these weights (fresh optimizer, update 0) | – |
+| `--ghosts-from RUN\|FILE` (repeatable) | `selfplay.ghosts_from`, a list: `'selfplay.ghosts_from=[runs/a,runs/b]'`. Saved ghost pools loaded as frozen opponents | [] |
+| `--ghost-frozen-prob` | `selfplay.ghost_frozen_prob`: chance an opponent is one of those frozen ghosts | 0.2 |
+| `--log-rollouts-every K` | `run.log_rollouts_every`: keep every K-th rollout as `rollouts/update_XXXX.npz` (0 = never) | 0 |
+| `--params-json JSON\|FILE` | a YAML file passed as `--config` (it can list another under `defaults:`) | – |
+
+`--name`, `--resume`, `--from-trial`, `--storage` and `--allow-engine-mismatch` are unchanged.
+
+**Evaluation cost.** Each evaluation plays `eval.episodes` games against random teams. With a
+benchmark it plays `eval.episodes` more against it, and with ghosts `eval.episodes`
 more against the live ghost pool. So a self-play eval with a benchmark and the default of 200 plays
 600 games. An untrained network takes about 0.3–0.4 s per game on a laptop CPU, and trained agents
 survive more rounds, so expect an eval to take a few minutes. If that is too slow, use
-`--eval-every 50`. Lowering `--eval-episodes` makes the objective noisier: at a win rate of 0.5,
+`eval.every=50`. Lowering `eval.episodes` makes the objective noisier: at a win rate of 0.5,
 200 games give a standard error of about 0.035. Eval games vs random teams use fixed seeds
 (`seed + 10000 + i`), so evaluations of one run are comparable over time. Benchmark games use the
 same seeds (`10000 + i`) for every run, so runs are comparable with each other too.
@@ -88,16 +145,16 @@ same seeds (`10000 + i`) for every run, so runs are comparable with each other t
 runs/
   optuna.db                     every run is a trial (study "ppo"); tuning uses "ppo-tune"
   <run>/
-    config.json                 the PPOConfig
+    config.yaml                 the resolved ExperimentConfig (runs from before YAML configs: config.json)
     metrics.jsonl               one JSON line per update
     tb/                         TensorBoard event files
     replays/update_XXXX.jsonl   the evaluation games vs random teams, every decision + frame recorded
     replays/vs_ghosts/          the same evals vs the live ghost pool (no frames)
-    replays/vs_imported/        ... vs the frozen --ghosts-from ghosts, when there are any
+    replays/vs_imported/        ... vs the frozen selfplay.ghosts_from ghosts, when there are any
     replays/h2h_p0_vs_p1/       ... policy 0 vs policy 1's ghosts, with n_policies > 1
     ghosts/latest.jsonl         the self-play ghost pool (each eval + on exit; restored by --resume)
     ghosts/update_XXXX.jsonl    a snapshot of the pool at each eval
-    rollouts/update_XXXX.npz    with --log-rollouts-every: raw PPO rollouts (agents/ppo/datasets.py)
+    rollouts/update_XXXX.npz    with run.log_rollouts_every: raw PPO rollouts (agents/ppo/datasets.py)
     report.html                 written by `python -m agents.ppo.report runs/<run>`
     checkpoints/
       latest.pt                 newest weights + optimizer (each eval and on exit)
@@ -112,20 +169,24 @@ Logged metrics are listed in the `agents/ppo/train.py` docstring. Which ones to 
 ## Resume semantics
 
 - `--resume` loads each policy's `latest.pt` (model, optimizer, update counter) and continues at
-  the next update. With no checkpoint it starts fresh. Once the run has reached `--updates` it
+  the next update. With no checkpoint it starts fresh. Once the run has reached `run.n_updates` it
   exits at once with "nothing to do". That is why the server always passes `--resume`.
 - `latest.pt` records the last update whose PPO step **finished**. An update cut off mid-rollout
   (Ctrl+C, SIGTERM, a crash) is redone on resume, not skipped.
 - `latest.pt` is written at every evaluation and on exit. After a hard kill (power cut, OOM-kill)
-  you lose up to `eval_every` updates.
+  you lose up to `eval.every` updates.
 - The self-play ghost pool is restored from `ghosts/latest.jsonl` ("restored N ghosts" in the log),
-  frozen `--ghosts-from` imports included, so they aren't imported twice. After a hard kill it is
+  frozen `selfplay.ghosts_from` imports included, so they aren't imported twice. After a hard kill it is
   the pool of the last eval. Runs from before pools were saved rebuild theirs within a few updates.
 - Not persisted: the RNG state.
 - Writes append to the same `runs/<name>/` directory. Each launch opens a **new** Optuna trial,
   because Optuna can't resume a trial. One long run with restarts shows up as several trials.
-- Hyperparameter flags are re-read on every launch. Keep them the same for the whole run. To change
-  them, start a new `--name`.
+- The config (`--config`, `--from-trial`, overrides) is re-read on every launch. `--resume`
+  compares it with the run's saved `config.yaml` and refuses to continue if anything changed, listing
+  each difference (`ppo.lr: 0.00025 -> 0.001`). Two keys may change: `run.n_updates` (to extend a
+  run) and `run.allow_engine_mismatch`. `--force` continues anyway and saves the new config. Runs
+  from before YAML configs are compared against their `config.json`. To change settings, start a new
+  `--name`.
 - SIGTERM (`docker stop`, `systemctl stop`) is handled like Ctrl+C: `latest.pt` is saved, the trial
   is marked FAIL and the exit code is 130, so a restart-on-failure supervisor brings it back.
 - An Optuna storage error after startup (the study deleted in the dashboard, a locked `optuna.db`)

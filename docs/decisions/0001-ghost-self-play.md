@@ -22,7 +22,7 @@ holds three groups (`sap/ghosts.py:11`–`14`):
 - `recent`: a FIFO of the newest teams;
 - `history`: a uniform reservoir of everything pushed out of `recent`, a cheap league of past
   policies;
-- `frozen`: teams imported from another run (`--ghosts-from`), never evicted.
+- `frozen`: teams imported from another run (`selfplay.ghosts_from`), never evicted.
 
 Once per update, after the rollout, every team that fought is harvested into the pool, tagged
 with the policy that built it. Then every seat gets a new `GhostOpponent` over the updated pool
