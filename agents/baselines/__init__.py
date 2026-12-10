@@ -6,6 +6,6 @@
 """
 
 from .base import BOT_SOURCE, Bot
-from .bots import BOTS, GreedyBot, make_bot
+from .bots import BOTS, BuyOneBot, GreedyBot, StackerBot, make_bot
 
-__all__ = ["BOTS", "BOT_SOURCE", "Bot", "GreedyBot", "make_bot"]
+__all__ = ["BOTS", "BOT_SOURCE", "Bot", "BuyOneBot", "GreedyBot", "StackerBot", "make_bot"]
