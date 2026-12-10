@@ -157,6 +157,11 @@ class Store:
         return self.run(team, lambda ctx: [ctx.emit(e) for e in events])
 
     @staticmethod
+    def _earns_reward(target: Pet, other: Pet) -> bool:
+        """Stacking two level-2 pets reaches level 3 without a level-up reward (wiki)."""
+        return not (target.level == 2 and other.level == 2)
+
+    @staticmethod
     def _check_stack(target: Pet, other: Pet) -> None:
         if other is target:
             raise ActionError("Pick two different pets to stack")
@@ -215,8 +220,9 @@ class Store:
                 ctx.emit(Event(Trigger.FRIEND_SUMMONED, pet, team))
             else:
                 bought, pet = pet, team[target]
+                reward = self._earns_reward(pet, bought)
                 if pet.merge(bought):
-                    ctx.level_up(pet, team)
+                    ctx.level_up(pet, team, reward)
             ctx.emit(Event(Trigger.BUY, pet, team))
             ctx.emit(Event(Trigger.FRIEND_BOUGHT, pet, team))
 
@@ -230,8 +236,9 @@ class Store:
 
         def action(ctx: Context) -> None:
             team.pets.remove(other)
+            reward = self._earns_reward(target, other)
             if target.merge(other):
-                ctx.level_up(target, team)
+                ctx.level_up(target, team, reward)
 
         self.run(team, action)
         return target

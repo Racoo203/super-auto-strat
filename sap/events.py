@@ -274,9 +274,11 @@ class Context:
         self.emit(Event(Trigger.FRIEND_SUMMONED, pet, team, index))
         return True
 
-    def level_up(self, pet: Pet, team: Team | None = None) -> None:
+    def level_up(self, pet: Pet, team: Team | None = None, reward: bool = True) -> None:
+        """`pet` gained a level. In the shop this earns the level-up reward pair, unless `reward`
+        is False (two level-2 pets combined)."""
         self.say(f"{pet.name} reached level {pet.level}!")
-        if self.store is not None:
+        if self.store is not None and reward:
             pair = self.store.add_level_up_pair()
             if pair:
                 a, b = pair

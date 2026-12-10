@@ -138,6 +138,22 @@ def test_no_reward_for_stacking_without_level_up():
     assert len(store.pet_slots) == 3 and not store.links
 
 
+def test_no_reward_when_two_level_2_pets_combine():
+    store = new_store(1)
+    team = Team("T", [make_pet("Mosquito"), make_pet("Mosquito")])
+    team[0].xp = team[1].xp = 2
+    store.combine(team, 1, 0)
+    assert team[0].level == 3 and not store.links and len(store.pet_slots) == 3
+
+
+def test_level_2_plus_level_1_reaching_level_3_still_earns_the_reward():
+    store = new_store(1)
+    team = Team("T", [make_pet("Mosquito"), make_pet("Mosquito")])
+    team[0].xp, team[1].xp = 4, 0
+    store.combine(team, 1, 0)
+    assert team[0].level == 3 and len(store.links) == 2
+
+
 def test_buying_one_linked_pet_removes_the_other():
     store = new_store(1)
     level_up_by_combining(store)
