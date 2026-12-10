@@ -12,6 +12,10 @@ ITEM_COST = 3  # default food price; a few foods override it (e.g. Sleeping Pill
 SELL_PRICE_PER_LEVEL = 1  # a pet sells for level x this (1/2/3), plus any sell bonus (Cake)
 REROLL_COST = 1
 
+# Each shop roll has this chance to put a Sloth in the leftmost unfrozen pet slot. Sloth is not in
+# the normal shop pool (sap/pets.py RARE_PETS).
+SLOTH_CHANCE = 1 / 10_000
+
 TEAM_SIZE = 5
 
 # Shop slots grow with the rounds: {first round: slot count}.

@@ -1,4 +1,6 @@
-"""Freezing, slot growth by round, and the level-up bonus pet."""
+"""Freezing, slot growth by round, the level-up bonus pet and the rare Sloth.
+
+Mosquito is the filler pet: tier 1, and its ability only acts in battle."""
 
 import random
 
@@ -7,7 +9,7 @@ import pytest
 from sap import config
 from sap.errors import ActionError
 from sap.game import Game
-from sap.pets import make_pet
+from sap.pets import RARE_PETS, make_pet, pets_up_to_tier
 from sap.store import Store
 from sap.team import Team
 
@@ -93,9 +95,9 @@ def test_frozen_pet_keeps_its_shop_buffs():
 # --- level-up bonus pet --------------------------------------------------------------
 def test_level_up_adds_a_pet_from_the_next_tier():
     store = new_store(1)
-    team = Team("T", [make_pet("Sloth")])
+    team = Team("T", [make_pet("Mosquito")])
     team[0].xp = 1
-    store.pet_slots[0] = make_pet("Sloth")
+    store.pet_slots[0] = make_pet("Mosquito")
     store.buy_pet(0, team, target=0)
     assert team[0].level == 2
     assert len(store.pet_slots) == 4 and store.pet_slots[-1].tier == 2
@@ -104,7 +106,7 @@ def test_level_up_adds_a_pet_from_the_next_tier():
 
 def test_level_up_bonus_caps_at_tier_6():
     store = new_store(11)
-    team = Team("T", [make_pet("Sloth"), make_pet("Sloth")])
+    team = Team("T", [make_pet("Mosquito"), make_pet("Mosquito")])
     team[0].xp = 1
     store.combine(team, 1, 0)
     assert store.pet_slots[-1].tier == 6
@@ -112,7 +114,7 @@ def test_level_up_bonus_caps_at_tier_6():
 
 def test_level_up_via_chocolate_also_adds_bonus_pet():
     store = new_store(9)
-    team = Team("T", [make_pet("Sloth")])
+    team = Team("T", [make_pet("Mosquito")])
     team[0].xp = 1
     store.stock("Chocolate", 3)
     store.buy_item(len(store.item_slots) - 1, team, 0)
@@ -121,6 +123,48 @@ def test_level_up_via_chocolate_also_adds_bonus_pet():
 
 def test_no_bonus_pet_for_stacking_without_level_up():
     store = new_store(1)
-    team = Team("T", [make_pet("Sloth"), make_pet("Sloth")])
+    team = Team("T", [make_pet("Mosquito"), make_pet("Mosquito")])
     store.combine(team, 1, 0)
     assert len(store.pet_slots) == 3
+
+
+# --- rare Sloth -------------------------------------------------------------------------
+def test_sloth_is_not_in_the_normal_shop_pool():
+    assert "Sloth" in RARE_PETS and "Sloth" not in pets_up_to_tier(6)
+    assert make_pet("Sloth").tier == 1  # still a pet the engine can build
+
+
+def test_sloth_takes_the_leftmost_unfrozen_slot(monkeypatch):
+    store = new_store(3)
+    frozen = store.pet_slots[2]
+    store.freeze_pet(2)
+    monkeypatch.setattr(config, "SLOTH_CHANCE", 1.0)
+    store.reroll()
+    assert store.pet_slots[0] is frozen
+    assert [p.name for p in store.pet_slots].count("Sloth") == 1 and store.pet_slots[1].name == "Sloth"
+
+
+def test_sloth_gets_canned_food_bonus(monkeypatch):
+    store = new_store()
+    store.add_pet_bonus(1, 1)
+    monkeypatch.setattr(config, "SLOTH_CHANCE", 1.0)
+    store.reroll()
+    assert (store.pet_slots[0].name, store.pet_slots[0].attack) == ("Sloth", 2)
+
+
+def test_no_sloth_when_every_slot_is_frozen(monkeypatch):
+    store = new_store()
+    for i in range(3):
+        store.freeze_pet(i)
+    monkeypatch.setattr(config, "SLOTH_CHANCE", 1.0)
+    store.reroll()
+    assert all(p.name != "Sloth" for p in store.pet_slots)
+
+
+def test_sloth_never_rolls_at_chance_zero(monkeypatch):
+    monkeypatch.setattr(config, "SLOTH_CHANCE", 0.0)
+    store = new_store(11)
+    for _ in range(300):
+        store.credits = 1
+        store.reroll()
+        assert all(p.name != "Sloth" for p in store.pet_slots)

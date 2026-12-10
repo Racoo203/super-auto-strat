@@ -58,13 +58,18 @@ class Store:
         return config.slots_for_round(config.STORE_ITEM_SLOTS, self.round)
 
     def _roll(self) -> None:
-        """Refill the display. Frozen slots stay (moved to the front); the rest are re-rolled."""
+        """Refill the display. Frozen slots stay (moved to the front); the rest are re-rolled, and
+        with chance SLOTH_CHANCE the leftmost re-rolled pet slot becomes a Sloth."""
         kept_pets = [p for p in self.pet_slots if p is not None and p in self.frozen]
         kept_items = [i for i in self.item_slots if i is not None and i in self.frozen]
         self.frozen = set(kept_pets) | set(kept_items)
         self.pet_slots = kept_pets + [
             self._new_shop_pet() for _ in range(self.pet_slot_count - len(kept_pets))
         ]
+        if len(self.pet_slots) > len(kept_pets) and self.rng.random() < config.SLOTH_CHANCE:
+            sloth = make_pet("Sloth")  # rare spawn: replaces the leftmost unfrozen slot
+            sloth.buff(*self.pet_bonus)
+            self.pet_slots[len(kept_pets)] = sloth
         self.item_slots = kept_items + [
             ShopItem(item, item.cost)
             for item in (

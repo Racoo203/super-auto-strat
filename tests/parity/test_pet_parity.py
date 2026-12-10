@@ -7,7 +7,7 @@ as a failure, and the marker has to be removed (and the row in docs/fidelity.md 
 import pytest
 
 from sap.events import ABILITIES
-from sap.pets import PET_POOL
+from sap.pets import PET_POOL, pets_up_to_tier
 from tests.parity.probes import PROBES
 from tests.parity.reference import PET_NAMES, PETS_BY_LEVEL
 
@@ -53,10 +53,10 @@ def _param(name, mismatches):
 
 
 # --- pool ------------------------------------------------------------------------------------------
-@pytest.mark.xfail(strict=True, reason="Sloth is in the engine's pool but not the wiki's Turtle Pack "
-                                       "(docs/fidelity.md row 1)")
 def test_pool_matches_reference():
-    assert set(PET_POOL) == set(PET_NAMES)
+    """The shop pool is the wiki's 60 pets. Sloth exists only as a rare spawn (sap/pets.py RARE_PETS)."""
+    assert set(pets_up_to_tier(6)) == set(PET_NAMES)
+    assert set(PET_POOL) - set(PET_NAMES) == {"Sloth"}
 
 
 def test_every_reference_pet_is_in_the_engine():
