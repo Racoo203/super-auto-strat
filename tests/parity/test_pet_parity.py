@@ -13,24 +13,7 @@ from tests.parity.reference import PET_NAMES, PETS_BY_LEVEL
 
 # --- known mismatches ------------------------------------------------------------------------------
 # pet -> reason. Base stats (tier/attack/health) are compared against PET_POOL (sap/data/pets.csv).
-BASE_STAT_MISMATCHES = {
-    "Duck": "health 3, wiki 2 (0.40)",
-    "Otter": "health 3, wiki 4 (0.40)",
-    "Pigeon": "health 1, wiki 2 (0.46)",
-    "Kangaroo": "health 3, wiki 2 (0.40)",
-    "Snail": "health 2, wiki 3 (0.46)",
-    "Worm": "health 3, wiki 4 (0.43)",
-    "Camel": "health 4, wiki 3 (0.40)",
-    "Hippo": "health 5, wiki 7 (infobox; History says 4/6)",
-    "Penguin": "attack 1, wiki 2 (0.40)",
-    "Armadillo": "2/6, wiki 4/8 (0.44)",
-    "Rhino": "health 9, wiki 7 (0.35)",
-    "Scorpion": "health 1, wiki 3 (0.46)",
-    "Dragon": "attack 6, wiki 3",
-    "Fly": "5/5, wiki 4/4 (0.35)",
-    "Snake": "6/6, wiki 8/3 (0.35)",
-    "Wolverine": "health 4, wiki 7 (0.37)",
-}
+BASE_STAT_MISMATCHES: dict[str, str] = {}  # none since engine/turtle-fidelity
 
 # pet -> reason. The engine's trigger labels (sap/events.py Trigger) against the wiki's.
 TRIGGER_MISMATCHES: dict[str, str] = {}  # none since engine/turtle-fidelity
