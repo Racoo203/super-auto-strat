@@ -84,26 +84,47 @@ Logged only when `opponent="ghosts"` (`agents/ppo/train.py:268`).
 ## `eval/*`: policy 0 vs random teams (the objective)
 
 Every `eval_every` updates and at the last update, `evaluate` plays `eval_episodes` (default 50)
-games with **policy 0** on fixed seeds `seed + 10000 + i` (`agents/ppo/evaluate.py:139`). It samples
+games with **policy 0** on fixed seeds `seed + 10000 + i` (`agents/ppo/evaluate.py:164`). It samples
 actions, or takes the argmax when `eval_greedy`. The opponent is a **random team** in every battle
-(`agents/ppo/train.py:275`). The keys come from `summarize_records` (`agents/ppo/evaluate.py:196`).
+(`agents/ppo/train.py:275`). The keys come from `summarize_records` (`agents/ppo/evaluate.py:221`).
 
 > **Caveat:** `eval/battle_win_rate` **pools battles across all eval games**: total battles won
-> divided by total battles (wins + losses + **draws**) (`agents/ppo/evaluate.py:200`, `:205`).
+> divided by total battles (wins + losses + **draws**) (`agents/ppo/evaluate.py:225`, `:230`).
 > It is not a mean of per-game rates, so long games weigh more, and draws count against it.
 
 | Key | Definition | Unit | Averaged over | `file:line` |
 |---|---|---|---|---|
-| `eval/battle_win_rate` | Σ wins / Σ (wins + losses + draws). **The objective** (`OBJECTIVE`, `agents/ppo/train.py:72`): reported to Optuna and used to pick `best.pt` (`agents/ppo/train.py:287`) | fraction 0–1 | battles pooled across eval games | `agents/ppo/evaluate.py:205` |
-| `eval/win_rate` | share of games that reached `WIN_TARGET` wins | fraction 0–1 | eval games | `agents/ppo/evaluate.py:202` |
-| `eval/wins` | battles won per game | battles | eval games | `agents/ppo/evaluate.py:206` |
-| `eval/losses` | battles lost per game | battles | eval games | `agents/ppo/evaluate.py:207` |
-| `eval/rounds` | `game.round` when the game ended | rounds | eval games | `agents/ppo/evaluate.py:208` |
-| `eval/ret` | sum of rewards over the game | reward | eval games | `agents/ppo/evaluate.py:209` |
-| `eval/steps_per_round` | Σ steps / Σ rounds | steps / round | pooled across eval games | `agents/ppo/evaluate.py:210` |
-| `eval/invalid_rate` | share of steps whose action raised `ActionError` (should be ~0: the mask mirrors the rules) | fraction 0–1 | every step of every eval game, pooled | `agents/ppo/evaluate.py:211` |
+| `eval/battle_win_rate` | Σ wins / Σ (wins + losses + draws). **The objective** (`OBJECTIVE`, `agents/ppo/train.py:72`): reported to Optuna and used to pick `best.pt` (`agents/ppo/train.py:287`) | fraction 0–1 | battles pooled across eval games | `agents/ppo/evaluate.py:230` |
+| `eval/win_rate` | share of games that reached `WIN_TARGET` wins | fraction 0–1 | eval games | `agents/ppo/evaluate.py:227` |
+| `eval/wins` | battles won per game | battles | eval games | `agents/ppo/evaluate.py:231` |
+| `eval/losses` | battles lost per game | battles | eval games | `agents/ppo/evaluate.py:232` |
+| `eval/rounds` | `game.round` when the game ended | rounds | eval games | `agents/ppo/evaluate.py:233` |
+| `eval/ret` | sum of rewards over the game | reward | eval games | `agents/ppo/evaluate.py:234` |
+| `eval/steps_per_round` | Σ steps / Σ rounds | steps / round | pooled across eval games | `agents/ppo/evaluate.py:235` |
+| `eval/invalid_rate` | share of steps whose action raised `ActionError` (should be ~0: the mask mirrors the rules) | fraction 0–1 | every step of every eval game, pooled | `agents/ppo/evaluate.py:236` |
 
 Draws are used in `battle_win_rate`'s denominator but are not logged on their own.
+
+### Scripted bots vs random teams
+
+The scripted bots ([training.md](training.md#scripted-baseline-bots)) report the same
+`summarize_records` keys against random teams (`python -m agents.baselines.play`). They are
+reference points for `eval/*`, and a sanity check: if a bot's numbers move a lot without an
+engine change, something in the engine or the env broke. These figures were measured with
+`--games 300 --seed 0` on `ENGINE_VERSION` 3:
+
+| Bot | `eval/win_rate` (games) | `eval/battle_win_rate` | `eval/rounds` | `eval/invalid_rate` |
+|---|---|---|---|---|
+| `greedy` | 1.00 | 0.83 | 12.0 | 0 |
+| `stacker` | 0.98 | 0.81 | 12.2 | 0 |
+| `buy_one` | 0.04 | 0.25 | 10.9 | 0 |
+
+How to read these against a policy's `eval/*`:
+- **Random teams are a weak opponent.** Any sensible shopping beats them, so a policy should
+  approach greedy's numbers before vs-random results tell you anything. Beyond that point, compare
+  policies against ghosts or bots instead.
+- **buy_one is the floor.** A trained policy below buy_one has not learned to shop.
+- **Expect changes with the engine.** Re-measure after every `ENGINE_VERSION` bump.
 
 ## Self-play evaluations
 
@@ -117,7 +138,7 @@ battle-pooling caveat holds for each `.../battle_win_rate`.
 |---|---|---|---|
 | `eval/vs_ghosts/*` | the live pool, restricted to the ghosts policy 0 may train against (`opponent_sources`). Sampled as `GhostOpponent` defaults: no forced history, frozen or random draws, so recent ghosts first, then history, then frozen, from the battle's round or the nearest earlier one. Random team only if nothing matches | every self-play eval | `agents/ppo/train.py:323`–`325` |
 | `eval/vs_imported/*` | only the frozen ghosts imported with `ghosts_from` (`IMPORTED_SOURCE`, `frozen_prob=1.0`). A fixed opponent set, comparable across runs that import the same pool | when the pool holds frozen ghosts | `agents/ppo/train.py:326`–`330` |
-| `eval/h2h_p0_vs_p1/*` | policy 1's ghosts: policy 1 first plays `eval_episodes` games vs random teams on seeds `seed + 15000 + i`, and every team it fought with becomes a ghost. Policy 0 then plays its eval games against that pool | `n_policies > 1` | `agents/ppo/train.py:331`–`332`, `agents/ppo/evaluate.py:177` |
+| `eval/h2h_p0_vs_p1/*` | policy 1's ghosts: policy 1 first plays `eval_episodes` games vs random teams on seeds `seed + 15000 + i`, and every team it fought with becomes a ghost. Policy 0 then plays its eval games against that pool | `n_policies > 1` | `agents/ppo/train.py:331`–`332`, `agents/ppo/evaluate.py:202` |
 
 Against a pool of its own recent teams, `eval/vs_ghosts/battle_win_rate` drifts toward ~50% by
 design. Use `eval/*` or `eval/vs_imported/*` to compare strength over time.

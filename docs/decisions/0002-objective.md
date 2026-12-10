@@ -17,7 +17,7 @@ One number has to rank checkpoints (`best.pt`) and Optuna trials. Candidates:
 
 `OBJECTIVE = "eval/battle_win_rate"` (`agents/ppo/train.py:72`). Every `eval_every` updates,
 policy 0 plays `eval_episodes` games on fixed seeds against random teams. The pooled battle win
-rate (`agents/ppo/evaluate.py:205`) is reported to Optuna as the trial value, and `best.pt`
+rate (`agents/ppo/evaluate.py:230`) is reported to Optuna as the trial value, and `best.pt`
 follows it (`agents/ppo/train.py:287`). `eval/win_rate` is still logged as a sanity check.
 Definitions are in [metrics.md](../metrics.md).
 

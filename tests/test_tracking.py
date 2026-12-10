@@ -185,3 +185,28 @@ def test_watch_against_another_policys_ghosts():
     (rec,) = watch(tiny_model(), vs=tiny_model(), vs_games=2, seed=0, delay=0, printer=frames.append)
     sources = {s.battle["opponent_source"] for s in rec.steps if s.battle}
     assert 1 in sources and frames
+
+
+def test_play_episode_accepts_a_scripted_policy_with_the_same_record_shape():
+    from agents.ppo.evaluate import Policy, policy_view
+
+    model = tiny_model()
+
+    class ArgmaxOf:  # a scripted Policy that replays the model's greedy choice
+        resets = 0
+
+        def reset(self):
+            self.resets += 1
+
+        def act(self, env, obs, mask):
+            probs, _, _ = policy_view(model, obs, mask, "cpu")
+            return int(np.argmax(probs))
+
+    bot = ArgmaxOf()
+    assert isinstance(bot, Policy)
+    net = play_episode(model, SapEnv(render_mode="ansi"), seed=3, greedy=True)
+    scripted = play_episode(bot, SapEnv(render_mode="ansi"), seed=3)
+    assert bot.resets == 1
+    assert [s.action for s in scripted.steps] == [s.action for s in net.steps]
+    assert (scripted.won, scripted.wins, scripted.rounds) == (net.won, net.wins, net.rounds)
+    assert all(s.probs == [(s.action, 1.0)] and s.value == 0.0 for s in scripted.steps)

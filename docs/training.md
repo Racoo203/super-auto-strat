@@ -140,6 +140,48 @@ Logged metrics are listed in the `agents/ppo/train.py` docstring. Which ones to 
 On the server, run these inside `make shell`. Or copy the run to the laptop first:
 `scp -r sas:<repo-dir>/runs/<run> runs/`.
 
+## Scripted baseline bots
+
+`agents/baselines/` holds three players that don't learn. They are fixed reference opponents: the
+same seed always gives the same game, so their results don't drift over time.
+
+| Bot | Strategy | Role |
+|---|---|---|
+| `greedy` | merge duplicates on the team; buy shop pets that stack onto a duplicate; buy the strongest pet (attack + health) into a free slot; when the team is full and the shop's best pet beats the weakest team pet, sell the weakest; spend leftover gold on food for the front pet; end turn | a strong, simple reference (the planned ratings anchor) |
+| `stacker` | levels its 1–2 core pets (highest level, then xp): stacks copies and duplicates onto them first, fills empty slots, then rerolls (at most 4 times per turn, only while a copy would still be affordable) looking for more copies; food goes on the best core pet; never sells | a levelling-focused style |
+| `buy_one` | buys one pet per turn (leftmost affordable, else stacked onto a duplicate), nothing else | a weak floor |
+
+Each bot lists the actions it wants in order of preference. It plays the first one that
+`info["action_mask"]` allows, and ends the turn when none is allowed, so it never takes an illegal
+action. The bots implement the `Policy` protocol (`agents/ppo/evaluate.py:67`), and
+`play_episode` accepts either a network or a `Policy` (`agents/ppo/evaluate.py:92`). Anything built
+on it (`evaluate`, `ghosts_from`, `watch`) can therefore take a bot. A bot's step records show its
+action with probability 1 and value 0.
+
+```bash
+python -m agents.baselines.play --bot greedy --games 300 --seed 0
+python -m agents.baselines.play --bot stacker --games 500 --save-ghosts ghosts/stacker.jsonl
+```
+
+The CLI plays games on env seeds `seed … seed + games − 1` against **random teams**. It prints the
+game win rate (`eval/win_rate`) and the battle win rate (`eval/battle_win_rate`), as defined in
+[metrics.md](metrics.md#scripted-bots-vs-random-teams). `--save-ghosts` writes every team the bot
+fought with, one per battle, as a `GhostPool` file (`sap/ghosts.py` format):
+- The header records `bot`, `games`, `seed` and the engine stamp.
+- All the ghosts are in the frozen group, so none is evicted, with source `BOT_SOURCE = -3`.
+- Load the file with `GhostPool.load` or `GhostPool.import_frozen`. A file from another engine
+  version is refused.
+
+In Python:
+
+```python
+from agents.baselines import make_bot
+from agents.ppo import play_episode
+from sap.env import SapEnv
+
+rec = play_episode(make_bot("greedy"), SapEnv(), seed=0, record_frames=False)
+```
+
 ## Analysing runs in `PPO.ipynb` or a notebook
 
 ```python
