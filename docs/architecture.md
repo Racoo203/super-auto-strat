@@ -238,6 +238,8 @@ ability behaves in `sap/abilities.py` needs a bump too.
 | `experiments.py` | `Run`: one Optuna trial + TensorBoard + `metrics.jsonl`; `load_runs()`, `load_metrics()` | |
 | `checkpoints.py` | save / load / prune checkpoints | |
 | `evaluate.py` | full games with every decision recorded (replays); head-to-head between policies | |
+| `ratings.py` | Bradley–Terry (Elo scale, anchored) with bootstrap intervals; online TrueSkill | |
+| `league.py` | ratings league: registry, Swiss scheduling, `matches.jsonl`, `ratings.csv`, win-rate matrix | `python -m agents.ppo.league` |
 | `tune.py` | Optuna hyperparameter search | `python -m agents.ppo.tune` |
 | `validate.py` | rerun the top tuning trials with more seeds | `python -m agents.ppo.validate` |
 | `replay.py` | summarise or step through recorded eval games | `python -m agents.ppo.replay` |

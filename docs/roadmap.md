@@ -14,12 +14,8 @@ All engine fidelity branches are merged (see "Already done"). New deviations go 
 
 ## Next: measure strength properly
 
-Measure strength with fixed, reproducible yardsticks. The benchmark objective and the YAML
-configs are done (see "Already done"). Ratings come next.
-
-| Branch | What it does | Depends on |
-|---|---|---|
-| [`eval/ratings-league`](plans/eval-ratings-league.md) | Bradley–Terry / TrueSkill ratings anchored to the greedy bot | benchmark objective |
+Measure strength with fixed, reproducible yardsticks. The benchmark objective, the ratings
+league and the YAML configs are done (see "Already done").
 
 ## Later: scale the training
 
@@ -70,6 +66,12 @@ objective that Optuna and `best.pt` follow. The battle win rate against random t
 logged sanity floor. Benchmarks are never edited, and training refuses one from another engine
 ([ADR 0002](decisions/0002-objective.md), [benchmarks/README.md](../benchmarks/README.md)): branch
 [`eval/benchmark-objective`](plans/eval-benchmark-objective.md).
+
+The ratings league: `python -m agents.ppo.league` plays checkpoints and bots against each other's
+ghosts, in both directions and on fixed seeds, with Swiss scheduling. It writes Bradley–Terry Elo
+ratings anchored to `greedy` = 1000, with bootstrap intervals, plus TrueSkill and a win-rate
+matrix. A league holds one engine version only ([metrics.md](metrics.md#ratings-league)): branch
+[`eval/ratings-league`](plans/eval-ratings-league.md).
 
 The YAML experiment configs: the flat `PPOConfig` is an `ExperimentConfig` of five groups (`run`,
 `ppo`, `selfplay`, `eval`, `env`), and experiments are YAML files under `configs/` layered with

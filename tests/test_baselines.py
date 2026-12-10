@@ -68,3 +68,16 @@ def test_cli_prints_win_rates_and_saves_every_team_as_ghosts(tmp_path, capsys):
     pool = GhostPool.load(path)
     assert len(pool) == pool.count("frozen") == battles  # one team per battle, none evicted
     assert {g.source for _, g in pool.ghosts()} == {BOT_SOURCE}
+
+
+def test_head_to_head_between_bots_reuses_a_prebuilt_pool():
+    from agents.ppo.evaluate import h2h_ghosts, head_to_head
+
+    def key(records):
+        return [(r.seed, r.won, r.wins, r.losses, r.draws, [s.action for s in r.steps]) for r in records]
+
+    fresh = head_to_head(make_bot("greedy"), make_bot("buy_one"), 3, seed=0)
+    pool = h2h_ghosts(make_bot("buy_one"), 3, seed=0)
+    reused = head_to_head(make_bot("greedy"), None, 3, seed=0, pool=pool)
+    assert key(fresh) == key(reused)
+    assert key(reused) == key(head_to_head(make_bot("greedy"), None, 3, seed=0, pool=pool))  # pool unchanged
