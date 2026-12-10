@@ -20,24 +20,23 @@ import argparse
 import logging
 import signal
 import sys
-from dataclasses import replace
 
 import optuna
 
-from .config import PPOConfig
+from .config import ExperimentConfig
 from .experiments import default_storage
 from .train import train
 
-# The PPOConfig fields this search tunes (suggest_config). run.py --from-trial copies exactly these.
+# The (flat) config fields this search tunes (suggest_config). run.py --from-trial copies exactly these.
 TUNED_PARAMS = ("lr", "entropy_coef", "clip_eps", "gae_lambda", "n_epochs")
 
 log = logging.getLogger(__name__)
 
 
-def suggest_config(trial: optuna.Trial, base: PPOConfig) -> PPOConfig:
+def suggest_config(trial: optuna.Trial, base: ExperimentConfig) -> ExperimentConfig:
     # lr is log-scaled: experiments.LOG_SCALE_PARAMS must agree.
-    return replace(
-        base,
+    return ExperimentConfig.from_flat(
+        base.to_flat(),
         lr=trial.suggest_float("lr", 1e-5, 1e-3, log=True),
         entropy_coef=trial.suggest_float("entropy_coef", 0.0, 0.05),
         clip_eps=trial.suggest_float("clip_eps", 0.1, 0.3),
@@ -46,7 +45,7 @@ def suggest_config(trial: optuna.Trial, base: PPOConfig) -> PPOConfig:
     )
 
 
-def make_objective(base: PPOConfig, storage: str):
+def make_objective(base: ExperimentConfig, storage: str):
     def objective(trial: optuna.Trial) -> float:
         cfg = suggest_config(trial, base)
         result = train(cfg, f"{trial.study.study_name}-{trial.number:03d}", storage=storage, trial=trial, prune=True)
@@ -73,20 +72,20 @@ def main(argv=None) -> None:
     ap.add_argument("--trials", type=int, default=20, help="trials to run now (added to the study's existing ones)")
     ap.add_argument("--updates", type=int, default=200, help="n_updates per trial")
     ap.add_argument("--eval-every", type=int, default=20)
-    ap.add_argument("--eval-episodes", type=int, default=PPOConfig.eval_episodes, help="games per evaluation")
-    ap.add_argument("--n-envs", type=int, default=PPOConfig.n_envs, help="env worker processes (~ physical cores)")
-    ap.add_argument("--seed", type=int, default=PPOConfig.seed)
-    ap.add_argument("--benchmark", default=PPOConfig.benchmark, metavar="FILE",
+    ap.add_argument("--eval-episodes", type=int, default=ExperimentConfig().eval.episodes, help="games per evaluation")
+    ap.add_argument("--n-envs", type=int, default=ExperimentConfig().run.n_envs, help="env worker processes (~ physical cores)")
+    ap.add_argument("--seed", type=int, default=ExperimentConfig().run.seed)
+    ap.add_argument("--benchmark", default=ExperimentConfig().eval.benchmark, metavar="FILE",
                     help="benchmark file: the objective becomes eval/bench/win_rate (agents/ppo/benchmark.py)")
     ap.add_argument("--study", default="ppo-tune")
     ap.add_argument("--storage", default=None, help="default sqlite:///runs/optuna.db")
     args = ap.parse_args(argv)
 
-    base = PPOConfig(
+    base = ExperimentConfig.from_flat(
         n_updates=args.updates, eval_every=args.eval_every, eval_episodes=args.eval_episodes,
         n_envs=args.n_envs, seed=args.seed, benchmark=args.benchmark,
     )
-    storage = args.storage or default_storage(base.runs_dir)
+    storage = args.storage or default_storage(base.run.runs_dir)
     study = optuna.create_study(
         study_name=args.study, storage=storage, load_if_exists=True, direction="maximize",
         pruner=optuna.pruners.MedianPruner(n_startup_trials=3, n_warmup_steps=args.eval_every * 2),

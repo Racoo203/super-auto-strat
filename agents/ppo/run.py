@@ -27,15 +27,16 @@ import argparse
 import json
 import signal
 import sys
-from dataclasses import fields
 from pathlib import Path
 
 import torch
 
-from .config import PPOConfig
+from .config import FLAT_KEYS, ExperimentConfig
 from .train import objective_for, train
 
-# flag -> (PPOConfig field, type). Each defaults to None ("not given") so it can override
+DEFAULTS = ExperimentConfig().to_flat()
+
+# flag -> (flat config field, type). Each defaults to None ("not given") so it can override
 # --from-trial / --params-json only when passed explicitly.
 CONFIG_FLAGS = {
     "--updates": ("n_updates", int),
@@ -64,16 +65,16 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--name", default=None, help="run name (-> runs/<name>/); default: a timestamp")
     ap.add_argument("--resume", action="store_true", help="continue runs/<name>/checkpoints/latest*.pt")
     for flag, (field, typ) in CONFIG_FLAGS.items():
-        ap.add_argument(flag, type=typ, default=None, help=f"PPOConfig.{field} (default {getattr(PPOConfig, field)})")
-    ap.add_argument("--opponent", choices=["ghosts", "random"], default=None, help=f"default {PPOConfig.opponent}")
+        ap.add_argument(flag, type=typ, default=None, help=f"{FLAT_KEYS[field]} (default {DEFAULTS[field]})")
+    ap.add_argument("--opponent", choices=["ghosts", "random"], default=None, help=f"default {DEFAULTS['opponent']}")
     ap.add_argument("--hidden", type=int, nargs="+", default=None, metavar="N",
-                    help=f"trunk layer sizes (default {' '.join(map(str, PPOConfig.hidden))}; with --init-from: the checkpoint's)")
+                    help=f"trunk layer sizes (default {' '.join(map(str, DEFAULTS['hidden']))}; with --init-from: the checkpoint's)")
     ap.add_argument("--ghosts-from", action="append", default=None, metavar="RUN|FILE",
                     help="load a saved ghost pool (run dir or ghosts/*.jsonl) as frozen opponents; repeatable")
     ap.add_argument("--allow-engine-mismatch", action="store_true", default=None,
                     help="load checkpoints / ghost pools from a different engine version with a warning "
                          "instead of refusing them (--resume, --init-from, --ghosts-from)")
-    ap.add_argument("--runs-dir", default=None, help=f"default {PPOConfig.runs_dir}")
+    ap.add_argument("--runs-dir", default=None, help=f"default {DEFAULTS['runs_dir']}")
     ap.add_argument("--from-trial", metavar="STUDY:NUMBER", help="use the tuned params of this Optuna trial, e.g. ppo-tune:7")
     ap.add_argument("--params-json", metavar="JSON|FILE", help="PPOConfig fields as inline JSON or a .json file")
     ap.add_argument("--storage", default=None, help="Optuna storage for --from-trial (default sqlite:///<runs-dir>/optuna.db)")
@@ -111,9 +112,9 @@ def json_params(spec: str) -> dict:
     params = json.loads(text)
     if not isinstance(params, dict):
         raise SystemExit("--params-json must be a JSON object")
-    unknown = set(params) - {f.name for f in fields(PPOConfig)}
+    unknown = set(params) - set(FLAT_KEYS)
     if unknown:
-        raise SystemExit(f"--params-json: not PPOConfig fields: {sorted(unknown)}")
+        raise SystemExit(f"--params-json: not config fields: {sorted(unknown)}")
     return params
 
 
@@ -122,15 +123,15 @@ def checkpoint_network(path: str) -> dict:
     its weights fit."""
     if not Path(path).exists():
         raise SystemExit(f"--init-from: no checkpoint at {path}")
-    cfg = torch.load(path, map_location="cpu", weights_only=False).get("cfg", {})
-    return {k: cfg[k] for k in ("arch", "hidden") if k in cfg}
+    cfg = ExperimentConfig.from_dict(torch.load(path, map_location="cpu", weights_only=False).get("cfg", {}))
+    return {"arch": cfg.run.arch, "hidden": cfg.run.hidden}
 
 
-def build_config(args: argparse.Namespace) -> PPOConfig:
+def build_config(args: argparse.Namespace) -> ExperimentConfig:
     """Defaults < the --init-from checkpoint's network < --from-trial < --params-json < explicit flags."""
     from .experiments import default_storage
 
-    runs_dir = args.runs_dir or PPOConfig.runs_dir
+    runs_dir = args.runs_dir or DEFAULTS['runs_dir']
     values: dict = {}
     if args.init_from:
         values.update(checkpoint_network(args.init_from))
@@ -152,14 +153,14 @@ def build_config(args: argparse.Namespace) -> PPOConfig:
         values["allow_engine_mismatch"] = True
     if args.runs_dir is not None:
         values["runs_dir"] = args.runs_dir
-    return PPOConfig.from_dict({**PPOConfig().to_dict(), **values})
+    return ExperimentConfig.from_flat({**DEFAULTS, **values})
 
 
 def main(argv=None) -> None:
     args = parser().parse_args(argv)
     cfg = build_config(args)
-    if args.resume and args.name and _completed_update(Path(cfg.runs_dir) / args.name) >= cfg.n_updates - 1:
-        print(f"run '{args.name}' already reached {cfg.n_updates} updates; nothing to do")
+    if args.resume and args.name and _completed_update(Path(cfg.run.runs_dir) / args.name) >= cfg.run.n_updates - 1:
+        print(f"run '{args.name}' already reached {cfg.run.n_updates} updates; nothing to do")
         return
     signal.signal(signal.SIGTERM, _raise_keyboard_interrupt)
     attrs = {k: v for k, v in (("params_from_trial", args.from_trial), ("params_json", args.params_json)) if v}

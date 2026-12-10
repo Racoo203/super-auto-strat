@@ -3,7 +3,6 @@ HTML report, logged rollouts, battle datasets, distillation and warm starts."""
 
 import json
 import random
-from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -12,7 +11,7 @@ torch = pytest.importorskip("torch")
 pytest.importorskip("optuna")
 pd = pytest.importorskip("pandas")
 
-from agents.ppo import PPOConfig, load_checkpoint, train  # noqa: E402
+from agents.ppo import ExperimentConfig, load_checkpoint, train  # noqa: E402
 from agents.ppo.analysis import load_ghosts, load_run, parse_team_text  # noqa: E402
 from agents.ppo.datasets import export_battles, load_rollouts, simulate_battles  # noqa: E402
 from agents.ppo.distill import distill  # noqa: E402
@@ -31,7 +30,7 @@ def tiny_cfg(tmp_path, **kw):
         n_envs=2, n_steps=16, n_updates=2, minibatch_size=16, hidden=(16,), async_envs=False,
         eval_every=1, eval_episodes=2, checkpoint_every=0, runs_dir=str(tmp_path),
     )
-    return PPOConfig(**{**base, **kw})
+    return ExperimentConfig.from_flat({**base, **kw})
 
 
 def a_team():
@@ -128,7 +127,7 @@ def test_training_saves_replays_of_every_kind_ghosts_and_rollouts(trained):
 def test_resume_restores_the_ghost_pool(trained, tmp_path):
     cfg, run = trained
     logs = []
-    train(replace(cfg, n_updates=3, log_rollouts_every=0), "data", log_fn=logs.append, resume=True)
+    train(cfg.with_flat(n_updates=3, log_rollouts_every=0), "data", log_fn=logs.append, resume=True)
     assert any(line.startswith("restored ") for line in logs)
 
 
@@ -174,9 +173,9 @@ def test_distill_lowers_kl_and_its_student_warm_starts_ppo(trained, tmp_path):
     kl = pd.read_json(res.run_dir / "metrics.jsonl", lines=True)["distill/kl"]
     assert kl.iloc[-1] < kl.iloc[0]
     _, cfg, _ = load_checkpoint(res.run_dir / "checkpoints" / "latest.pt")
-    assert cfg.hidden == (8,)
+    assert cfg.run.hidden == (8,)
 
-    off = distill(teacher, replace(student_cfg, n_envs=2), "offline", iters=2, from_rollouts=run, log_fn=None)
+    off = distill(teacher, student_cfg.with_flat(n_envs=2), "offline", iters=2, from_rollouts=run, log_fn=None)
     assert (off.run_dir / "checkpoints" / "latest.pt").exists()
 
     logs = []

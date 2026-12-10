@@ -16,7 +16,6 @@ import argparse
 import base64
 import html
 import io
-import json
 from datetime import datetime
 from pathlib import Path
 
@@ -29,7 +28,7 @@ import pandas as pd  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 
 from .analysis import RANDOM_KIND, RunData, action_shares, ghost_teams, load_ghosts, load_run  # noqa: E402
-from .experiments import load_metrics  # noqa: E402
+from .experiments import load_metrics, load_run_config  # noqa: E402
 
 # --- look (dataviz reference palette, light mode) ---------------------------------------
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
@@ -146,7 +145,7 @@ def _pick_share(pets: pd.DataFrame, by: str) -> pd.DataFrame:
 def overview(runs: list[Path], metrics: dict[str, pd.DataFrame], data: dict[str, RunData]) -> str:
     rows = []
     for run in runs:
-        cfg = _read_json(run / "config.json")
+        cfg = _run_config(run)
         m = metrics.get(run.name)
         key = "eval/bench/win_rate" if cfg.get("benchmark") else "eval/battle_win_rate"  # train.objective_for
         ev = m[key].dropna() if m is not None and key in m else pd.Series(dtype=float)
@@ -443,11 +442,13 @@ def build(runs: list[Path]) -> str:
             f"(replays, ghosts, metrics.jsonl).</p><nav>{nav}</nav>{''.join(s for s in sections if s)}</body></html>")
 
 
-def _read_json(path: Path) -> dict:
+def _run_config(run: Path) -> dict:
+    """The run's config as flat names (config.FLAT_KEYS), {} if it has none or it can't be read."""
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        saved = load_run_config(run)
     except (OSError, ValueError):
         return {}
+    return saved.to_flat() if saved else {}
 
 
 def main(argv=None) -> None:

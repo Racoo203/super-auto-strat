@@ -4,12 +4,12 @@
         run.log(update, {"train/win_rate": 0.4, "loss/policy": 0.01})
         run.report(update, eval_battle_win_rate)   # the objective (best value wins)
 
-Where things go (runs_dir defaults to cfg.runs_dir = "runs"):
+Where things go (runs_dir defaults to cfg.run.runs_dir = "runs"):
     runs/optuna.db                  every run as a trial of study "ppo" (params, value, attrs,
                                     incl. engine_version / engine_fingerprint: sap/version.py)
     runs/<run>/tb/                  TensorBoard event files
     runs/<run>/metrics.jsonl        one JSON line per update (pandas.read_json(lines=True))
-    runs/<run>/config.json          the PPOConfig
+    runs/<run>/config.json          the ExperimentConfig (load_run_config)
     runs/<run>/checkpoints/, replays/   written by train.py
 
 View:
@@ -27,7 +27,6 @@ import logging
 import os
 import subprocess
 import time
-from dataclasses import fields
 from datetime import datetime
 from pathlib import Path
 
@@ -35,7 +34,7 @@ import optuna
 
 from sap.version import engine_stamp
 
-from .config import PPOConfig
+from .config import ExperimentConfig
 
 STUDY_NAME = "ppo"
 LOG_SCALE_PARAMS = {"lr"}  # must match how tune.py suggests them (Optuna checks the log flag)
@@ -63,22 +62,31 @@ def _git_commit() -> str:
         return "unknown"
 
 
-def record_config(trial: optuna.Trial, cfg: PPOConfig) -> None:
+def record_config(trial: optuna.Trial, cfg: ExperimentConfig) -> None:
     """Store every numeric config field as a (fixed, single-value) Optuna param, the rest as attrs.
 
-    Params already suggested by a tuner (tune.py) are left alone. Point distributions (low == high)
-    keep the dashboard's parameter plots numeric.
+    Names are the flat ones (config.FLAT_KEYS: "lr", "eval_every", ...), the same as before the config
+    was split into groups, so old and new trials compare in one dashboard. Params already suggested
+    by a tuner (tune.py) are left alone. Point distributions (low == high) keep the dashboard's
+    parameter plots numeric.
     """
-    for f in fields(cfg):
-        v = getattr(cfg, f.name)
-        if f.name in trial.params:
+    for name, v in cfg.to_flat().items():
+        if name in trial.params:
             continue
         if isinstance(v, bool) or not isinstance(v, (int, float)):
-            trial.set_user_attr(f"cfg.{f.name}", list(v) if isinstance(v, tuple) else v)
+            trial.set_user_attr(f"cfg.{name}", list(v) if isinstance(v, tuple) else v)
         elif isinstance(v, int):
-            trial.suggest_int(f.name, v, v)
+            trial.suggest_int(name, v, v)
         else:
-            trial.suggest_float(f.name, v, v, log=f.name in LOG_SCALE_PARAMS)
+            trial.suggest_float(name, v, v, log=name in LOG_SCALE_PARAMS)
+
+
+def load_run_config(run_dir: str | Path) -> ExperimentConfig | None:
+    """The config a run saved (config.json; old runs: the flat PPOConfig), or None if it has none."""
+    path = Path(run_dir) / "config.json"
+    if not path.exists():
+        return None
+    return ExperimentConfig.from_dict(json.loads(path.read_text(encoding="utf-8")))
 
 
 class Run:
@@ -90,7 +98,7 @@ class Run:
 
     def __init__(
         self,
-        cfg: PPOConfig,
+        cfg: ExperimentConfig,
         name: str | None = None,
         *,
         storage: str | None = None,
@@ -101,9 +109,9 @@ class Run:
     ):
         self.cfg = cfg
         self.name = name or datetime.now().strftime("%Y%m%d-%H%M%S")
-        self.dir = Path(cfg.runs_dir) / self.name
+        self.dir = Path(cfg.run.runs_dir) / self.name
         self.resume = resume
-        self.storage = storage or default_storage(cfg.runs_dir)
+        self.storage = storage or default_storage(cfg.run.runs_dir)
         self.study_name = study_name
         self.trial = trial
         self._owns_trial = trial is None
@@ -119,7 +127,7 @@ class Run:
     def __enter__(self) -> "Run":
         if not self.resume and self.dir.exists() and any(self.dir.iterdir()):
             self.name = f"{self.name}-{datetime.now().strftime('%H%M%S')}"
-            self.dir = Path(self.cfg.runs_dir) / self.name
+            self.dir = Path(self.cfg.run.runs_dir) / self.name
         for sub in ("checkpoints", "replays"):
             (self.dir / sub).mkdir(parents=True, exist_ok=True)
         (self.dir / "config.json").write_text(json.dumps(self.cfg.to_dict(), indent=2))

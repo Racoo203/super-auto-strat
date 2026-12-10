@@ -8,7 +8,8 @@ import pytest
 torch = pytest.importorskip("torch")
 optuna = pytest.importorskip("optuna")
 
-from agents.ppo import PPOConfig, Run, load_checkpoint, load_metrics, load_runs, train  # noqa: E402
+from agents.ppo import ExperimentConfig, Run, load_checkpoint, load_metrics, load_runs, train  # noqa: E402
+from agents.ppo.experiments import load_run_config  # noqa: E402
 from tests.test_tracking import tiny_cfg  # noqa: E402
 
 
@@ -62,7 +63,7 @@ def test_objective_without_a_benchmark_is_eval_battle_win_rate_and_best_pt_follo
 
 
 def test_default_eval_episodes_is_large_enough_to_rank_trials():
-    assert PPOConfig().eval_episodes >= 50
+    assert ExperimentConfig().eval.episodes >= 50
 
 
 # --- tracking failures never stop training ----------------------------------------------------
@@ -130,9 +131,10 @@ def test_run_flags_reach_the_config(tmp_path):
         "--n-epochs", "6", "--eval-episodes", "7", "--updates", "10", "--runs-dir", str(tmp_path),
     ])
     cfg = build_config(args)
-    got = (cfg.lr, cfg.entropy_coef, cfg.clip_eps, cfg.gae_lambda, cfg.n_epochs, cfg.eval_episodes, cfg.n_updates)
+    got = (cfg.ppo.lr, cfg.ppo.entropy_coef, cfg.ppo.clip_eps, cfg.ppo.gae_lambda, cfg.ppo.n_epochs, cfg.eval.episodes,
+           cfg.run.n_updates)
     assert got == (3e-4, 0.03, 0.25, 0.9, 6, 7, 10)
-    assert build_config(parser().parse_args([])) == PPOConfig()  # no flags: the defaults
+    assert build_config(parser().parse_args([])) == ExperimentConfig()  # no flags: the defaults
 
 
 def test_from_trial_and_params_json_with_explicit_flags_winning(tmp_path):
@@ -145,11 +147,11 @@ def test_from_trial_and_params_json_with_explicit_flags_winning(tmp_path):
         "--n-epochs", "8",
     ])
     cfg = build_config(args)
-    assert cfg.lr == pytest.approx(2e-4) and cfg.entropy_coef == pytest.approx(0.02)  # from the trial
-    assert cfg.n_updates == PPOConfig.n_updates  # the trial's fixed n_updates=200 is not copied
-    assert cfg.clip_eps == 0.11 and cfg.eval_every == 5  # --params-json beats the trial
-    assert cfg.n_epochs == 8                              # an explicit flag beats both
-    assert build_config(parser().parse_args(["--params-json", '{"hidden": [16]}'])).hidden == (16,)
+    assert cfg.ppo.lr == pytest.approx(2e-4) and cfg.ppo.entropy_coef == pytest.approx(0.02)  # from the trial
+    assert cfg.run.n_updates == ExperimentConfig().run.n_updates  # the trial's fixed n_updates=200 is not copied
+    assert cfg.ppo.clip_eps == 0.11 and cfg.eval.every == 5  # --params-json beats the trial
+    assert cfg.ppo.n_epochs == 8                              # an explicit flag beats both
+    assert build_config(parser().parse_args(["--params-json", '{"hidden": [16]}'])).run.hidden == (16,)
     for bad in (["--from-trial", "ppo-tune:9"], ["--from-trial", "nope:0"], ["--from-trial", "ppo-tune"],
                 ["--params-json", '{"not_a_field": 1}']):
         with pytest.raises(SystemExit):
@@ -165,7 +167,7 @@ def test_run_main_end_to_end_with_tuned_params(tmp_path, monkeypatch, capsys):
     argv = ["--name", "final", "--runs-dir", str(tmp_path), "--updates", "2", "--n-envs", "2", "--eval-every", "1",
             "--eval-episodes", "1", "--params-json", tiny, "--from-trial", "ppo-tune:0", "--resume"]
     run_mod.main(argv)
-    saved = json.loads((tmp_path / "final" / "config.json").read_text())
+    saved = load_run_config(tmp_path / "final").to_flat()
     assert saved["lr"] == pytest.approx(1e-4) and saved["n_epochs"] == 2 and saved["eval_episodes"] == 1
     runs = load_runs(runs_dir=str(tmp_path))
     assert runs.iloc[-1]["user_attrs_params_from_trial"] == "ppo-tune:0"
@@ -218,7 +220,7 @@ def test_tune_cli_flags_reach_the_trials(tmp_path, monkeypatch):
     monkeypatch.setattr(tune_mod.signal, "signal", lambda *a: None)
     tune_mod.main(["--trials", "2", "--updates", "7", "--n-envs", "3", "--eval-episodes", "4",
                    "--storage", sqlite(tmp_path)])
-    assert len(seen) == 2 and all((c.n_updates, c.n_envs, c.eval_episodes) == (7, 3, 4) for c in seen)
+    assert len(seen) == 2 and all((c.run.n_updates, c.run.n_envs, c.eval.episodes) == (7, 3, 4) for c in seen)
     # rerunning the same command continues the study
     tune_mod.main(["--trials", "1", "--updates", "7", "--storage", sqlite(tmp_path)])
     assert len(optuna.load_study(study_name="ppo-tune", storage=sqlite(tmp_path)).trials) == 3
@@ -236,7 +238,7 @@ def test_validate_reruns_top_trials_with_seeds_and_resumes(tmp_path):
     assert [r["source"] for r in table] == ["ppo-tune:1"]  # the best trial (0.8)
     assert table[0]["seeds_done"] == 2
     for s in (1, 2):
-        cfg = json.loads((tmp_path / f"val-ppo-tune-t001-s{s}" / "config.json").read_text())
+        cfg = load_run_config(tmp_path / f"val-ppo-tune-t001-s{s}").to_flat()
         assert cfg["seed"] == s and cfg["lr"] == pytest.approx(2e-4) and cfg["n_updates"] == 2
     assert any("--from-trial ppo-tune:1" in line for line in lines)
     assert set(load_runs(study_name="ppo-validate", runs_dir=str(tmp_path))["state"]) == {"COMPLETE"}

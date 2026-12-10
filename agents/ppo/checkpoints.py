@@ -9,11 +9,11 @@ import torch
 
 from sap.version import check_engine, engine_stamp
 
-from .config import PPOConfig, get_device
+from .config import ExperimentConfig, get_device
 from .network import ActorCritic, build_model
 
 
-def save_checkpoint(path: str | Path, model: ActorCritic, optimizer, cfg: PPOConfig, update: int, **extra) -> Path:
+def save_checkpoint(path: str | Path, model: ActorCritic, optimizer, cfg: ExperimentConfig, update: int, **extra) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     n_states, n_actions = model_shape(model)
@@ -34,11 +34,11 @@ def save_checkpoint(path: str | Path, model: ActorCritic, optimizer, cfg: PPOCon
     return path
 
 
-def load_checkpoint(path: str | Path, device=None) -> tuple[ActorCritic, PPOConfig, dict]:
+def load_checkpoint(path: str | Path, device=None) -> tuple[ActorCritic, ExperimentConfig, dict]:
     """Rebuild the model from a checkpoint. Returns (model, cfg, raw checkpoint dict)."""
     device = device or get_device()
     ckpt = torch.load(path, map_location=device, weights_only=False)
-    cfg = PPOConfig.from_dict(ckpt["cfg"])
+    cfg = ExperimentConfig.from_dict(ckpt["cfg"])  # old checkpoints: a flat PPOConfig dict
     model = build_model(cfg, ckpt["n_states"], ckpt["n_actions"]).to(device)
     model.load_state_dict(ckpt["model"])
     model.eval()

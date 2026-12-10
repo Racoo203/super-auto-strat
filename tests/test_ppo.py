@@ -3,7 +3,7 @@ import pytest
 torch = pytest.importorskip("torch")
 
 from agents.ppo import (  # noqa: E402
-    ActorCritic, EpisodeTracker, PPOConfig, RolloutBuffer, collect_rollout, compute_gae,
+    ActorCritic, EpisodeTracker, ExperimentConfig, PPOParams, RolloutBuffer, collect_rollout, compute_gae,
     make_vec_env, ppo_clip_loss, ppo_update,
 )
 
@@ -179,7 +179,7 @@ def filled_buffer(n_steps=2, n_envs=2):
 def test_ppo_update_raises_on_non_finite_loss():
     model = small_model()
     opt = torch.optim.Adam(model.parameters(), lr=1e-3)
-    cfg = PPOConfig(n_epochs=1, minibatch_size=4, normalize_advantage=False)
+    cfg = PPOParams(n_epochs=1, minibatch_size=4, normalize_advantage=False)
     buf = filled_buffer()
     buf.returns[:] = float("inf")  # value loss, and so the total loss, becomes non-finite
 
@@ -196,10 +196,10 @@ def test_normalize_advantage_shrinks_the_policy_loss_toward_zero_mean():
 
     model_a = small_model()
     normalized = ppo_update(model_a, torch.optim.Adam(model_a.parameters()), buf,
-                             PPOConfig(n_epochs=1, minibatch_size=4, normalize_advantage=True))
+                             PPOParams(n_epochs=1, minibatch_size=4, normalize_advantage=True))
     model_b = small_model()
     raw = ppo_update(model_b, torch.optim.Adam(model_b.parameters()), buf,
-                      PPOConfig(n_epochs=1, minibatch_size=4, normalize_advantage=False))
+                      PPOParams(n_epochs=1, minibatch_size=4, normalize_advantage=False))
 
     assert abs(normalized["loss/policy"]) < abs(raw["loss/policy"])
 
@@ -209,7 +209,7 @@ def _checkpoint(tmp_path, **changes):
     """A small saved checkpoint, its engine keys edited (a value of None drops the key)."""
     from agents.ppo import save_checkpoint
 
-    path = save_checkpoint(tmp_path / "c.pt", small_model(), None, PPOConfig(hidden=(16,)), update=0)
+    path = save_checkpoint(tmp_path / "c.pt", small_model(), None, ExperimentConfig.from_flat(hidden=(16,)), update=0)
     ckpt = torch.load(path, weights_only=False)
     for k, v in changes.items():
         if v is None:
@@ -257,7 +257,7 @@ def _tiny_cfg(tmp_path, **kw):
         n_envs=2, n_steps=16, n_updates=1, minibatch_size=16, hidden=(16,), async_envs=False,
         eval_every=0, eval_episodes=2, checkpoint_every=0, runs_dir=str(tmp_path),
     )
-    return PPOConfig(**{**base, **kw})
+    return ExperimentConfig.from_flat({**base, **kw})
 
 
 def _tamper(path):
@@ -277,12 +277,11 @@ def _tamper(path):
 def test_run_flag_sets_allow_engine_mismatch():
     from agents.ppo.run import build_config, parser
 
-    assert build_config(parser().parse_args([])).allow_engine_mismatch is False
-    assert build_config(parser().parse_args(["--allow-engine-mismatch"])).allow_engine_mismatch is True
+    assert build_config(parser().parse_args([])).run.allow_engine_mismatch is False
+    assert build_config(parser().parse_args(["--allow-engine-mismatch"])).run.allow_engine_mismatch is True
 
 
 def test_resume_and_init_from_refuse_a_checkpoint_from_another_engine(tmp_path):
-    from dataclasses import replace
 
     from agents.ppo import train
     from sap.version import EngineMismatchError, EngineVersionWarning
@@ -292,11 +291,11 @@ def test_resume_and_init_from_refuse_a_checkpoint_from_another_engine(tmp_path):
     latest = run_dir / "checkpoints" / "latest.pt"
     _tamper(latest)
     with pytest.raises(EngineMismatchError):
-        train(replace(cfg, n_updates=2), "old", log_fn=None, resume=True)
+        train(cfg.with_flat(n_updates=2), "old", log_fn=None, resume=True)
     with pytest.raises(EngineMismatchError):
-        train(replace(cfg, init_from=str(latest)), "warm", log_fn=None)
+        train(cfg.with_flat(init_from=str(latest)), "warm", log_fn=None)
     with pytest.warns(EngineVersionWarning):
-        train(replace(cfg, n_updates=2, allow_engine_mismatch=True), "old", log_fn=None, resume=True)
+        train(cfg.with_flat(n_updates=2, allow_engine_mismatch=True), "old", log_fn=None, resume=True)
 
 
 def test_saved_and_imported_ghost_pools_are_checked(tmp_path):
@@ -309,20 +308,20 @@ def test_saved_and_imported_ghost_pools_are_checked(tmp_path):
     from sap.team import Team
     from sap.version import EngineMismatchError, EngineVersionWarning
 
-    src = make_pool(PPOConfig())
+    src = make_pool(ExperimentConfig().selfplay)
     src.add([Ghost(Team("T", [make_pet("Ant")]), 2, 0)], random.Random(0))
     saved = src.save(tmp_path / "ghosts" / "latest.jsonl")
     _tamper(saved)
     cfg = _tiny_cfg(tmp_path, ghosts_from=(str(saved),))
     rng = random.Random(0)
     with pytest.raises(EngineMismatchError):
-        _restore_pool(make_pool(cfg), saved, cfg, rng, resumed=True)
+        _restore_pool(make_pool(cfg.selfplay), saved, cfg, rng, resumed=True)
     with pytest.raises(EngineMismatchError):
-        _restore_pool(make_pool(cfg), saved, cfg, rng, resumed=False)  # --ghosts-from
+        _restore_pool(make_pool(cfg.selfplay), saved, cfg, rng, resumed=False)  # --ghosts-from
     with pytest.raises(EngineMismatchError):
-        import_ghosts(make_pool(cfg), [saved], rng)
+        import_ghosts(make_pool(cfg.selfplay), [saved], rng)
     with pytest.warns(EngineVersionWarning):
-        assert import_ghosts(make_pool(cfg), [saved], rng, allow_engine_mismatch=True) == 1
+        assert import_ghosts(make_pool(cfg.selfplay), [saved], rng, allow_engine_mismatch=True) == 1
     allowed = _tiny_cfg(tmp_path, ghosts_from=(str(saved),), allow_engine_mismatch=True)
     with pytest.warns(EngineVersionWarning):
-        assert "restored 1" in _restore_pool(make_pool(allowed), saved, allowed, rng, resumed=True)
+        assert "restored 1" in _restore_pool(make_pool(allowed.selfplay), saved, allowed, rng, resumed=True)

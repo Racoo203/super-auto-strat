@@ -1,6 +1,6 @@
 """Data kept for training later models: logged PPO rollouts and a battle-outcome table.
 
-Rollouts (written by train.py when cfg.log_rollouts_every > 0):
+Rollouts (written by train.py when cfg.run.log_rollouts_every > 0):
 
     runs/<run>/rollouts/update_XXXX.npz   one rollout: (T, N) arrays + metadata
     data = load_rollouts("runs/baseline")  # every file stacked along a leading "rollout" axis

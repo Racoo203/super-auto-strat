@@ -19,7 +19,7 @@ Rules:
 
 Evaluation (`evaluate_benchmark`): policy 0 plays `n` games against
 GhostOpponent(pool, frozen_prob=1.0) on fixed seeds BENCH_SEED + EVAL_SEED_OFFSET + i (the same
-for every run, whatever its cfg.seed), logged as eval/bench/* (summarize_records keys) plus the
+for every run, whatever its cfg.run.seed), logged as eval/bench/* (summarize_records keys) plus the
 battle win rate per round bucket (eval/bench/battle_win_rate/r1-4, r5-8, r9+).
 """
 

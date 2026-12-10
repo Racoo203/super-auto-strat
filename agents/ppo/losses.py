@@ -3,7 +3,7 @@
 A "custom loss" in PyTorch is just a function that returns a scalar tensor built from torch ops
 on tensors that require grad. Adam doesn't need anything special:
 
-    optimizer = torch.optim.Adam(model.parameters(), lr=cfg.lr, eps=1e-5)
+    optimizer = torch.optim.Adam(model.parameters(), lr=cfg.ppo.lr, eps=1e-5)
     ...
     loss = ppo_clip_loss(new_log_probs, old_log_probs, advantages)  # + value / entropy terms
     optimizer.zero_grad()

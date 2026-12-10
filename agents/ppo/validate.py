@@ -5,7 +5,7 @@ This reruns the top --top COMPLETE trials of --study with each of --seeds for --
 then prints, per config, the objective (eval/battle_win_rate) averaged over seeds.
 
     python -m agents.ppo.validate --study ppo-tune --top 3 --seeds 1 2 3 --updates 500
-    python -m agents.ppo.validate ... --baseline     # also the default PPOConfig, for reference
+    python -m agents.ppo.validate ... --baseline     # also the default ExperimentConfig, for reference
     python -m agents.ppo.validate ... --dry-run      # list the runs, train nothing
 
 Runs are named val-<study>-t<NNN>-s<seed> (val-<study>-default-s<seed> for --baseline), go to
@@ -18,14 +18,13 @@ import argparse
 import logging
 import signal
 import sys
-from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import optuna
 
-from .config import PPOConfig
-from .experiments import default_storage
+from .config import ExperimentConfig
+from .experiments import default_storage, load_run_config
 from .train import LEGACY_OBJECTIVE, objective_for, train
 from .tune import TUNED_PARAMS
 
@@ -39,18 +38,18 @@ def top_trials(study_name: str, storage: str, k: int) -> list[optuna.trial.Froze
     return sorted(done, key=lambda t: t.value, reverse=True)[:k]
 
 
-def plan(study_name: str, storage: str, top: int, seeds: list[int], base: PPOConfig, baseline: bool):
+def plan(study_name: str, storage: str, top: int, seeds: list[int], base: ExperimentConfig, baseline: bool):
     """[(label, source, run name, cfg)]: one entry per (config, seed)."""
     configs = [(f"t{t.number:03d}", f"{study_name}:{t.number}", {k: t.params[k] for k in TUNED_PARAMS if k in t.params})
                for t in top_trials(study_name, storage, top)]
     if baseline:
         configs.append(("default", "default", {}))
-    return [(label, src, f"val-{study_name}-{label}-s{seed}", replace(base, seed=seed, **params))
+    return [(label, src, f"val-{study_name}-{label}-s{seed}", ExperimentConfig.from_flat(base.to_flat(), seed=seed, **params))
             for label, src, params in configs for seed in seeds]
 
 
 def objective_curve(run_dir: Path) -> list[float]:
-    """The run's objective (objective_for its config.json) at each eval, in order ([] if it
+    """The run's objective (objective_for its saved config) at each eval, in order ([] if it
     never evaluated)."""
     from .experiments import load_metrics
 
@@ -66,12 +65,8 @@ def objective_curve(run_dir: Path) -> list[float]:
 
 def run_objective(run_dir: Path) -> str:
     """objective_for the run's saved config (LEGACY_OBJECTIVE if it has none)."""
-    import json
-
-    path = run_dir / "config.json"
-    if not path.exists():
-        return LEGACY_OBJECTIVE
-    return objective_for(PPOConfig.from_dict(json.loads(path.read_text(encoding="utf-8"))))
+    cfg = load_run_config(run_dir)
+    return objective_for(cfg) if cfg else LEGACY_OBJECTIVE
 
 
 def summarize(runs, runs_dir: str, last_k: int = 3) -> list[dict]:
@@ -96,7 +91,7 @@ def summarize(runs, runs_dir: str, last_k: int = 3) -> list[dict]:
     return sorted(out, key=lambda r: (r["seeds_done"] == 0, -r["last_mean"] if r["seeds_done"] else 0.0))
 
 
-def validate(study_name: str, storage: str, top: int, seeds: list[int], base: PPOConfig, *,
+def validate(study_name: str, storage: str, top: int, seeds: list[int], base: ExperimentConfig, *,
              baseline: bool = False, dry_run: bool = False, log_fn=print) -> list[dict]:
     from .run import _completed_update
 
@@ -104,18 +99,18 @@ def validate(study_name: str, storage: str, top: int, seeds: list[int], base: PP
     if not runs:
         raise SystemExit(f"study {study_name!r} has no COMPLETE trials to validate")
     for i, (label, src, name, cfg) in enumerate(runs, 1):
-        status = "done" if _completed_update(Path(cfg.runs_dir) / name) >= cfg.n_updates - 1 else "todo"
+        status = "done" if _completed_update(Path(cfg.run.runs_dir) / name) >= cfg.run.n_updates - 1 else "todo"
         if log_fn:
-            log_fn(f"[{i}/{len(runs)}] {name} ({src}, seed {cfg.seed}): {status}")
+            log_fn(f"[{i}/{len(runs)}] {name} ({src}, seed {cfg.run.seed}): {status}")
         if dry_run or status == "done":
             continue
         try:
             train(cfg, name, storage=storage, resume=True, study_name=VALIDATE_STUDY,
                   user_attrs={"params_from_trial": src, "validate_of": study_name}, log_fn=log_fn,
-                  log_every=max(1, cfg.eval_every))
+                  log_every=max(1, cfg.eval.every))
         except Exception as e:  # noqa: BLE001 -- one broken run shouldn't stop the others
             log.warning("validation run %s crashed, moving on: %s: %s", name, type(e).__name__, e)
-    table = summarize(runs, base.runs_dir)
+    table = summarize(runs, base.run.runs_dir)
     if log_fn:
         log_fn(f"\n{objective_for(base)}: mean of each run's last 3 evals, then mean ± std over seeds")
         for r in table:
@@ -133,19 +128,19 @@ def main(argv=None) -> None:
     ap.add_argument("--top", type=int, default=3, help="how many of its best COMPLETE trials")
     ap.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3], help="tuning trials used seed 0")
     ap.add_argument("--updates", type=int, default=500)
-    ap.add_argument("--eval-every", type=int, default=PPOConfig.eval_every)
-    ap.add_argument("--eval-episodes", type=int, default=PPOConfig.eval_episodes)
-    ap.add_argument("--n-envs", type=int, default=PPOConfig.n_envs)
-    ap.add_argument("--benchmark", default=PPOConfig.benchmark, metavar="FILE",
+    ap.add_argument("--eval-every", type=int, default=ExperimentConfig().eval.every)
+    ap.add_argument("--eval-episodes", type=int, default=ExperimentConfig().eval.episodes)
+    ap.add_argument("--n-envs", type=int, default=ExperimentConfig().run.n_envs)
+    ap.add_argument("--benchmark", default=ExperimentConfig().eval.benchmark, metavar="FILE",
                     help="benchmark file: the objective becomes eval/bench/win_rate (agents/ppo/benchmark.py)")
-    ap.add_argument("--baseline", action="store_true", help="also run the default PPOConfig")
+    ap.add_argument("--baseline", action="store_true", help="also run the default config")
     ap.add_argument("--dry-run", action="store_true", help="list the runs and the summary so far; train nothing")
     ap.add_argument("--storage", default=None, help="default sqlite:///runs/optuna.db")
     args = ap.parse_args(argv)
 
-    base = PPOConfig(n_updates=args.updates, eval_every=args.eval_every, eval_episodes=args.eval_episodes, n_envs=args.n_envs,
+    base = ExperimentConfig.from_flat(n_updates=args.updates, eval_every=args.eval_every, eval_episodes=args.eval_episodes, n_envs=args.n_envs,
                      benchmark=args.benchmark)
-    storage = args.storage or default_storage(base.runs_dir)
+    storage = args.storage or default_storage(base.run.runs_dir)
     from .run import _raise_keyboard_interrupt
 
     signal.signal(signal.SIGTERM, _raise_keyboard_interrupt)
