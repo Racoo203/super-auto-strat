@@ -201,21 +201,40 @@ def ghosts_from(
     return pool
 
 
+H2H_GHOST_SEED_OFFSET = EVAL_SEED_OFFSET + 5_000  # B's ghost games use seeds seed + this + i
+
+
+def h2h_ghosts(
+    model_b: ActorCritic | Policy,
+    n_episodes: int,
+    *,
+    seed: int = 0,
+    greedy: bool = False,
+    env_kwargs: dict | None = None,
+) -> GhostPool:
+    """B's ghost pool for `head_to_head`: B's `n_episodes` games on seeds seed + 15000 + i."""
+    return ghosts_from(model_b, n_episodes, seed=seed + H2H_GHOST_SEED_OFFSET, source=1,
+                       greedy=greedy, env_kwargs=env_kwargs)
+
+
 def head_to_head(
-    model_a: ActorCritic,
-    model_b: ActorCritic,
+    model_a: ActorCritic | Policy,
+    model_b: ActorCritic | Policy | None,
     n_episodes: int,
     *,
     seed: int = 0,
     greedy: bool = False,
     env_kwargs: dict | None = None,
     record_frames: bool = False,
+    pool: GhostPool | None = None,
 ) -> list[EpisodeRecord]:
     """A's games against B's ghosts: B first plays `n_episodes` games of its own (other seeds)
     to build the ghosts, then A plays `n_episodes` evaluation games against them.
-    If B's games end early, A's later rounds face B's latest earlier-round teams."""
-    pool = ghosts_from(model_b, n_episodes, seed=seed + EVAL_SEED_OFFSET + 5_000, source=1,
-                       greedy=greedy, env_kwargs=env_kwargs)
+    If B's games end early, A's later rounds face B's latest earlier-round teams.
+    A and B are networks or scripted Policies. Pass `pool` (from `h2h_ghosts`, same seed, games
+    and greedy) to reuse B's ghosts across matches; `model_b` is then not played."""
+    if pool is None:
+        pool = h2h_ghosts(model_b, n_episodes, seed=seed, greedy=greedy, env_kwargs=env_kwargs)
     kwargs = {**(env_kwargs or {}), "opponent_fn": GhostOpponent(pool)}
     return evaluate(model_a, n_episodes, seed=seed, greedy=greedy, env_kwargs=kwargs, record_frames=record_frames)
 

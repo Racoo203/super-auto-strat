@@ -140,7 +140,7 @@ Logged metrics are listed in the `agents/ppo/train.py` docstring. Which ones to 
 | How does it play now? | `python -m agents.ppo.watch runs/<run> --delay 0.5` plays a fresh game: board, last battle, top actions with V(s). Options: `--greedy`, `--episodes N`, `--seed S`, `--battles-only`, `--no-clear` |
 | Against another policy? | `python -m agents.ppo.watch runs/<run> --vs runs/duel/checkpoints/latest_p1.pt` fights that policy's ghosts |
 | An untrained baseline? | `python -m agents.ppo.watch --random` |
-| Who beats whom? | TensorBoard `eval/vs_ghosts/*`, `eval/h2h_p0_vs_p1/*`, `eval/vs_imported/*`. In code: `head_to_head(model_a, model_b, 20)` |
+| Who beats whom? | TensorBoard `eval/vs_ghosts/*`, `eval/h2h_p0_vs_p1/*`, `eval/vs_imported/*`. In code: `head_to_head(model_a, model_b, 20)`. Across many checkpoints and bots: `python -m agents.ppo.league` ([metrics.md](metrics.md#ratings-league)) |
 | What does it build, and how does that change? | `python -m agents.ppo.report runs/<run>`: one HTML page, see [analysis.md](analysis.md) |
 
 On the server, run these inside `make shell`. Or copy the run to the laptop first:
