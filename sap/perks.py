@@ -16,7 +16,7 @@ class Perk:
     text: str
     attack_bonus: int = 0  # extra damage when this pet attacks (Meat Bone, Steak)
     damage_reduction: int = 0  # less damage taken from any source (Garlic, Melon, Coconut)
-    min_damage: int = 0  # a reduced hit still deals at least this much (Garlic: 1)
+    min_damage: int = 0  # a reduced hit still deals at least this much, or the hit if smaller (Garlic: 2)
     splash: int = 0  # when attacking, also hit the enemy behind the target (Chili)
     lethal: bool = False  # any pet this attacks and hurts is knocked out (Peanut)
     single_use: bool = False  # lost after it takes effect once (Melon, Steak, Coconut)
@@ -33,7 +33,7 @@ PERKS: dict[str, Perk] = {
         Perk("Honey", "Faint -> summon one 1/1 Bee."),
         Perk("Meat Bone", "Attack with +3 damage.", attack_bonus=3),
         Perk("Lime", "Take 1 less damage.", damage_reduction=1, min_damage=1),
-        Perk("Garlic", "Take 2 less damage.", damage_reduction=2, min_damage=1),
+        Perk("Garlic", "Take 2 less damage, never below 2.", damage_reduction=2, min_damage=2),
         Perk("Cake", "End turn -> increase sell value by 1 gold."),
         Perk("Bread", "End turn -> gain +7 health until next turn."),
         Perk("Chili", "Attack second enemy for 5 damage.", splash=5),

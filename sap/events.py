@@ -221,7 +221,7 @@ class Context:
             return 0
         perk = target.perk
         if perk and perk.damage_reduction:
-            reduced = max(perk.min_damage, amount - perk.damage_reduction)
+            reduced = max(min(amount, perk.min_damage), amount - perk.damage_reduction)  # never raises a hit
             if reduced < amount:
                 self.say(f"{target.name}'s {perk.name} blocks {amount - reduced}")
                 if perk.single_use:

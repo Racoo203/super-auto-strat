@@ -82,11 +82,13 @@ def test_items_and_perks_unlock_by_tier():
 
 
 # --- perks ---------------------------------------------------------------------
-def test_garlic_reduces_damage_to_minimum_one():
+def test_garlic_reduces_damage_to_minimum_two():
     r = battle([P("Atk", 5, 50)], [dummy(a=0, h=10, perk="Garlic")], turns=1)
     assert "blocks 2" in logtext(r)
+    r = battle([P("Atk", 3, 50)], [dummy(a=0, h=10, perk="Garlic")], turns=1)
+    assert "blocks 1" in logtext(r)  # 3 damage goes down to 2, not 1
     r = battle([P("Atk", 1, 50)], [dummy(a=0, h=10, perk="Garlic")], turns=1)
-    assert "blocks" not in logtext(r)  # 1 damage stays 1
+    assert "blocks" not in logtext(r)  # 1 damage stays 1, never raised to 2
 
 
 def test_melon_blocks_twenty_once():
