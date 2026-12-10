@@ -210,3 +210,101 @@ def test_play_episode_accepts_a_scripted_policy_with_the_same_record_shape():
     assert [s.action for s in scripted.steps] == [s.action for s in net.steps]
     assert (scripted.won, scripted.wins, scripted.rounds) == (net.won, net.wins, net.rounds)
     assert all(s.probs == [(s.action, 1.0)] and s.value == 0.0 for s in scripted.steps)
+
+
+# --- the benchmark objective (agents/ppo/benchmark.py) -----------------------------------------
+
+@pytest.fixture(scope="module")
+def tiny_bench(tmp_path_factory):
+    from agents.ppo.benchmark import build_benchmark
+
+    out = tmp_path_factory.mktemp("bench") / "bench-test.jsonl"
+    return build_benchmark(out, bots=("greedy", "buy_one"), games=2)
+
+
+def test_build_benchmark_records_engine_and_contents_and_never_overwrites(tiny_bench):
+    from agents.ppo.benchmark import build_benchmark, load_benchmark
+    from sap.ghosts import GhostPool
+    from sap.version import engine_stamp
+
+    header, ghosts = GhostPool.read(tiny_bench)
+    assert header["benchmark"] == "bench-test"
+    assert {k: header[k] for k in engine_stamp()} == engine_stamp()
+    assert [c["label"] for c in header["contents"]] == ["bot:greedy", "bot:buy_one"]
+    assert sum(c["ghosts"] for c in header["contents"]) == len(ghosts) > 0
+    assert {grp for grp, _ in ghosts} == {"frozen"}  # nothing evicted
+    pool, _ = load_benchmark(tiny_bench)
+    assert pool.count("frozen") == len(ghosts)
+    readme = (tiny_bench.parent / "README.md").read_text(encoding="utf-8")
+    assert "`bench-test.jsonl`" in readme and engine_stamp()["engine_fingerprint"] in readme
+    with pytest.raises(FileExistsError, match="never edited in place"):
+        build_benchmark(tiny_bench, bots=("greedy",), games=1)
+
+
+def test_load_benchmark_refuses_plain_pools_and_other_engines_even_when_allowed(tiny_bench, tmp_path):
+    from agents.ppo.benchmark import load_benchmark
+    from sap.version import EngineMismatchError
+
+    lines = tiny_bench.read_text(encoding="utf-8").splitlines()
+    header = json.loads(lines[0])
+    old = tmp_path / "old.jsonl"
+    old.write_text("\n".join([json.dumps({**header, "engine_version": header["engine_version"] - 1}), *lines[1:]]))
+    with pytest.raises(EngineMismatchError):
+        load_benchmark(old)
+    plain = tmp_path / "plain.jsonl"
+    plain.write_text("\n".join([json.dumps({k: v for k, v in header.items() if k != "benchmark"}), *lines[1:]]))
+    with pytest.raises(ValueError, match="not a benchmark"):
+        load_benchmark(plain)
+
+    cfg = tiny_cfg(tmp_path, benchmark=str(old), allow_engine_mismatch=True)
+    with pytest.raises(EngineMismatchError):
+        train(cfg, "refused", log_fn=None)
+    assert not (tmp_path / "refused").exists()  # refused before the run (and its trial) opened
+
+
+def test_round_bucket_win_rates_pool_battles_per_bucket():
+    from agents.ppo.benchmark import round_bucket_win_rates
+    from agents.ppo.evaluate import EpisodeRecord, StepRecord
+
+    def step(rnd, outcome=None):
+        return StepRecord(rnd, 0, "", [], 0.0, 0.0, battle={"outcome": outcome} if outcome else None)
+
+    a = EpisodeRecord(0, [step(1, "win"), step(1), step(2, "loss"), step(5, "draw"), step(9, "win")])
+    b = EpisodeRecord(1, [step(3, "win"), step(4, "win"), step(12, "loss")])
+    got = round_bucket_win_rates([a, b], prefix="x/")
+    assert got == {"x/battle_win_rate/r1-4": 3 / 4, "x/battle_win_rate/r5-8": 0.0, "x/battle_win_rate/r9+": 0.5}
+    assert round_bucket_win_rates([EpisodeRecord(0, [step(2, "win")])]) == {"eval/bench/battle_win_rate/r1-4": 1.0}
+
+
+def test_benchmark_is_the_objective_when_set(tiny_bench, tmp_path):
+    import warnings as _warnings
+
+    from agents.ppo.train import BENCH_OBJECTIVE, objective_for
+
+    cfg = tiny_cfg(tmp_path, benchmark=str(tiny_bench), n_updates=3, eval_every=1, checkpoint_every=0)
+    assert objective_for(cfg) == BENCH_OBJECTIVE == "eval/bench/win_rate"
+    with _warnings.catch_warnings():
+        _warnings.filterwarnings("error", message="no benchmark set")
+        result = train(cfg, "bench", log_fn=None)
+
+    m = load_metrics(result.run_dir)
+    curve = m[BENCH_OBJECTIVE].dropna()
+    assert len(curve) == 3
+    assert {"eval/bench/battle_win_rate", "eval/bench/battle_win_rate/r1-4", "eval/battle_win_rate"} <= set(m.columns)
+    assert result.best_objective == pytest.approx(curve.max())
+    row = load_runs(runs_dir=str(tmp_path)).iloc[-1]
+    assert row["value"] == pytest.approx(curve.max())
+    assert row["user_attrs_objective"] == BENCH_OBJECTIVE and row["user_attrs_benchmark_name"] == "bench-test"
+    _, _, best = load_checkpoint(result.run_dir / "checkpoints" / "best.pt", device="cpu")
+    assert best["update"] == int(curve.idxmax()) and best[BENCH_OBJECTIVE] == pytest.approx(curve.max())
+    assert "eval/battle_win_rate" in best  # the random-team sanity floor is kept with it
+    assert (result.run_dir / "replays" / "bench" / "update_0000.jsonl").exists()
+
+
+def test_benchmark_eval_uses_the_same_games_whatever_the_run_seed(tiny_bench):
+    from agents.ppo.benchmark import evaluate_benchmark, load_benchmark
+
+    pool, _ = load_benchmark(tiny_bench)
+    m1, r1 = evaluate_benchmark(tiny_model(), pool, 2)
+    m2, r2 = evaluate_benchmark(tiny_model(), pool, 2)
+    assert [r.seed for r in r1] == [r.seed for r in r2] and m1 == m2
