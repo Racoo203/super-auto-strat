@@ -55,34 +55,50 @@ def test_round_ends_after_max_shop_actions():
     assert info["forced_end_turn"] and info["round"] == 2
 
 
+def assert_mask_matches_rules(env, mask):
+    """Every action the mask allows must succeed, and every one it forbids must be refused."""
+    for a in range(len(ACTIONS)):
+        if ACTIONS[a][0] == "end_turn":
+            continue
+        probe = copy.deepcopy(env)
+        try:
+            apply_action(probe.game, a)
+            ok = True
+        except ActionError:
+            ok = False
+        except (IndexError, AttributeError, TypeError):
+            ok = False  # slot doesn't exist
+        kind, slot, target = ACTIONS[a]
+        if ok and kind == "buy_item" and target != 0:
+            # untargeted items (Salad Bowl...) are only offered once, as target 0
+            ok = env.game.store.item_slots[slot].item.targeted
+        ok = ok and not undoes_last(a, env.last_action)  # undo moves are masked on purpose
+        assert ok == mask[a], (SapEnv.describe_action(a), ok, mask[a])
+
+
 @pytest.mark.parametrize("seed", range(3))
 def test_mask_matches_the_real_rules(seed):
-    """Every action the mask allows must succeed, and every one it forbids must be refused."""
     env = SapEnv()
     _, info = env.reset(seed=seed)
     rng = np.random.default_rng(seed)
     for _ in range(15):
-        mask = info["action_mask"]
-        for a in range(len(ACTIONS)):
-            if ACTIONS[a][0] == "end_turn":
-                continue
-            probe = copy.deepcopy(env)
-            try:
-                apply_action(probe.game, a)
-                ok = True
-            except ActionError:
-                ok = False
-            except (IndexError, AttributeError, TypeError):
-                ok = False  # slot doesn't exist
-            kind, slot, target = ACTIONS[a]
-            if ok and kind == "buy_item" and target != 0:
-                # untargeted items (Salad Bowl...) are only offered once, as target 0
-                ok = env.game.store.item_slots[slot].item.targeted
-            ok = ok and not undoes_last(a, env.last_action)  # undo moves are masked on purpose
-            assert ok == mask[a], (SapEnv.describe_action(a), ok, mask[a])
-        _, _, term, trunc, info = env.step(int(rng.choice(np.flatnonzero(mask))))
+        assert_mask_matches_rules(env, info["action_mask"])
+        _, _, term, trunc, info = env.step(int(rng.choice(np.flatnonzero(info["action_mask"]))))
         if term or trunc:
             _, info = env.reset(seed=seed + 100)
+
+
+def test_mask_matches_the_rules_with_a_level_up_reward_pair():
+    env = SapEnv()
+    env.reset(seed=0)
+    env.game.store.credits = 10
+    env.game.store.add_level_up_pair()  # shop: [linked, linked, pet, pet, pet]
+    assert_mask_matches_rules(env, env._info()["action_mask"])
+    *_, info = env.step(ACTIONS.index(("buy_pet", 0, None)))
+    assert env.game.store.pet_slots[1] is None  # the partner left with it
+    assert not info["action_mask"][ACTIONS.index(("buy_pet", 1, None))]
+    assert not info["action_mask"][ACTIONS.index(("freeze_pet", 1, None))]
+    assert_mask_matches_rules(env, info["action_mask"])
 
 
 def test_random_masked_episodes_terminate():
