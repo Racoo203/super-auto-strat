@@ -38,6 +38,7 @@ class Store:
         self.round = 1
         self.max_tier = 1
         self.frozen: set = set()  # frozen shop pets / ShopItems (by identity)
+        self.links: dict[Pet, Pet] = {}  # level-up reward pairs: each pet -> its linked partner
         self.pet_slots: list[Pet | None] = []
         self.item_slots: list[ShopItem | None] = []
         self.pet_bonus = (0, 0)  # Canned Food: stats added to every shop pet, now and later
@@ -63,6 +64,7 @@ class Store:
         kept_pets = [p for p in self.pet_slots if p is not None and p in self.frozen]
         kept_items = [i for i in self.item_slots if i is not None and i in self.frozen]
         self.frozen = set(kept_pets) | set(kept_items)
+        self.links = {p: q for p, q in self.links.items() if p in self.frozen and q in self.frozen}
         self.pet_slots = kept_pets + [
             self._new_shop_pet() for _ in range(self.pet_slot_count - len(kept_pets))
         ]
@@ -78,11 +80,8 @@ class Store:
             )
         ]
 
-    def _new_shop_pet(self, tier: int | None = None) -> Pet:
-        if tier is None:
-            pet = random_pet(self.rng, self.max_tier)
-        else:
-            pet = make_pet(self.rng.choice(pets_of_tier(tier)))
+    def _new_shop_pet(self, name: str | None = None) -> Pet:
+        pet = make_pet(name) if name else random_pet(self.rng, self.max_tier)
         pet.buff(*self.pet_bonus)
         return pet
 
@@ -105,13 +104,33 @@ class Store:
         if len(self.item_slots) < config.MAX_STORE_ITEM_SLOTS:
             self.item_slots.append(ShopItem(ITEM_POOL[item_name], price))
 
-    def add_level_up_pet(self) -> Pet | None:
-        """A level-up adds one pet from the tier above the unlocked one (max tier 6) to the shop."""
-        if len(self.pet_slots) >= config.MAX_STORE_PET_SLOTS:
+    def add_level_up_pair(self) -> tuple[Pet, Pet] | None:
+        """A level-up offers two linked pets from the tier above the unlocked one (max tier 6), at
+        the left of the shop. Buying one removes the other. Sold slots make room if the shop is
+        full; with no room for both, there is no reward."""
+        while len(self.pet_slots) + 2 > config.MAX_STORE_PET_SLOTS and None in self.pet_slots:
+            last_sold = len(self.pet_slots) - 1 - self.pet_slots[::-1].index(None)
+            del self.pet_slots[last_sold]
+        if len(self.pet_slots) + 2 > config.MAX_STORE_PET_SLOTS:
             return None
-        pet = self._new_shop_pet(tier=min(config.MAX_TIER, self.max_tier + 1))
-        self.pet_slots.append(pet)
-        return pet
+        tier = min(config.MAX_TIER, self.max_tier + 1)
+        first, second = (self._new_shop_pet(name=n) for n in self.rng.sample(pets_of_tier(tier), 2))
+        self.pet_slots[:0] = [first, second]
+        self.links[first], self.links[second] = second, first
+        return first, second
+
+    def is_linked(self, pet: Pet | None) -> bool:
+        return pet is not None and pet in self.links
+
+    def _drop_partner(self, pet: Pet) -> Pet | None:
+        """`pet` left the shop: its linked partner (if any) leaves too. Returns the partner."""
+        partner = self.links.pop(pet, None)
+        if partner is None:
+            return None
+        self.links.pop(partner, None)
+        self.frozen.discard(partner)
+        self.pet_slots = [None if p is partner else p for p in self.pet_slots]
+        return partner
 
     def discount_items(self, amount: int) -> None:
         for slot in self.item_slots:
@@ -156,8 +175,13 @@ class Store:
         return True
 
     def freeze_pet(self, slot: int) -> bool:
-        """Freeze (or unfreeze) a shop pet. Free. Returns True if it is now frozen."""
-        return self._toggle_freeze(self.pet_slots, slot, "pet")
+        """Freeze (or unfreeze) a shop pet, and its linked partner with it. Free. Returns True if
+        it is now frozen."""
+        frozen = self._toggle_freeze(self.pet_slots, slot, "pet")
+        partner = self.links.get(self.pet_slots[slot])
+        if partner is not None:
+            (self.frozen.add if frozen else self.frozen.discard)(partner)
+        return frozen
 
     def freeze_item(self, slot: int) -> bool:
         """Freeze (or unfreeze) a shop item. Free. Returns True if it is now frozen."""
@@ -179,9 +203,12 @@ class Store:
         self._spend(config.PET_COST)
         self.pet_slots[slot] = None
         self.frozen.discard(pet)
+        partner = self._drop_partner(pet)
 
         def action(ctx: Context) -> None:
             nonlocal pet
+            if partner is not None:
+                ctx.say(f"{partner.name} leaves the shop (linked to {pet.name})")
             if target is None:
                 team.add(pet)
                 ctx.emit(Event(Trigger.SUMMONED, pet, team))
@@ -253,7 +280,10 @@ class Store:
         lines = [f"[-] Store [-]  Credits: {self.credits}  (tier {self.max_tier})", "  Pets:"]
         for i, pet in enumerate(self.pet_slots):
             text = f"{pet}  ({config.PET_COST}c)" if pet else "[SOLD]"
-            lines.append(f"    [{i + 1}]{self._ice(pet)} {text}")
+            link = " ~LINKED~" if self.is_linked(pet) else ""
+            lines.append(f"    [{i + 1}]{self._ice(pet)}{link} {text}")
+        if self.links:
+            lines.append("    (~LINKED~ pets are a level-up reward: buying one removes its partner)")
         lines.append("  Items:")
         for i, slot in enumerate(self.item_slots):
             lines.append(f"    [{i + 1}]{self._ice(slot)} {slot if slot else '[SOLD]'}")

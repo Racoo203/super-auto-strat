@@ -277,9 +277,12 @@ class Context:
     def level_up(self, pet: Pet, team: Team | None = None) -> None:
         self.say(f"{pet.name} reached level {pet.level}!")
         if self.store is not None:
-            bonus = self.store.add_level_up_pet()
-            if bonus:
-                self.say(f"Level-up bonus: {bonus.name} (tier {bonus.tier}) added to the shop")
+            pair = self.store.add_level_up_pair()
+            if pair:
+                a, b = pair
+                self.say(f"Level-up reward: {a.name} or {b.name} (tier {a.tier}), linked: buy one")
+            else:
+                self.say("Level-up reward lost: the shop is full")
         self.emit(Event(Trigger.LEVEL_UP, pet, team or self.team_of(pet)))
 
     def gain_gold(self, amount: int, source: Pet | None = None) -> None:
