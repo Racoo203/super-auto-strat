@@ -4,6 +4,7 @@
 PACK = "Turtle Pack"
 
 STARTING_LIVES = 5
+LIFE_REGAIN_ROUND = 3  # at the start of this round, a player below STARTING_LIVES gains one back
 WIN_TARGET = 10
 
 CREDITS_PER_TURN = 10
