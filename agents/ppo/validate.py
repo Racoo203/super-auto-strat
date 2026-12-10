@@ -26,7 +26,7 @@ import optuna
 
 from .config import PPOConfig
 from .experiments import default_storage
-from .train import OBJECTIVE, train
+from .train import LEGACY_OBJECTIVE, objective_for, train
 from .tune import TUNED_PARAMS
 
 VALIDATE_STUDY = "ppo-validate"
@@ -50,16 +50,28 @@ def plan(study_name: str, storage: str, top: int, seeds: list[int], base: PPOCon
 
 
 def objective_curve(run_dir: Path) -> list[float]:
-    """The run's OBJECTIVE at each eval, in order ([] if it never evaluated)."""
+    """The run's objective (objective_for its config.json) at each eval, in order ([] if it
+    never evaluated)."""
     from .experiments import load_metrics
 
     path = run_dir / "metrics.jsonl"
     if not path.exists():
         return []
     m = load_metrics(run_dir)
-    if OBJECTIVE not in m.columns:
+    key = run_objective(run_dir)
+    if key not in m.columns:
         return []
-    return m[OBJECTIVE].dropna().tolist()
+    return m[key].dropna().tolist()
+
+
+def run_objective(run_dir: Path) -> str:
+    """objective_for the run's saved config (LEGACY_OBJECTIVE if it has none)."""
+    import json
+
+    path = run_dir / "config.json"
+    if not path.exists():
+        return LEGACY_OBJECTIVE
+    return objective_for(PPOConfig.from_dict(json.loads(path.read_text(encoding="utf-8"))))
 
 
 def summarize(runs, runs_dir: str, last_k: int = 3) -> list[dict]:
@@ -105,7 +117,7 @@ def validate(study_name: str, storage: str, top: int, seeds: list[int], base: PP
             log.warning("validation run %s crashed, moving on: %s: %s", name, type(e).__name__, e)
     table = summarize(runs, base.runs_dir)
     if log_fn:
-        log_fn(f"\n{OBJECTIVE}: mean of each run's last 3 evals, then mean ± std over seeds")
+        log_fn(f"\n{objective_for(base)}: mean of each run's last 3 evals, then mean ± std over seeds")
         for r in table:
             log_fn(f"  {r['config']:>8}  {r['source']:<16} {r['last_mean']:.3f} ± {r['last_std']:.3f}"
                    f"   (best eval {r['best_mean']:.3f}, {r['seeds_done']}/{len(seeds)} seeds)")
