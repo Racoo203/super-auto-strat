@@ -136,3 +136,39 @@ def test_real_pairing_between_bots_records_every_game_and_battle(tmp_path):
         assert r["engine_version"] == engine_stamp()["engine_version"]
     assert [r["seed"] for r in rows] == [10_000, 10_001] * 2
     assert len(league.rows()) == 4
+
+
+def test_cli_add_play_and_ratings_write_both_csvs(tmp_path, capsys):
+    import csv
+
+    from agents.ppo.league import main
+
+    d = str(tmp_path / "league")
+    assert main(["--dir", d, "add", "bot:stacker", "bot:buy_one"]) == 0
+    assert main(["--dir", d, "play", "--games", "2", "--bootstrap", "20"]) == 0
+    out = capsys.readouterr().out
+    assert "played" in out and "bot:greedy (anchor)" in out
+
+    with open(tmp_path / "league" / "ratings.csv", encoding="utf-8") as f:
+        rows = {r["player"]: r for r in csv.DictReader(f)}
+    assert set(rows) == {"bot:greedy", "bot:stacker", "bot:buy_one"}
+    assert float(rows["bot:greedy"]["elo"]) == 1000.0
+    assert rows["bot:greedy"]["anchor"] == "True"
+    assert int(rows["bot:stacker"]["games"]) >= 4  # 2 games each way vs greedy
+
+    with open(tmp_path / "league" / "winrate_matrix.csv", encoding="utf-8") as f:
+        matrix = list(csv.reader(f))
+    header = matrix[0]
+    body = {r[0]: dict(zip(header[1:], r[1:])) for r in matrix[1:]}
+    assert set(header[1:]) == set(rows)
+    for a in rows:
+        assert body[a][a] == ""
+        for b in rows:
+            if a != b and body[a][b]:
+                assert float(body[a][b]) + float(body[b][a]) == pytest.approx(1.0)
+
+    matches = tmp_path / "league" / "matches.jsonl"
+    n = len(matches.read_text(encoding="utf-8").splitlines())
+    assert main(["--dir", d, "play", "--games", "2", "--bootstrap", "0"]) == 0  # nothing new to play
+    assert len(matches.read_text(encoding="utf-8").splitlines()) == n
+    assert main(["--dir", d, "ratings", "--bootstrap", "0"]) == 0

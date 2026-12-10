@@ -313,3 +313,71 @@ class League:
             for a in order:
                 w.writerow([a, *("" if (a, b) not in scores else f"{scores[a, b][0]:.3f}" for b in order)])
         return rows
+
+
+# --- CLI ---------------------------------------------------------------------------------------
+def _print_table(rows: list[dict]) -> None:
+    print(f"{'player':<40} {'elo':>7} {'95% CI':>15} {'games':>6} {'score':>6} {'mu-3sd':>7}")
+    for r in rows:
+        elo = "" if math.isnan(r["elo"]) else f"{r['elo']:.0f}"
+        ci = "" if math.isnan(r["ci_low"]) else f"{r['ci_low']:.0f}..{r['ci_high']:.0f}"
+        score = "" if math.isnan(r["score"]) else f"{r['score']:.3f}"
+        cons = "" if math.isnan(r["ts_conservative"]) else f"{r['ts_conservative']:.1f}"
+        mark = " (anchor)" if r["anchor"] else ""
+        print(f"{r['player'] + mark:<40} {elo:>7} {ci:>15} {r['games']:>6} {score:>6} {cons:>7}")
+
+
+def _parse_anchors(items: list[str] | None) -> dict[str, float] | None:
+    if not items:
+        return None
+    out = {}
+    for item in items:
+        pid, _, rating = item.rpartition("=")
+        if not pid:
+            raise SystemExit(f"--anchor takes ID=RATING, got {item!r}")
+        out[pid] = float(rating)
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--dir", default=str(DEFAULT_DIR), help=f"league directory (default {DEFAULT_DIR})")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    a = sub.add_parser("add", help="register players: checkpoint files, run dirs (best.pt) or bot:<name>")
+    a.add_argument("players", nargs="+")
+    a.add_argument("--name", default=None, help="player id (only with a single player)")
+    a.add_argument("--anchor", action="append", metavar="BOT=RATING",
+                   help="anchor players, only when creating the league (default bot:greedy=1000)")
+    for name, help_ in (("play", "play the Swiss round of every new player, then write the CSVs"),
+                        ("ratings", "refit and write ratings.csv and winrate_matrix.csv (no games)")):
+        p = sub.add_parser(name, help=help_)
+        p.add_argument("--prior-sd", type=float, default=PRIOR_SD, help="Gaussian prior sd in Elo points; 0 = pure MLE")
+        p.add_argument("--bootstrap", type=int, default=200, help="bootstrap resamples for the CI (0 = none)")
+        if name == "play":
+            p.add_argument("--games", type=int, default=50, help="games per direction of each pairing")
+            p.add_argument("--neighbours", type=int, default=6, help="players near its rating each new player meets")
+            p.add_argument("--greedy", action="store_true", help="argmax actions for checkpoints")
+    args = ap.parse_args(argv)
+
+    if args.cmd == "add":
+        if args.name and len(args.players) > 1:
+            ap.error("--name needs a single player")
+        league = League(args.dir, anchors=_parse_anchors(args.anchor))
+        for spec in args.players:
+            print(f"added {league.add(spec, args.name).id}")
+        league.save()
+        return 0
+
+    league = League(args.dir)
+    prior_sd = args.prior_sd or None
+    if args.cmd == "play":
+        n = league.play(args.games, args.neighbours, args.greedy, prior_sd)
+        print(f"played {n} games ({league.matches_path})")
+    rows = league.write_outputs(prior_sd, args.bootstrap)
+    _print_table(rows)
+    print(f"wrote {league.root / 'ratings.csv'} and {league.root / 'winrate_matrix.csv'}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
