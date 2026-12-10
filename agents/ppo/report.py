@@ -51,7 +51,7 @@ plt.rcParams.update({
 })
 
 CURVES = [
-    ("eval/bench/win_rate", "Games won vs the benchmark (the objective, with --benchmark)", True),
+    ("eval/bench/win_rate", "Games won vs the benchmark (the objective, with eval.benchmark)", True),
     ("eval/battle_win_rate", "Battles won vs random teams (the objective without a benchmark)", True),
     ("eval/vs_ghosts/battle_win_rate", "Battles won vs the live ghost pool", True),
     ("eval/vs_imported/battle_win_rate", "Battles won vs imported ghosts", True),

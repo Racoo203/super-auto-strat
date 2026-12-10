@@ -45,7 +45,7 @@ class RunConfig:
     hidden: tuple[int, ...] = (2048, 1024, 512)  # trunk layer sizes of ActorCritic
     init_from: str = ""         # checkpoint whose weights start every policy (fresh optimizer, update 0)
     # load checkpoints / ghost pools saved by a different engine (sap/version.py) with a warning
-    # instead of refusing them (--resume, --init-from, ghosts_from)
+    # instead of refusing them (--resume, init_from, selfplay.ghosts_from)
     allow_engine_mismatch: bool = False
     # --- output (agents/ppo/train.py) ---
     checkpoint_every: int = 50  # updates between numbered checkpoints (latest.pt: each eval + at the end)

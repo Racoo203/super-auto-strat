@@ -275,10 +275,10 @@ def _tamper(path):
 
 
 def test_run_flag_sets_allow_engine_mismatch():
-    from agents.ppo.run import build_config, parser
+    from agents.ppo.run import build_config, parse_args
 
-    assert build_config(parser().parse_args([])).run.allow_engine_mismatch is False
-    assert build_config(parser().parse_args(["--allow-engine-mismatch"])).run.allow_engine_mismatch is True
+    assert build_config(parse_args([])).run.allow_engine_mismatch is False
+    assert build_config(parse_args(["--allow-engine-mismatch"])).run.allow_engine_mismatch is True
 
 
 def test_resume_and_init_from_refuse_a_checkpoint_from_another_engine(tmp_path):

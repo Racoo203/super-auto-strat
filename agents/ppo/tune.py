@@ -33,6 +33,12 @@ TUNED_PARAMS = ("lr", "entropy_coef", "clip_eps", "gae_lambda", "n_epochs")
 log = logging.getLogger(__name__)
 
 
+def tuned_param_names(trial) -> tuple[str, ...]:
+    """The (flat) params a tuning trial searched over: its "tuned_params" attr, or TUNED_PARAMS for
+    trials from before the search space moved to YAML."""
+    return tuple(trial.user_attrs.get("tuned_params", TUNED_PARAMS))
+
+
 def suggest_config(trial: optuna.Trial, base: ExperimentConfig) -> ExperimentConfig:
     # lr is log-scaled: experiments.LOG_SCALE_PARAMS must agree.
     return ExperimentConfig.from_flat(

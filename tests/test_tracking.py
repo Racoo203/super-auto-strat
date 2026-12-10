@@ -75,7 +75,7 @@ def test_train_tracks_the_run(tmp_path):
     result = train(cfg, "smoke", log_fn=None)
     d = result.run_dir
     for f in ("checkpoints/latest.pt", "checkpoints/best.pt", "checkpoints/update_0001.pt",
-              "replays/update_0001.jsonl", "replays/update_0002.jsonl", "metrics.jsonl", "config.json"):
+              "replays/update_0001.jsonl", "replays/update_0002.jsonl", "metrics.jsonl", "config.yaml"):
         assert (d / f).exists(), f
     assert list((d / "tb").iterdir())  # TensorBoard events
     metrics = load_metrics(d)

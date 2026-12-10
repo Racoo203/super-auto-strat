@@ -9,7 +9,7 @@ Where things go (runs_dir defaults to cfg.run.runs_dir = "runs"):
                                     incl. engine_version / engine_fingerprint: sap/version.py)
     runs/<run>/tb/                  TensorBoard event files
     runs/<run>/metrics.jsonl        one JSON line per update (pandas.read_json(lines=True))
-    runs/<run>/config.json          the ExperimentConfig (load_run_config)
+    runs/<run>/config.yaml          the resolved ExperimentConfig (load_run_config; older runs: config.json)
     runs/<run>/checkpoints/, replays/   written by train.py
 
 View:
@@ -34,7 +34,7 @@ import optuna
 
 from sap.version import engine_stamp
 
-from .config import ExperimentConfig
+from .config import ExperimentConfig, to_yaml
 
 STUDY_NAME = "ppo"
 LOG_SCALE_PARAMS = {"lr"}  # must match how tune.py suggests them (Optuna checks the log flag)
@@ -82,11 +82,50 @@ def record_config(trial: optuna.Trial, cfg: ExperimentConfig) -> None:
 
 
 def load_run_config(run_dir: str | Path) -> ExperimentConfig | None:
-    """The config a run saved (config.json; old runs: the flat PPOConfig), or None if it has none."""
-    path = Path(run_dir) / "config.json"
-    if not path.exists():
-        return None
-    return ExperimentConfig.from_dict(json.loads(path.read_text(encoding="utf-8")))
+    """The config a run saved: config.yaml, or for runs from before YAML configs config.json (the
+    flat PPOConfig, or nested). None if it has neither."""
+    run_dir = Path(run_dir)
+    if (run_dir / "config.yaml").exists():
+        from omegaconf import OmegaConf
+
+        return ExperimentConfig.from_dict(OmegaConf.to_container(OmegaConf.load(run_dir / "config.yaml")))
+    if (run_dir / "config.json").exists():
+        return ExperimentConfig.from_dict(json.loads((run_dir / "config.json").read_text(encoding="utf-8")))
+    return None
+
+
+# Settings a resumed run may change: extending it, and the engine-mismatch escape hatch.
+RESUME_MAY_CHANGE = ("run.n_updates", "run.allow_engine_mismatch")
+
+
+class ConfigMismatchError(RuntimeError):
+    """--resume with a config that differs from the one the run was started with."""
+
+
+def config_diff(old: ExperimentConfig, new: ExperimentConfig) -> dict[str, tuple]:
+    """{"group.key": (old value, new value)} for every setting that differs."""
+    a, b = old.to_dict(), new.to_dict()
+    return {f"{g}.{k}": (a[g][k], b[g][k]) for g in a for k in a[g] if a[g][k] != b[g][k]}
+
+
+def check_resume_config(run_dir: str | Path, cfg: ExperimentConfig, force: bool = False, log_fn=print) -> dict:
+    """Compare cfg with the config run_dir was started with (load_run_config). Raises
+    ConfigMismatchError listing the differences, except those in RESUME_MAY_CHANGE, unless force;
+    with force it logs them. Returns the differences. A run dir with no saved config passes."""
+    saved = load_run_config(run_dir)
+    if saved is None:
+        return {}
+    diff = {k: v for k, v in config_diff(saved, cfg).items() if k not in RESUME_MAY_CHANGE}
+    if diff:
+        lines = "\n".join(f"  {k}: {old!r} -> {new!r}" for k, (old, new) in sorted(diff.items()))
+        if not force:
+            raise ConfigMismatchError(
+                f"--resume: the config differs from the one {run_dir} was started with:\n{lines}\n"
+                "Use the same config (and overrides), or pass --force to continue with the new one."
+            )
+        if log_fn:
+            log_fn(f"warning: --force: resuming {run_dir} with a changed config:\n{lines}")
+    return diff
 
 
 class Run:
@@ -130,7 +169,7 @@ class Run:
             self.dir = Path(self.cfg.run.runs_dir) / self.name
         for sub in ("checkpoints", "replays"):
             (self.dir / sub).mkdir(parents=True, exist_ok=True)
-        (self.dir / "config.json").write_text(json.dumps(self.cfg.to_dict(), indent=2))
+        (self.dir / "config.yaml").write_text(to_yaml(self.cfg), encoding="utf-8")
 
         if self._owns_trial:
             optuna.logging.set_verbosity(optuna.logging.WARNING)

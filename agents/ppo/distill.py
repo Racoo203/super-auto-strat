@@ -2,7 +2,8 @@
 architecture), then fine-tune it with PPO.
 
     python -m agents.ppo.distill --teacher runs/final/checkpoints/best.pt --name student --hidden 512 256
-    python -m agents.ppo.run --name student-ppo --init-from runs/student/checkpoints/best.pt --resume
+    python -m agents.ppo.run --config configs/experiments/baseline-selfplay.yaml --name student-ppo \
+        run.init_from=runs/student/checkpoints/best.pt --resume
 
 The student learns to match the teacher's full masked action distribution (KL(teacher || student))
 and its value estimate (MSE). States come from
@@ -216,8 +217,8 @@ def main(argv=None) -> None:
     result = distill(args.teacher, cfg, args.name, iters=args.iters, beta=args.beta, value_coef=args.value_coef,
                      from_rollouts=args.from_rollouts)
     print(f"done: {result.run_name} -> {result.run_dir}  (best eval battle win rate: {result.best_objective})\n"
-          f"fine-tune with: python -m agents.ppo.run --name {result.run_name}-ppo "
-          f"--init-from {result.run_dir / 'checkpoints' / 'best.pt'} --resume")
+          f"fine-tune with: python -m agents.ppo.run --config configs/experiments/baseline-selfplay.yaml "
+          f"--name {result.run_name}-ppo run.init_from={(result.run_dir / 'checkpoints' / 'best.pt').as_posix()} --resume")
 
 
 if __name__ == "__main__":  # async envs spawn subprocesses

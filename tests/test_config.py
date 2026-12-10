@@ -9,7 +9,7 @@ import pytest
 torch = pytest.importorskip("torch")
 
 from agents.ppo import ExperimentConfig, load_checkpoint, save_checkpoint, train  # noqa: E402
-from agents.ppo.config import FLAT_KEYS, GROUPS, ConfigError, load_config  # noqa: E402
+from agents.ppo.config import FLAT_KEYS, GROUPS, ConfigError, load_config, to_yaml  # noqa: E402
 from tests.test_tracking import tiny_cfg, tiny_model  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -119,6 +119,38 @@ def test_unknown_keys_bad_types_and_cycles_are_errors(tmp_path):
         load_config(tmp_path / "a.yaml")
     with pytest.raises(ConfigError, match="no config file"):
         load_config(_write(tmp_path / "c.yaml", "defaults: [missing.yaml]\n"))
+
+
+# --- the saved config and --resume ---------------------------------------------------
+def test_resume_refuses_a_changed_config_unless_forced(tmp_path):
+    from agents.ppo.experiments import ConfigMismatchError, check_resume_config, load_run_config
+
+    cfg = ExperimentConfig.from_flat(lr=1e-4, hidden=(16,))
+    (tmp_path / "config.yaml").write_text(to_yaml(cfg), encoding="utf-8")
+    assert load_run_config(tmp_path) == cfg
+    assert check_resume_config(tmp_path, cfg) == {}
+    assert check_resume_config(tmp_path, cfg.with_flat(n_updates=9, allow_engine_mismatch=True)) == {}  # may change
+    changed = cfg.with_flat(lr=2e-4, hidden=(8,))
+    with pytest.raises(ConfigMismatchError, match=r"ppo.lr: 0.0001 -> 0.0002") as e:
+        check_resume_config(tmp_path, changed)
+    assert "run.hidden: (16,) -> (8,)" in str(e.value)
+    logs = []
+    assert set(check_resume_config(tmp_path, changed, force=True, log_fn=logs.append)) == {"ppo.lr", "run.hidden"}
+    assert "--force" in logs[0]
+    assert check_resume_config(tmp_path / "new-run", changed) == {}  # nothing saved yet: a fresh run
+
+
+def test_an_old_run_dir_with_a_flat_config_json(tmp_path):
+    import json
+
+    from agents.ppo.experiments import check_resume_config, load_run_config
+    from agents.ppo.validate import run_objective
+
+    (tmp_path / "config.json").write_text(json.dumps({"lr": 1e-4, "benchmark": "b.jsonl", "eval_every": 3}))
+    cfg = load_run_config(tmp_path)
+    assert (cfg.ppo.lr, cfg.eval.benchmark, cfg.eval.every) == (1e-4, "b.jsonl", 3)
+    assert run_objective(tmp_path) == "eval/bench/win_rate"
+    assert check_resume_config(tmp_path, cfg) == {}  # resuming an old run with the same settings is fine
 
 
 def test_repo_configs_load():

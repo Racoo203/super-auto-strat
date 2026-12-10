@@ -46,7 +46,7 @@ def load_checkpoint(path: str | Path, device=None) -> tuple[ActorCritic, Experim
 
 
 def load_weights(path: str | Path, models, device=None, allow_engine_mismatch: bool = False) -> dict:
-    """Warm start (--init-from): copy a checkpoint's weights into each model in `models`. Only the
+    """Warm start (run.init_from): copy a checkpoint's weights into each model in `models`. Only the
     weights: optimizer state and the update counter are not carried over. Returns the checkpoint.
     Raises sap.version.EngineMismatchError if it was trained under a different engine, unless
     allow_engine_mismatch=True (see sap.version.check_engine)."""

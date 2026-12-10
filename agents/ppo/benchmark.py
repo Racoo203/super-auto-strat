@@ -41,7 +41,7 @@ ROUND_BUCKETS = (("r1-4", 1, 4), ("r5-8", 5, 8), ("r9+", 9, None))
 
 README_INTRO = """# Benchmarks
 
-Fixed ghost pools that training runs are measured against (`--benchmark`, see
+Fixed ghost pools that training runs are measured against (`eval.benchmark`, see
 [docs/metrics.md](../docs/metrics.md) and [decision 0002](../docs/decisions/0002-objective.md)).
 Each file is a GhostPool file whose header records the engine version and its contents.
 
