@@ -1,14 +1,13 @@
 """The tuning workflow: the objective, surviving Optuna storage errors, run.py hyperparameter flags,
 tune.py and validate.py."""
 
-import json
-
 import pytest
 
 torch = pytest.importorskip("torch")
 optuna = pytest.importorskip("optuna")
 
-from agents.ppo import PPOConfig, Run, load_checkpoint, load_metrics, load_runs, train  # noqa: E402
+from agents.ppo import ExperimentConfig, Run, load_checkpoint, load_metrics, load_runs, train  # noqa: E402
+from agents.ppo.experiments import load_run_config  # noqa: E402
 from tests.test_tracking import tiny_cfg  # noqa: E402
 
 
@@ -62,7 +61,7 @@ def test_objective_without_a_benchmark_is_eval_battle_win_rate_and_best_pt_follo
 
 
 def test_default_eval_episodes_is_large_enough_to_rank_trials():
-    assert PPOConfig().eval_episodes >= 50
+    assert ExperimentConfig().eval.episodes >= 50
 
 
 # --- tracking failures never stop training ----------------------------------------------------
@@ -120,40 +119,63 @@ def test_interrupted_update_is_redone_on_resume(tmp_path, monkeypatch):
     assert list(load_metrics(result.run_dir).index) == [0, 1, 2, 3]  # update 2 is not skipped
 
 
-# --- run.py hyperparameter flags ---------------------------------------------------------------
+# --- run.py: --config, overrides, --from-trial ------------------------------------------------
 
-def test_run_flags_reach_the_config(tmp_path):
-    from agents.ppo.run import build_config, parser
+def _args(*argv):
+    from agents.ppo.run import parse_args
 
-    args = parser().parse_args([
-        "--lr", "3e-4", "--entropy-coef", "0.03", "--clip-eps", "0.25", "--gae-lambda", "0.9",
-        "--n-epochs", "6", "--eval-episodes", "7", "--updates", "10", "--runs-dir", str(tmp_path),
-    ])
-    cfg = build_config(args)
-    got = (cfg.lr, cfg.entropy_coef, cfg.clip_eps, cfg.gae_lambda, cfg.n_epochs, cfg.eval_episodes, cfg.n_updates)
+    return parse_args(list(argv))
+
+
+def test_run_overrides_reach_the_config(tmp_path):
+    from agents.ppo.run import build_config
+
+    cfg = build_config(_args(
+        "ppo.lr=3e-4", "ppo.entropy_coef=0.03", "--name", "x", "ppo.clip_eps=0.25", "ppo.gae_lambda=0.9",
+        "ppo.n_epochs=6", "eval.episodes=7", "run.n_updates=10", f"run.runs_dir={tmp_path.as_posix()}",
+    ))
+    got = (cfg.ppo.lr, cfg.ppo.entropy_coef, cfg.ppo.clip_eps, cfg.ppo.gae_lambda, cfg.ppo.n_epochs, cfg.eval.episodes,
+           cfg.run.n_updates)
     assert got == (3e-4, 0.03, 0.25, 0.9, 6, 7, 10)
-    assert build_config(parser().parse_args([])) == PPOConfig()  # no flags: the defaults
+    assert build_config(_args()) == ExperimentConfig()  # no --config, no overrides: the defaults
+    for gone in (["--lr", "1e-4"], ["--updates=5"], ["--params-json", "{}"]):
+        with pytest.raises(SystemExit, match="is gone"):
+            _args(*gone)
+    with pytest.raises(SystemExit, match="did you mean ppo.lr"):
+        build_config(_args("run.lr=1e-4"))
 
 
-def test_from_trial_and_params_json_with_explicit_flags_winning(tmp_path):
-    from agents.ppo.run import build_config, parser
+def test_from_trial_beats_the_config_file_and_overrides_beat_both(tmp_path):
+    from agents.ppo.run import build_config
 
     tune_study(tmp_path)
-    (tmp_path / "p.json").write_text(json.dumps({"clip_eps": 0.11, "eval_every": 5}))
-    args = parser().parse_args([
-        "--runs-dir", str(tmp_path), "--from-trial", "ppo-tune:1", "--params-json", str(tmp_path / "p.json"),
-        "--n-epochs", "8",
-    ])
-    cfg = build_config(args)
-    assert cfg.lr == pytest.approx(2e-4) and cfg.entropy_coef == pytest.approx(0.02)  # from the trial
-    assert cfg.n_updates == PPOConfig.n_updates  # the trial's fixed n_updates=200 is not copied
-    assert cfg.clip_eps == 0.11 and cfg.eval_every == 5  # --params-json beats the trial
-    assert cfg.n_epochs == 8                              # an explicit flag beats both
-    assert build_config(parser().parse_args(["--params-json", '{"hidden": [16]}'])).hidden == (16,)
-    for bad in (["--from-trial", "ppo-tune:9"], ["--from-trial", "nope:0"], ["--from-trial", "ppo-tune"],
-                ["--params-json", '{"not_a_field": 1}']):
+    exp = tmp_path / "exp.yaml"
+    exp.write_text(f"run: {{runs_dir: {tmp_path.as_posix()}, n_updates: 9}}\n"
+                   "ppo: {lr: 9.0e-3, clip_eps: 0.11, n_epochs: 7}\neval: {every: 5}\n", encoding="utf-8")
+    cfg = build_config(_args("--config", str(exp), "--from-trial", "ppo-tune:1", "ppo.n_epochs=8"))
+    assert cfg.ppo.lr == pytest.approx(2e-4) and cfg.ppo.entropy_coef == pytest.approx(0.02)  # from the trial
+    assert cfg.ppo.clip_eps == 0.15                       # the trial beats the file
+    assert cfg.run.n_updates == 9 and cfg.eval.every == 5  # the trial's fixed n_updates=200 is not copied
+    assert cfg.ppo.n_epochs == 8                          # an override beats both
+    assert build_config(_args("run.hidden=[16]")).run.hidden == (16,)
+    for bad in (["--from-trial", "ppo-tune:9"], ["--from-trial", "nope:0"], ["--from-trial", "ppo-tune"]):
         with pytest.raises(SystemExit):
-            build_config(parser().parse_args(["--runs-dir", str(tmp_path), *bad]))
+            build_config(_args("--config", str(exp), *bad))
+
+
+def test_from_trial_copies_the_params_the_trial_recorded_as_tuned(tmp_path):
+    from agents.ppo.run import build_config
+
+    study = optuna.create_study(study_name="yaml-tune", storage=sqlite(tmp_path), direction="maximize")
+    study.add_trial(optuna.trial.create_trial(
+        params={"lr": 1e-4, "n_epochs": 3},
+        distributions={"lr": optuna.distributions.FloatDistribution(1e-5, 1e-3, log=True),
+                       "n_epochs": optuna.distributions.IntDistribution(3, 3)},
+        user_attrs={"tuned_params": ["lr"]}, value=0.5,
+    ))
+    cfg = build_config(_args("--from-trial", "yaml-tune:0", f"run.runs_dir={tmp_path.as_posix()}"))
+    assert cfg.ppo.lr == pytest.approx(1e-4)
+    assert cfg.ppo.n_epochs == ExperimentConfig().ppo.n_epochs  # not in its tuned_params
 
 
 def test_run_main_end_to_end_with_tuned_params(tmp_path, monkeypatch, capsys):
@@ -161,16 +183,37 @@ def test_run_main_end_to_end_with_tuned_params(tmp_path, monkeypatch, capsys):
 
     monkeypatch.setattr(run_mod.signal, "signal", lambda *a: None)  # leave pytest's SIGTERM alone
     tune_study(tmp_path)
-    tiny = json.dumps({"hidden": [16], "async_envs": False, "n_steps": 16, "minibatch_size": 16})
-    argv = ["--name", "final", "--runs-dir", str(tmp_path), "--updates", "2", "--n-envs", "2", "--eval-every", "1",
-            "--eval-episodes", "1", "--params-json", tiny, "--from-trial", "ppo-tune:0", "--resume"]
+    exp = tmp_path / "tiny.yaml"
+    exp.write_text("run: {hidden: [16], async_envs: false, n_envs: 2}\nppo: {n_steps: 16, minibatch_size: 16}\n"
+                   "eval: {every: 1, episodes: 1}\n", encoding="utf-8")
+    argv = ["--config", str(exp), "--name", "final", f"run.runs_dir={tmp_path.as_posix()}", "run.n_updates=2",
+            "--from-trial", "ppo-tune:0", "--resume"]
     run_mod.main(argv)
-    saved = json.loads((tmp_path / "final" / "config.json").read_text())
-    assert saved["lr"] == pytest.approx(1e-4) and saved["n_epochs"] == 2 and saved["eval_episodes"] == 1
+    saved = load_run_config(tmp_path / "final")
+    assert (tmp_path / "final" / "config.yaml").exists() and not (tmp_path / "final" / "config.json").exists()
+    assert saved.ppo.lr == pytest.approx(1e-4) and saved.ppo.n_epochs == 2 and saved.eval.episodes == 1
     runs = load_runs(runs_dir=str(tmp_path))
     assert runs.iloc[-1]["user_attrs_params_from_trial"] == "ppo-tune:0"
+    assert runs.iloc[-1]["user_attrs_config_file"] == str(exp)
     run_mod.main(argv)  # what the container does after the run finished
     assert "nothing to do" in capsys.readouterr().out
+
+    # --resume with a changed config is refused (before anything trains), unless --force
+    with pytest.raises(SystemExit, match=r"ppo.n_epochs: 2 -> 5"):
+        run_mod.main([*argv, "ppo.n_epochs=5"])
+    run_mod.main([*argv[:-1], "run.n_updates=3", "--resume"])  # extending the run is allowed
+    assert load_run_config(tmp_path / "final").run.n_updates == 3
+    run_mod.main([*argv, "run.n_updates=4", "ppo.n_epochs=5", "--force"])
+    out = capsys.readouterr().out
+    assert "--force: resuming" in out and load_run_config(tmp_path / "final").ppo.n_epochs == 5
+
+
+def test_print_config_shows_the_resolved_yaml(capsys):
+    import agents.ppo.run as run_mod
+
+    run_mod.main(["--config", "configs/experiments/baseline-selfplay.yaml", "--print-config", "ppo.lr=1e-4"])
+    out = capsys.readouterr().out
+    assert "lr: 0.0001" in out and "benchmark: benchmarks/bench-v1.jsonl" in out and "n_updates: 5000" in out
 
 
 # --- tune.py ---------------------------------------------------------------------------------
@@ -207,7 +250,7 @@ def test_tune_keeps_going_when_optuna_itself_fails():
     assert len(calls) == 2 and len(study.trials) == 1
 
 
-def test_tune_cli_flags_reach_the_trials(tmp_path, monkeypatch):
+def test_tune_config_and_overrides_reach_the_trials(tmp_path, monkeypatch):
     import agents.ppo.tune as tune_mod
 
     class Result:
@@ -216,12 +259,40 @@ def test_tune_cli_flags_reach_the_trials(tmp_path, monkeypatch):
     seen = []
     monkeypatch.setattr(tune_mod, "train", lambda cfg, name, **kw: seen.append(cfg) or Result())
     monkeypatch.setattr(tune_mod.signal, "signal", lambda *a: None)
-    tune_mod.main(["--trials", "2", "--updates", "7", "--n-envs", "3", "--eval-episodes", "4",
-                   "--storage", sqlite(tmp_path)])
-    assert len(seen) == 2 and all((c.n_updates, c.n_envs, c.eval_episodes) == (7, 3, 4) for c in seen)
+    argv = ["--config", "configs/tune/ppo-core.yaml", "--storage", sqlite(tmp_path), "run.n_updates=7"]
+    tune_mod.main([*argv, "--trials", "2", "run.n_envs=3", "eval.episodes=4"])
+    assert len(seen) == 2 and all((c.run.n_updates, c.run.n_envs, c.eval.episodes) == (7, 3, 4) for c in seen)
+    assert all(c.eval.every == 20 and c.eval.benchmark == "benchmarks/bench-v1.jsonl" for c in seen)  # from the file
+    study = optuna.load_study(study_name="ppo-tune", storage=sqlite(tmp_path))
+    searched = ["clip_eps", "entropy_coef", "gae_lambda", "lr", "n_epochs"]
+    for t, c in zip(study.trials, seen):
+        assert t.user_attrs["tuned_params"] == searched
+        assert c.ppo.lr == t.params["lr"] and c.ppo.n_epochs == t.params["n_epochs"]
+        assert 1e-5 <= c.ppo.lr <= 1e-3 and 2 <= c.ppo.n_epochs <= 8
     # rerunning the same command continues the study
-    tune_mod.main(["--trials", "1", "--updates", "7", "--storage", sqlite(tmp_path)])
+    tune_mod.main([*argv, "--trials", "1"])
     assert len(optuna.load_study(study_name="ppo-tune", storage=sqlite(tmp_path)).trials) == 3
+
+
+def test_search_space_yaml(tmp_path):
+    from agents.ppo.config import ConfigError
+    from agents.ppo.tune import load_search_space
+
+    (tmp_path / "base.yaml").write_text("search:\n  ppo:\n    lr: {type: float, low: 1.0e-4, high: 1.0e-3}\n"
+                                        "    n_epochs: {type: int, low: 2, high: 4}\n")
+    (tmp_path / "t.yaml").write_text("defaults: [base.yaml]\nsearch:\n  ppo:\n"
+                                     "    lr: {type: float, low: 1.0e-5, high: 1.0e-2, log: true}\n"
+                                     "  selfplay:\n    opponents: {type: categorical, choices: [others, all]}\n")
+    space = load_search_space(tmp_path / "t.yaml")
+    assert set(space) == {"ppo.lr", "ppo.n_epochs", "selfplay.opponents"}
+    assert space["ppo.lr"]["low"] == 1e-5 and space["ppo.lr"]["log"] is True  # the later file wins
+    for bad, match in (("search:\n  ppo:\n    nope: {type: int, low: 1, high: 2}\n", "not a config field"),
+                       ("search:\n  ppo:\n    lr: {type: float, low: 1.0}\n", "needs low and high"),
+                       ("search:\n  ppo:\n    lr: {type: normal}\n", "type must be"),
+                       ("run: {seed: 1}\n", "no `search:`")):
+        (tmp_path / "bad.yaml").write_text(bad)
+        with pytest.raises(ConfigError, match=match):
+            load_search_space(tmp_path / "bad.yaml")
 
 
 # --- validate.py -----------------------------------------------------------------------------
@@ -236,10 +307,25 @@ def test_validate_reruns_top_trials_with_seeds_and_resumes(tmp_path):
     assert [r["source"] for r in table] == ["ppo-tune:1"]  # the best trial (0.8)
     assert table[0]["seeds_done"] == 2
     for s in (1, 2):
-        cfg = json.loads((tmp_path / f"val-ppo-tune-t001-s{s}" / "config.json").read_text())
+        cfg = load_run_config(tmp_path / f"val-ppo-tune-t001-s{s}").to_flat()
         assert cfg["seed"] == s and cfg["lr"] == pytest.approx(2e-4) and cfg["n_updates"] == 2
     assert any("--from-trial ppo-tune:1" in line for line in lines)
     assert set(load_runs(study_name="ppo-validate", runs_dir=str(tmp_path))["state"]) == {"COMPLETE"}
     lines.clear()
     validate("ppo-tune", storage, 1, [1, 2], base, log_fn=lines.append)
     assert sum(line.endswith(": done") for line in lines) == 2  # finished runs are skipped
+
+
+def test_validate_main_takes_the_tune_config_updates_and_overrides(tmp_path, monkeypatch, capsys):
+    import agents.ppo.validate as val_mod
+
+    storage = tune_study(tmp_path, values=(0.6, 0.8))
+    seen = []
+    real_plan = val_mod.plan
+    monkeypatch.setattr(val_mod, "plan", lambda *a, **kw: seen.append(a[4]) or real_plan(*a, **kw))
+    monkeypatch.setattr(val_mod.signal, "signal", lambda *a: None)
+    val_mod.main(["--storage", storage, "--top", "1", "--seeds", "1", "--dry-run", "--updates", "30",
+                  f"run.runs_dir={tmp_path.as_posix()}", "run.n_envs=3"])
+    (base,) = seen
+    assert (base.run.n_updates, base.run.n_envs, base.eval.every) == (30, 3, 20)  # eval.every: ppo-tune.yaml
+    assert "val-ppo-tune-t001-s1" in capsys.readouterr().out

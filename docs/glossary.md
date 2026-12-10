@@ -35,7 +35,7 @@ The words this project uses, in plain terms. Grouped by topic, alphabetical with
 | **Advantage / GAE** | how much better an action turned out than the network expected. GAE is the formula used to estimate it |
 | **Checkpoint** | saved network weights (`.pt`). `latest.pt` is the newest, `best.pt` has the best eval score |
 | **Entropy** | how spread out the policy's choices are. High means it is still exploring |
-| **Eval (evaluation)** | every 25 updates, 200 games on fixed seeds against random teams and, with `--benchmark`, 200 against the benchmark. The benchmark games are the yardstick used to compare runs |
+| **Eval (evaluation)** | every 25 updates, 200 games on fixed seeds against random teams and, with `eval.benchmark` set, 200 against the benchmark. The benchmark games are the yardstick used to compare runs |
 | **Benchmark** | a frozen ghost pool built once from fixed players (scripted bots, optionally checkpoints) and never edited: `benchmarks/*.jsonl`. Valid for one engine version |
 | **Objective** | the single number a run is judged by: its best `eval/bench/win_rate` (games won against the benchmark), or `eval/battle_win_rate` when no benchmark is set |
 | **Policy** | the network's way of choosing actions. With `n_policies > 1`, several separate networks train at once |

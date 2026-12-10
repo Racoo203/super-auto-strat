@@ -2,7 +2,8 @@
 architecture), then fine-tune it with PPO.
 
     python -m agents.ppo.distill --teacher runs/final/checkpoints/best.pt --name student --hidden 512 256
-    python -m agents.ppo.run --name student-ppo --init-from runs/student/checkpoints/best.pt --resume
+    python -m agents.ppo.run --config configs/experiments/baseline-selfplay.yaml --name student-ppo \
+        run.init_from=runs/student/checkpoints/best.pt --resume
 
 The student learns to match the teacher's full masked action distribution (KL(teacher || student))
 and its value estimate (MSE). States come from
@@ -22,7 +23,6 @@ plus the usual eval/* of the student; eval/teacher_battle_win_rate once at the s
 import argparse
 import random
 import sys
-from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -31,7 +31,7 @@ import torch
 from sap.ghosts import GhostOpponent, GhostPool
 
 from .checkpoints import load_checkpoint, save_checkpoint
-from .config import PPOConfig, get_device
+from .config import ExperimentConfig, RunConfig, get_device
 from .datasets import load_rollouts
 from .envs import make_vec_env
 from .evaluate import evaluate, save_replays, summarize_records
@@ -78,7 +78,7 @@ def collect_states(envs, obs, mask, teacher, student, n_steps: int, beta: float,
 
 def distill(
     teacher_path: str | Path,
-    cfg: PPOConfig,
+    cfg: ExperimentConfig,
     run_name: str | None = None,
     *,
     iters: int = 100,
@@ -87,21 +87,21 @@ def distill(
     from_rollouts: str | Path | None = None,
     log_fn=print,
 ) -> TrainResult:
-    """Train a `cfg.arch` / `cfg.hidden` student from a teacher checkpoint. See the module docstring.
+    """Train a `cfg.run.arch` / `cfg.run.hidden` student from a teacher checkpoint. See the module docstring.
     cfg supplies the student network, lr, n_envs, n_steps (states per env per iteration), n_epochs,
     minibatch_size, eval_every / eval_episodes, ghosts_from and runs_dir."""
     device = get_device()
-    torch.manual_seed(cfg.seed)
+    torch.manual_seed(cfg.run.seed)
     teacher, _, _ = load_checkpoint(teacher_path, device)
     teacher.eval()
-    rng = np.random.default_rng(cfg.seed)
-    cfg = replace(cfg, n_updates=iters)
+    rng = np.random.default_rng(cfg.run.seed)
+    cfg = cfg.with_flat(n_updates=iters)
 
     pool = None
-    if cfg.ghosts_from:
-        pool = GhostPool(cfg.ghost_recent, cfg.ghost_history)
-        import_ghosts(pool, cfg.ghosts_from, random.Random(cfg.seed), cfg.allow_engine_mismatch)
-    eval_kwargs = {"opponent_fn": GhostOpponent(pool, frozen_prob=1.0)} if pool else {}
+    if cfg.selfplay.ghosts_from:
+        pool = GhostPool(cfg.selfplay.ghost_recent, cfg.selfplay.ghost_history)
+        import_ghosts(pool, cfg.selfplay.ghosts_from, random.Random(cfg.run.seed), cfg.run.allow_engine_mismatch)
+    eval_kwargs = {**cfg.env_kwargs(), **({"opponent_fn": GhostOpponent(pool, frozen_prob=1.0)} if pool else {})}
 
     rollouts = None
     if from_rollouts:
@@ -114,19 +114,20 @@ def distill(
         run.set_user_attr("states", f"rollouts:{from_rollouts}" if from_rollouts else "dagger")
         envs = None
         if rollouts is None:
-            envs, obs, mask = make_vec_env(cfg.n_envs, async_envs=cfg.async_envs, seed=cfg.seed)
+            envs, obs, mask = make_vec_env(cfg.run.n_envs, async_envs=cfg.run.async_envs, seed=cfg.run.seed,
+                                           **cfg.env_kwargs())
             if pool is not None:
-                envs.set_attr("opponent_fn", [GhostOpponent(pool, frozen_prob=1.0) for _ in range(cfg.n_envs)])
+                envs.set_attr("opponent_fn", [GhostOpponent(pool, frozen_prob=1.0) for _ in range(cfg.run.n_envs)])
             n_states, n_actions = envs.single_observation_space.shape[0], int(envs.single_action_space.n)
         else:
             n_states, n_actions = r_obs.shape[1], r_mask.shape[1]
         student = build_model(cfg, n_states, n_actions).to(device)
-        opt = torch.optim.Adam(student.parameters(), lr=cfg.lr, eps=1e-5)
+        opt = torch.optim.Adam(student.parameters(), lr=cfg.ppo.lr, eps=1e-5)
         ckpt_dir = run.dir / "checkpoints"
 
         first_metrics: dict[str, float] = {}
-        if cfg.eval_episodes:
-            t_ev = summarize_records(evaluate(teacher, cfg.eval_episodes, seed=cfg.seed, greedy=cfg.eval_greedy,
+        if cfg.eval.episodes:
+            t_ev = summarize_records(evaluate(teacher, cfg.eval.episodes, seed=cfg.run.seed, greedy=cfg.eval.greedy,
                                               env_kwargs=eval_kwargs, record_frames=False))
             run.set_user_attr("teacher_eval", t_ev.get(OBJECTIVE))
             first_metrics = {"eval/teacher_battle_win_rate": t_ev[OBJECTIVE]}
@@ -135,26 +136,26 @@ def distill(
         if log_fn:
             n_t = sum(p.numel() for p in teacher.parameters())
             n_s = sum(p.numel() for p in student.parameters())
-            log_fn(f"distilling into {cfg.arch} {cfg.hidden} ({n_s:,} params; teacher {n_t:,}) -> {run.dir}")
+            log_fn(f"distilling into {cfg.run.arch} {cfg.run.hidden} ({n_s:,} params; teacher {n_t:,}) -> {run.dir}")
 
         it = -1
         try:
             for it in range(iters):
                 b = beta * (1 - it / max(1, iters - 1)) if iters > 1 else beta
                 if rollouts is None:
-                    s_obs, s_mask, obs, mask = collect_states(envs, obs, mask, teacher, student, cfg.n_steps, b, device, rng)
+                    s_obs, s_mask, obs, mask = collect_states(envs, obs, mask, teacher, student, cfg.ppo.n_steps, b, device, rng)
                 else:
                     idx = torch.as_tensor(rng.choice(len(r_obs), size=min(len(r_obs), cfg.batch_size), replace=False))
                     s_obs, s_mask = r_obs[idx].to(device), r_mask[idx].to(device)
                 stats: dict[str, list[float]] = {}
-                for _ in range(cfg.n_epochs):
+                for _ in range(cfg.ppo.n_epochs):
                     perm = torch.randperm(len(s_obs), device=device)
-                    for start in range(0, len(s_obs), cfg.minibatch_size):
-                        mb = perm[start:start + cfg.minibatch_size]
+                    for start in range(0, len(s_obs), cfg.ppo.minibatch_size):
+                        mb = perm[start:start + cfg.ppo.minibatch_size]
                         loss, st = distill_loss(student, teacher, s_obs[mb], s_mask[mb], value_coef)
                         opt.zero_grad()
                         loss.backward()
-                        torch.nn.utils.clip_grad_norm_(student.parameters(), cfg.max_grad_norm)
+                        torch.nn.utils.clip_grad_norm_(student.parameters(), cfg.ppo.max_grad_norm)
                         opt.step()
                         for k, v in st.items():
                             stats.setdefault(k, []).append(v)
@@ -164,8 +165,8 @@ def distill(
                     metrics.update(first_metrics)
 
                 last = it == iters - 1
-                if cfg.eval_every and cfg.eval_episodes and ((it + 1) % cfg.eval_every == 0 or last):
-                    records = evaluate(student, cfg.eval_episodes, seed=cfg.seed, greedy=cfg.eval_greedy, env_kwargs=eval_kwargs)
+                if cfg.eval.every and cfg.eval.episodes and ((it + 1) % cfg.eval.every == 0 or last):
+                    records = evaluate(student, cfg.eval.episodes, seed=cfg.run.seed, greedy=cfg.eval.greedy, env_kwargs=eval_kwargs)
                     save_replays(records, run.dir / "replays" / f"update_{it:04d}.jsonl")
                     ev = summarize_records(records)
                     metrics.update(ev)
@@ -206,9 +207,9 @@ def main(argv=None) -> None:
     ap.add_argument("--eval-every", type=int, default=20)
     ap.add_argument("--eval-episodes", type=int, default=50)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--runs-dir", default=PPOConfig.runs_dir)
+    ap.add_argument("--runs-dir", default=RunConfig.runs_dir)
     args = ap.parse_args(argv)
-    cfg = PPOConfig(
+    cfg = ExperimentConfig.from_flat(
         arch=args.arch, hidden=tuple(args.hidden), lr=args.lr, n_envs=args.n_envs, n_steps=args.n_steps,
         n_epochs=args.n_epochs, minibatch_size=args.minibatch_size, eval_every=args.eval_every,
         eval_episodes=args.eval_episodes, seed=args.seed, runs_dir=args.runs_dir, ghosts_from=tuple(args.ghosts_from),
@@ -216,8 +217,8 @@ def main(argv=None) -> None:
     result = distill(args.teacher, cfg, args.name, iters=args.iters, beta=args.beta, value_coef=args.value_coef,
                      from_rollouts=args.from_rollouts)
     print(f"done: {result.run_name} -> {result.run_dir}  (best eval battle win rate: {result.best_objective})\n"
-          f"fine-tune with: python -m agents.ppo.run --name {result.run_name}-ppo "
-          f"--init-from {result.run_dir / 'checkpoints' / 'best.pt'} --resume")
+          f"fine-tune with: python -m agents.ppo.run --config configs/experiments/baseline-selfplay.yaml "
+          f"--name {result.run_name}-ppo run.init_from={(result.run_dir / 'checkpoints' / 'best.pt').as_posix()} --resume")
 
 
 if __name__ == "__main__":  # async envs spawn subprocesses

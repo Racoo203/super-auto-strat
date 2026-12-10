@@ -46,10 +46,10 @@ gpu: build  ## show which device training will use inside the container
 
 smoke: build  ## end-to-end on the GPU: train 2 updates, resume to 3, re-resume is a no-op (nothing kept)
 	$(RUN) train bash -c '\
-	  set -e; A="--runs-dir /tmp/smoke --name smoke --n-envs 2 --eval-every 1 --eval-episodes 2 --checkpoint-every 1"; \
-	  python -m agents.ppo.run $$A --updates 2; \
-	  python -m agents.ppo.run $$A --updates 3 --resume; \
-	  python -m agents.ppo.run $$A --updates 3 --resume | grep -q "nothing to do"; \
+	  set -e; A="--config configs/experiments/baseline-selfplay.yaml --name smoke run.runs_dir=/tmp/smoke run.n_envs=2 eval.every=1 eval.episodes=2 run.checkpoint_every=1"; \
+	  python -m agents.ppo.run $$A run.n_updates=2; \
+	  python -m agents.ppo.run $$A run.n_updates=3 --resume; \
+	  python -m agents.ppo.run $$A run.n_updates=3 --resume | grep -q "nothing to do"; \
 	  ls /tmp/smoke/smoke/checkpoints; echo "smoke OK"'
 
 up: build  ## start training + TensorBoard + Optuna dashboard in the background
@@ -86,12 +86,12 @@ report: build  ## HTML report of run NAME (default RUN_NAME) -> runs/<run>/repor
 	@test -n "$(or $(NAME),$(RUN_NAME))" || { echo "usage: make report NAME=<run>"; exit 1; }
 	$(RUN) train python -m agents.ppo.report runs/$(or $(NAME),$(RUN_NAME))
 
-tune: build  ## hyperparameter search in the background (study ppo-tune; TUNE_ARGS in .env)
+tune: build  ## hyperparameter search in the background (study ppo-tune; TUNE_CONFIG, TUNE_ARGS in .env)
 	$(require_idle)
 	@docker rm sas-tune >/dev/null 2>&1 || true
 	$(COMPOSE) up -d tensorboard optuna-dashboard
 	$(COMPOSE) run -d --name sas-tune --no-deps train \
-	  python -m agents.ppo.tune --n-envs $(or $(N_ENVS),8) $(TUNE_ARGS)
+	  python -m agents.ppo.tune --config $(or $(TUNE_CONFIG),configs/tune/ppo-core.yaml) run.n_envs=$(or $(N_ENVS),8) $(TUNE_ARGS)
 	@echo "started sas-tune: 'make tune-logs' to follow, 'make tune-stop' to stop"
 
 tune-logs:  ## follow the hyperparameter search
@@ -105,7 +105,7 @@ validate: build  ## rerun the top tuning trials with more seeds (VALIDATE_ARGS i
 	@docker rm sas-validate >/dev/null 2>&1 || true
 	$(COMPOSE) up -d tensorboard optuna-dashboard
 	$(COMPOSE) run -d --name sas-validate --no-deps train \
-	  python -m agents.ppo.validate --n-envs $(or $(N_ENVS),8) $(VALIDATE_ARGS)
+	  python -m agents.ppo.validate --config $(or $(TUNE_CONFIG),configs/tune/ppo-core.yaml) run.n_envs=$(or $(N_ENVS),8) $(VALIDATE_ARGS)
 	@echo "started sas-validate: 'make validate-logs' to follow, 'make validate-stop' to stop"
 
 validate-logs:  ## follow the validation runs (summary table at the end)

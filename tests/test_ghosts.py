@@ -168,7 +168,7 @@ def test_env_keeps_one_snapshot_per_battle_across_resets():
 
 
 def test_vector_env_harvest_and_push_opponents():
-    from agents.ppo.config import PPOConfig
+    from agents.ppo.config import SelfPlayConfig
     from agents.ppo.envs import make_vec_env
     from agents.ppo.selfplay import harvest, make_pool, opponent_sources, push_opponents
 
@@ -176,11 +176,11 @@ def test_vector_env_harvest_and_push_opponents():
     seats = np.array([0, 1])
     envs.step(np.array([BUY_0, BUY_0]))
     envs.step(np.array([END_TURN, END_TURN]))
-    pool = make_pool(PPOConfig())
+    pool = make_pool(SelfPlayConfig())
     assert harvest(envs, seats, pool, random.Random(0)) == 2
     assert {g.source for g in pool.rounds[1].recent} == {0, 1}
 
-    push_opponents(envs, seats, pool, PPOConfig(n_policies=2, opponents="others", random_opponent_prob=0.0))
+    push_opponents(envs, seats, pool, SelfPlayConfig(n_policies=2, opponents="others", random_opponent_prob=0.0))
     fns = [e.unwrapped.opponent_fn for e in envs.envs]  # get_attr would call them
     assert [f.sources for f in fns] == [{1, IMPORTED_SOURCE}, {0, IMPORTED_SOURCE}]  # + frozen imports
     _, _, _, _, info = envs.step(np.array([END_TURN, END_TURN]))

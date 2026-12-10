@@ -1,0 +1,12 @@
+# Settings every experiment shares. List it under `defaults:` in an experiment file.
+#
+# Only keys that differ from the dataclass defaults belong here. Every key, its default and what it
+# does: agents/ppo/config.py (groups run, ppo, selfplay, eval, env). Precedence, lowest first:
+# dataclass defaults < files in `defaults:` < the experiment file < --from-trial < key=value overrides.
+# File paths in values (benchmark, ghosts_from, init_from) are relative to the working directory
+# (the repo root, /app in the container), not to this file.
+
+eval:
+  # Rank runs by games won against this fixed benchmark (docs/decisions/0002-objective.md).
+  # Random teams saturate, so leaving it empty only makes sense for quick debugging runs.
+  benchmark: benchmarks/bench-v1.jsonl

@@ -1,7 +1,6 @@
 """Observability: env rendering, recorded episodes, checkpoints and run tracking (Optuna + files)."""
 
 import json
-from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -10,7 +9,7 @@ torch = pytest.importorskip("torch")
 optuna = pytest.importorskip("optuna")
 
 from agents.ppo import (  # noqa: E402
-    ActorCritic, PPOConfig, Run, load_checkpoint, load_metrics, load_replays, load_runs,
+    ActorCritic, ExperimentConfig, Run, load_checkpoint, load_metrics, load_replays, load_runs,
     play_episode, prune_checkpoints, save_checkpoint, save_replays, train,
 )
 from agents.ppo.replay import summarize  # noqa: E402
@@ -27,7 +26,7 @@ def tiny_cfg(tmp_path, **kw):
         n_envs=2, n_steps=16, n_updates=3, minibatch_size=16, hidden=(16,), async_envs=False,
         eval_every=2, eval_episodes=2, checkpoint_every=2, runs_dir=str(tmp_path),
     )
-    return PPOConfig(**{**base, **kw})
+    return ExperimentConfig.from_flat({**base, **kw})
 
 
 def test_ansi_render_shows_state_last_action_and_battle():
@@ -63,7 +62,7 @@ def test_play_episode_records_a_full_game_and_round_trips(tmp_path):
 
 def test_checkpoint_round_trip(tmp_path):
     model = tiny_model()
-    cfg = PPOConfig(hidden=(16,))
+    cfg = ExperimentConfig.from_flat(hidden=(16,))
     path = save_checkpoint(tmp_path / "c.pt", model, None, cfg, update=7)
     loaded, cfg2, ckpt = load_checkpoint(path, device="cpu")
     obs = torch.rand(3, OBS_SIZE)
@@ -76,7 +75,7 @@ def test_train_tracks_the_run(tmp_path):
     result = train(cfg, "smoke", log_fn=None)
     d = result.run_dir
     for f in ("checkpoints/latest.pt", "checkpoints/best.pt", "checkpoints/update_0001.pt",
-              "replays/update_0001.jsonl", "replays/update_0002.jsonl", "metrics.jsonl", "config.json"):
+              "replays/update_0001.jsonl", "replays/update_0002.jsonl", "metrics.jsonl", "config.yaml"):
         assert (d / f).exists(), f
     assert list((d / "tb").iterdir())  # TensorBoard events
     metrics = load_metrics(d)
@@ -88,7 +87,7 @@ def test_train_tracks_the_run(tmp_path):
     row = runs.iloc[-1]
     assert row["state"] == "COMPLETE" and row["user_attrs_run_name"] == "smoke"
     assert row["value"] == pytest.approx(result.best_objective)
-    assert row["params_lr"] == pytest.approx(cfg.lr) and row["user_attrs_cfg.hidden"] == [16]
+    assert row["params_lr"] == pytest.approx(cfg.ppo.lr) and row["user_attrs_cfg.hidden"] == [16]
 
 
 def test_crashed_run_is_marked_failed_and_keeps_its_logs(tmp_path):
@@ -135,7 +134,7 @@ def test_random_opponent_mode_has_no_ghosts(tmp_path):
 def test_resume_continues_from_the_last_checkpoint_update(tmp_path):
     cfg = tiny_cfg(tmp_path, n_updates=2, eval_every=0, checkpoint_every=0)
     r1 = train(cfg, "resumed", log_fn=None)
-    r2 = train(replace(cfg, n_updates=4), "resumed", log_fn=None, resume=True)
+    r2 = train(cfg.with_flat(n_updates=4), "resumed", log_fn=None, resume=True)
 
     assert r2.run_dir == r1.run_dir  # same directory: resume must not trigger the collision rename
     assert list(load_metrics(r2.run_dir).index) == [0, 1, 2, 3]  # appended, not restarted

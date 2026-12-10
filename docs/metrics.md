@@ -83,7 +83,7 @@ Logged only when `opponent="ghosts"` (`agents/ppo/train.py:296`).
 
 ## `eval/*`: policy 0 vs random teams (the sanity floor)
 
-Every `eval_every` updates and at the last update, `evaluate` plays `eval_episodes` (default 200)
+Every `eval.every` updates and at the last update, `evaluate` plays `eval.episodes` (default 200)
 games with **policy 0** on fixed seeds `seed + 10000 + i` (`agents/ppo/evaluate.py:164`). It samples
 actions, or takes the argmax when `eval_greedy`. The opponent is a **random team** in every battle
 (`agents/ppo/train.py:303`). The keys come from `summarize_records` (`agents/ppo/evaluate.py:242`).
@@ -107,9 +107,9 @@ Draws are used in `battle_win_rate`'s denominator but are not logged on their ow
 
 ## `eval/bench/*`: policy 0 vs the benchmark (the objective)
 
-Logged only when `cfg.benchmark` names a benchmark file (`--benchmark`,
+Logged only when `cfg.eval.benchmark` names a benchmark file (`eval.benchmark`,
 [benchmarks/README.md](../benchmarks/README.md)). At each eval, right after `eval/*`,
-`evaluate_benchmark` plays `eval_episodes` games with policy 0
+`evaluate_benchmark` plays `eval.episodes` games with policy 0
 (`agents/ppo/train.py:307`, `agents/ppo/benchmark.py:148`). The opponent in every battle is a ghost
 from the benchmark: `GhostOpponent(pool, frozen_prob=1.0)` (`agents/ppo/benchmark.py:159`), taken
 from the battle's round or the nearest earlier round that has one. The seeds are
@@ -164,7 +164,7 @@ battle-pooling caveat holds for each `.../battle_win_rate`.
 |---|---|---|---|
 | `eval/vs_ghosts/*` | the live pool, restricted to the ghosts policy 0 may train against (`opponent_sources`). Sampled as `GhostOpponent` defaults: no forced history, frozen or random draws, so recent ghosts first, then history, then frozen, from the battle's round or the nearest earlier one. Random team only if nothing matches | every self-play eval | `agents/ppo/train.py:356`–`358` |
 | `eval/vs_imported/*` | only the frozen ghosts imported with `ghosts_from` (`IMPORTED_SOURCE`, `frozen_prob=1.0`). A fixed opponent set, comparable across runs that import the same pool | when the pool holds frozen ghosts | `agents/ppo/train.py:359`–`363` |
-| `eval/h2h_p0_vs_p1/*` | policy 1's ghosts: policy 1 first plays `eval_episodes` games vs random teams on seeds `seed + 15000 + i`, and every team it fought with becomes a ghost. Policy 0 then plays its eval games against that pool | `n_policies > 1` | `agents/ppo/train.py:364`–`365`, `agents/ppo/evaluate.py:220` |
+| `eval/h2h_p0_vs_p1/*` | policy 1's ghosts: policy 1 first plays `eval.episodes` games vs random teams on seeds `seed + 15000 + i`, and every team it fought with becomes a ghost. Policy 0 then plays its eval games against that pool | `n_policies > 1` | `agents/ppo/train.py:364`–`365`, `agents/ppo/evaluate.py:220` |
 
 Against a pool of its own recent teams, `eval/vs_ghosts/battle_win_rate` drifts toward ~50% by
 design. Use `eval/bench/*` to compare strength over time and across runs.

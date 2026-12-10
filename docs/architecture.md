@@ -132,7 +132,7 @@ step by step.
 
 | Module | Responsibility |
 |---|---|
-| `config.py` | `PPOConfig`: every hyperparameter, with comments. `get_device()` |
+| `config.py` | `ExperimentConfig`: the groups `run`, `ppo` (`PPOParams`), `selfplay`, `eval`, `env`, every field with comments; `load_config` layers YAML files from `configs/` ([training.md](training.md#configuration)). `get_device()` |
 | `network.py` | `ActorCritic`: shared MLP trunk → action logits + value V(s). Illegal actions get logit −1e9 *before* the softmax. `ARCHS` registry for other networks |
 | `envs.py` | N `SapEnv`s in parallel (one process each by default) |
 | `rollout.py` | play T steps in every env with the current policy, filling the buffer |
@@ -154,16 +154,16 @@ step by step.
  4. GAE         advantages and returns from rewards + values                   advantages.py
  5. PPO step    4 epochs of minibatch gradient steps, per policy               train.py: ppo_update
  6. log         train/*, loss/*, ghosts/*, perf/sps → TensorBoard + metrics    experiments.py
- 7. every 25 updates (eval_every):
+ 7. every 25 updates (eval.every):
       evaluate  200 games vs random teams (fixed seeds) → eval/*, replays/     evaluate.py
-                + 200 vs the --benchmark ghosts → eval/bench/*                 benchmark.py
+                + 200 vs the eval.benchmark ghosts → eval/bench/*              benchmark.py
                 + 200 vs the live ghost pool (+ vs imported ghosts, + head-to-head)
       save      latest.pt, best.pt (if the objective improved), ghosts/latest.jsonl
       report    the objective to Optuna (the trial's value; may prune in tuning)
- 8. every 50 updates (checkpoint_every): update_XXXX.pt, older ones pruned
+ 8. every 50 updates (run.checkpoint_every): update_XXXX.pt, older ones pruned
 ```
 
-The numbers are the `PPOConfig` defaults.
+The numbers are the `ExperimentConfig` defaults.
 
 ### Self-play with ghosts
 
@@ -199,7 +199,7 @@ so self-play needs no lobby or lockstep.
   the objective ([ADR 0002](decisions/0002-objective.md)). Random teams on fixed seeds (`eval/*`)
   remain a sanity floor, and the objective when no benchmark is set.
 - The pool is saved as JSON lines (`ghosts/latest.jsonl`) at each eval and on exit, and restored by
-  `--resume`. `--ghosts-from` imports another run's pool as *frozen* ghosts.
+  `--resume`. `selfplay.ghosts_from` imports another run's pool as *frozen* ghosts.
 
 ### Engine version
 
@@ -216,11 +216,11 @@ holds `ENGINE_VERSION` and `engine_fingerprint()`, a 12-character hash of `sap/d
 
 `sap.version.check_engine` runs in `GhostPool.load`, `GhostPool.import_frozen`, `load_weights`
 and on `--resume` (each `latest*.pt` and `ghosts/latest.jsonl`), so it covers `--resume`,
-`--init-from` and `--ghosts-from`:
+`run.init_from` and `selfplay.ghosts_from`:
 
 - same version and fingerprint: loads silently;
 - different version or fingerprint: raises `EngineMismatchError`, unless
-  `--allow-engine-mismatch` (`PPOConfig.allow_engine_mismatch`) turns it into a warning;
+  `--allow-engine-mismatch` (`run.allow_engine_mismatch`) turns it into a warning;
 - no stamp (saved before versioning): loads with a warning.
 
 `GhostPool.read` and `load_checkpoint` don't check: they back the inspection tools (`watch`,
@@ -279,12 +279,12 @@ do". Docker restarts it on failure and after a reboot, but not after `make stop`
 runs/
   optuna.db               every run, tuning trial and validation rerun (Optuna studies)
   <run>/
-    config.json           the PPOConfig used
+    config.yaml           the resolved ExperimentConfig (older runs: config.json)
     metrics.jsonl, tb/    one line / TensorBoard point per update
     checkpoints/          latest.pt, best.pt, update_XXXX.pt (+ _p1, _p2 … per extra policy)
     replays/              recorded eval games (one .jsonl per eval, one folder per eval kind)
     ghosts/               the self-play ghost pool (latest + one snapshot per eval)
-    rollouts/             raw rollouts, only with --log-rollouts-every
+    rollouts/             raw rollouts, only with run.log_rollouts_every
     report.html           written by agents.ppo.report
 ```
 
@@ -301,8 +301,9 @@ Details of each file: [training.md](training.md#what-a-run-writes) and
 | add food or a perk | food: `ITEM_POOL` in `sap/items.py`. Perk: its data in `PERKS` (`sap/perks.py`); damage-changing perks are applied by the engine, other behaviour goes in an `@perk_ability` function in `sap/abilities.py` |
 | change what the agent sees | `sap/env/observation.py` (the observation size changes, so old checkpoints won't load) |
 | add an action | `sap/env/actions.py` and its legality in `sap/env/masking.py` (the action count changes, too) |
-| try a new network | add a constructor to `ARCHS` in `agents/ppo/network.py`, then `--arch <name>` |
-| add a hyperparameter | a field in `PPOConfig`; a flag in `run.py` if you want it on the command line |
+| try a new network | add a constructor to `ARCHS` in `agents/ppo/network.py`, then `run.arch=<name>` |
+| add a hyperparameter | a field in its group in `agents/ppo/config.py` (e.g. `PPOParams`), and its old flat name in `FLAT_KEYS` comes for free; it is then settable from YAML and as `group.key=value` |
+| set up an experiment | a YAML file in `configs/experiments/` with `defaults: [../base.yaml]` and the keys that differ; `python -m agents.ppo.run --config <file>` |
 | log a new metric | add it to the `metrics` dict in `train.py`; it goes to TensorBoard and `metrics.jsonl` |
 
 After changing rules, the action space or the observation: bump `ENGINE_VERSION` in

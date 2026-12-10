@@ -10,9 +10,9 @@
 
 Replay kinds (runs/<run>/replays/...):
     random         update_XXXX.jsonl              policy 0 vs random teams (the sanity floor)
-    bench          bench/update_XXXX.jsonl        policy 0 vs the benchmark (--benchmark)
+    bench          bench/update_XXXX.jsonl        policy 0 vs the benchmark (eval.benchmark)
     vs_ghosts      vs_ghosts/update_XXXX.jsonl    policy 0 vs the live self-play pool
-    vs_imported    vs_imported/update_XXXX.jsonl  policy 0 vs frozen ghosts from --ghosts-from
+    vs_imported    vs_imported/update_XXXX.jsonl  policy 0 vs frozen ghosts from selfplay.ghosts_from
     h2h_p0_vs_p1   h2h_p0_vs_p1/update_XXXX.jsonl policy 0 vs policy 1's ghosts
 
 Replays written before battle records carried structured teams (sap/serialize.py) are still read:

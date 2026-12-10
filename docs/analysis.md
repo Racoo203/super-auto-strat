@@ -13,7 +13,7 @@ saved ghost pools, distillation, warm starts, logged rollouts and a battle datas
 | `replays/update_XXXX.jsonl` | eval games vs random teams: every decision, the policy's top actions, V(s), text frames | every eval |
 | `replays/vs_ghosts/`, `replays/vs_imported/`, `replays/h2h_p0_vs_p1/` | the other evals (vs the live pool, vs imported ghosts, policy 0 vs policy 1), without frames | every eval, when that eval runs |
 | `ghosts/latest.jsonl`, `ghosts/update_XXXX.jsonl` | the self-play ghost pool: every team, its round, who built it (`source`) and its group (`recent`, `history`, `frozen`) | every eval + on exit |
-| `rollouts/update_XXXX.npz` | raw PPO rollouts (obs, masks, actions, log-probs, values, rewards, dones) | every K-th update with `--log-rollouts-every K` |
+| `rollouts/update_XXXX.npz` | raw PPO rollouts (obs, masks, actions, log-probs, values, rewards, dones) | every K-th update with `run.log_rollouts_every=K` |
 | `metrics.jsonl`, `tb/` | scalar metrics | every update |
 
 Each battle in a replay records both teams as structured data (`battle["team"]`,
@@ -22,7 +22,7 @@ Each battle in a replay records both teams as structured data (`battle["team"]`,
 back out of the text frames.
 
 Rollout logging is off by default. It costs about 190 bytes per transition, so with the default
-batch (8 envs × 128 steps) about 0.2 MB per logged update. `--log-rollouts-every 10` on a
+batch (8 envs × 128 steps) about 0.2 MB per logged update. `run.log_rollouts_every=10` on a
 5000-update run is about 100 MB.
 
 ## The report
@@ -72,14 +72,14 @@ ghost_teams(g)                                 # one row per ghost: round, sourc
 `--resume` restores the run's own pool. To start a **new** run against an older run's teams:
 
 ```
-python -m agents.ppo.run --name next --ghosts-from runs/final [--ghosts-from runs/other] [--ghost-frozen-prob 0.3]
+python -m agents.ppo.run --config configs/experiments/baseline-selfplay.yaml --name next "selfplay.ghosts_from=[runs/final,runs/other]" [selfplay.ghost_frozen_prob=0.3]
 ```
 
 Imported ghosts are **frozen**: never evicted, tagged `source = -2`, drawn with probability
-`ghost_frozen_prob` (0.2), and fought by every policy. The run also logs
+`selfplay.ghost_frozen_prob` (0.2), and fought by every policy. The run also logs
 `eval/vs_imported/battle_win_rate`, policy 0 against the imported ghosts alone. Runs that import
 the same pool get a fixed, comparable yardstick that a self-play win rate can't give you. To rank
-runs, use a benchmark file instead (`--benchmark`, [benchmarks/README.md](../benchmarks/README.md)).
+runs, use a benchmark file instead (`eval.benchmark`, [benchmarks/README.md](../benchmarks/README.md)).
 
 ### A new architecture: distillation
 
@@ -88,23 +88,25 @@ Distillation trains a new network to imitate a trained one:
 
 ```
 python -m agents.ppo.distill --teacher runs/final/checkpoints/best.pt --name student --hidden 512 256
-python -m agents.ppo.run --name student-ppo --init-from runs/student/checkpoints/best.pt --resume
+python -m agents.ppo.run --config configs/experiments/baseline-selfplay.yaml --name student-ppo run.init_from=runs/student/checkpoints/best.pt --resume
 ```
 
 - The loss is KL(teacher ‖ student) on the masked action distributions, plus MSE to the teacher's V(s).
 - States come from live games played partly by the teacher and partly by the student (DAgger: the
   teacher's share `--beta` decays from 1 to 0). Or `--from-rollouts runs/X` relabels logged
   rollouts without playing.
-- `--ghosts-from` sets the opponents. The default is random teams.
+- distill's `--ghosts-from` sets the opponents. The default is random teams.
 - Watch `distill/kl` falling and `distill/agree` (student argmax = teacher argmax) rising. The
   student's `eval/battle_win_rate` approaches the teacher's (`eval/teacher_battle_win_rate`, logged
   at the first iteration). Runs are trials in the Optuna study `distill`.
-- New architectures go in `agents/ppo/network.py`: add a constructor to `ARCHS` and pass `--arch`.
+- New architectures go in `agents/ppo/network.py`: add a constructor to `ARCHS` and pass `--arch`
+  to distill (`run.arch=` to `run.py`).
 
 ### Warm start
 
-`--init-from CKPT` loads weights only: no optimizer state, and the update counter starts at 0. It
-takes the network shape from the checkpoint unless `--hidden` / `--arch` say otherwise. A checkpoint
+`run.init_from=CKPT` loads weights only: no optimizer state, and the update counter starts at 0. It
+takes the network shape from the checkpoint unless a config file or override sets `run.hidden` /
+`run.arch`. A checkpoint
 whose network doesn't fit fails with a pointer to `distill`. Use it to fine-tune a distilled student,
 or to restart training with different hyperparameters without losing what was learned.
 

@@ -1,0 +1,17 @@
+# Shared-policy self-play against the ghost pool: the server's default long run.
+#
+#   python -m agents.ppo.run --config configs/experiments/baseline-selfplay.yaml --name <run> --resume
+#
+# Keep the settings fixed for the whole run: --resume refuses a changed config unless --force
+# (run.n_updates may grow, to extend a run).
+
+defaults:
+  - ../base.yaml
+
+run:
+  n_updates: 5000
+  seed: 0
+
+selfplay:
+  opponent: ghosts
+  n_policies: 1

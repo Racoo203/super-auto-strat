@@ -40,7 +40,8 @@ python main.py                   # play the game in the terminal
 python -m pytest -q              # run the tests
 
 # a short training run, then watch the agent play
-python -m agents.ppo.run --name first-try --updates 50 --eval-every 10 --eval-episodes 10
+python -m agents.ppo.run --config configs/experiments/baseline-selfplay.yaml --name first-try \
+    run.n_updates=50 eval.every=10 eval.episodes=10
 python -m agents.ppo.watch runs/first-try --delay 0.5
 ```
 
@@ -104,7 +105,8 @@ Read these in order the first time. After that, jump to whatever you need.
 | [Metrics reference](docs/metrics.md) | every logged metric: exact definition, unit, what it averages over, opponent, source line |
 | `make help` (on the server) | every Makefile target |
 | `python -m agents.ppo.run --help` | every training flag |
-| [`agents/ppo/config.py`](agents/ppo/config.py) | every hyperparameter, with comments |
+| [`agents/ppo/config.py`](agents/ppo/config.py) | every training setting (groups `run`, `ppo`, `selfplay`, `eval`, `env`), with comments |
+| [`configs/`](configs/) | experiment files in YAML (`--config`): shared `base.yaml`, `experiments/`, `tune/` search spaces ([docs/training.md](docs/training.md#configuration)) |
 | [`sap/config.py`](sap/config.py) | every game balance constant |
 
 ## Repo layout
@@ -115,7 +117,8 @@ Read these in order the first time. After that, jump to whatever you need.
 | `sap/` | the game engine: rules, shop, team, battle, pets, abilities, food, ghosts. Pet data in `sap/data/pets.csv`; the pinned wiki reference for parity tests in `sap/data/reference/` |
 | `sap/env/` | the Gymnasium environment `SuperAutoStrat-v0` |
 | `agents/ppo/` | the PPO agent and its tools (train, run, tune, validate, replay, watch, report, distill…). Its `__init__.py` lists every module |
-| `benchmarks/` | frozen benchmark ghost pools that runs are ranked against (`--benchmark`), with their engine version and contents ([benchmarks/README.md](benchmarks/README.md)) |
+| `configs/` | YAML experiment configs: `base.yaml`, `experiments/*.yaml` (`CONFIG` in `.env`), `tune/*.yaml` (fixed settings + search space) |
+| `benchmarks/` | frozen benchmark ghost pools that runs are ranked against (`eval.benchmark`), with their engine version and contents ([benchmarks/README.md](benchmarks/README.md)) |
 | `agents/baselines/` | scripted reference players (`greedy`, `stacker`, `buy_one`) and their CLI, `python -m agents.baselines.play` ([docs/training.md](docs/training.md#scripted-baseline-bots)) |
 | `tests/` | the pytest suite, run by CI on every push (`.github/workflows/ci.yml`). `tests/parity/` checks the engine against the real game's Turtle Pack ([docs/fidelity.md](docs/fidelity.md#parity-tests)) |
 | `docs/` | the guides listed above |

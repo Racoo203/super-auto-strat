@@ -18,6 +18,7 @@ jobs:
       - run: uv run --frozen python -m pytest -q
       - name: smoke train (CPU, 2 updates + resume)
         run: |
-          A="--runs-dir /tmp/smoke --name smoke --n-envs 2 --eval-every 1 --eval-episodes 2 --checkpoint-every 1 --benchmark benchmarks/bench-v1.jsonl"
-          uv run --frozen python -m agents.ppo.run $A --updates 2
-          uv run --frozen python -m agents.ppo.run $A --updates 3 --resume
+          A="--config configs/experiments/baseline-selfplay.yaml --name smoke run.runs_dir=/tmp/smoke run.n_envs=2 eval.every=1 eval.episodes=2 run.checkpoint_every=1"
+          uv run --frozen python -m agents.ppo.run $A run.n_updates=2
+          uv run --frozen python -m agents.ppo.run $A run.n_updates=3 --resume
+          uv run --frozen python -m agents.ppo.run $A run.n_updates=3 --resume | grep -q "nothing to do"

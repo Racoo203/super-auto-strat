@@ -3,7 +3,7 @@
 Once per update, after the rollout:
 
     harvest(envs, seat_policy, pool, rng)       # teams that fought -> ghosts, tagged by policy
-    push_opponents(envs, seat_policy, pool, cfg)  # every seat now fights ghosts from the new pool
+    push_opponents(envs, seat_policy, pool, cfg.selfplay)  # every seat now fights ghosts from the new pool
 
 Each seat is an ordinary single-agent SapEnv, so nobody waits for anybody: opponents are at most
 one update old, and older policies stay in the pool's history reservoir at no extra cost.
@@ -17,11 +17,11 @@ import numpy as np
 
 from sap.ghosts import IMPORTED_SOURCE, RANDOM_SOURCE, Ghost, GhostOpponent, GhostPool
 
-from .config import PPOConfig
+from .config import SelfPlayConfig
 
 
-def make_pool(cfg: PPOConfig) -> GhostPool:
-    return GhostPool(cfg.ghost_recent, cfg.ghost_history)
+def make_pool(sp: SelfPlayConfig) -> GhostPool:
+    return GhostPool(sp.ghost_recent, sp.ghost_history)
 
 
 def ghost_file(path: str | Path) -> Path:
@@ -57,15 +57,15 @@ def opponent_sources(policy: int, n_policies: int, opponents: str) -> set[int] |
     raise ValueError(f"opponents must be 'others' or 'all', not {opponents!r}")
 
 
-def push_opponents(envs, seat_policy: np.ndarray, pool: GhostPool, cfg: PPOConfig) -> None:
+def push_opponents(envs, seat_policy: np.ndarray, pool: GhostPool, sp: SelfPlayConfig) -> None:
     """Give every seat a GhostOpponent over the current pool (falls back to random teams while
     the pool has nothing for a round)."""
     n_policies = int(seat_policy.max()) + 1
     fns = [
         GhostOpponent(
-            pool, opponent_sources(int(p), n_policies, cfg.opponents),
-            history_prob=cfg.ghost_history_prob, random_prob=cfg.random_opponent_prob,
-            frozen_prob=cfg.ghost_frozen_prob if pool.count("frozen") else 0.0,
+            pool, opponent_sources(int(p), n_policies, sp.opponents),
+            history_prob=sp.ghost_history_prob, random_prob=sp.random_opponent_prob,
+            frozen_prob=sp.ghost_frozen_prob if pool.count("frozen") else 0.0,
         )
         for p in seat_policy
     ]

@@ -1,6 +1,6 @@
 # Benchmarks
 
-Fixed ghost pools that training runs are measured against (`--benchmark`, see
+Fixed ghost pools that training runs are measured against (`eval.benchmark`, see
 [docs/metrics.md](../docs/metrics.md) and [decision 0002](../docs/decisions/0002-objective.md)).
 Each file is a GhostPool file whose header records the engine version and its contents.
 
@@ -8,7 +8,8 @@ Rules: a benchmark is **never edited in place**; a new tier gets a new file, bui
 `python -m agents.ppo.benchmark build`. A benchmark is valid only for the engine it was built
 under: training refuses one from another engine version.
 
-Use one in training with `python -m agents.ppo.run --benchmark benchmarks/bench-v1.jsonl`. Inspect
+Use one in training with `eval.benchmark: benchmarks/bench-v1.jsonl` in a config file
+(`configs/base.yaml` sets it) or the override `eval.benchmark=benchmarks/bench-v1.jsonl`. Inspect
 one with `python -m agents.ppo.benchmark info <file>`. Score a bot or checkpoint against it with
 `python -m agents.ppo.benchmark eval <file> bot:greedy` (or a checkpoint path / run dir).
 

@@ -1,6 +1,6 @@
 """PPO, one concept per module:
 
-  config.py       hyperparameters, device
+  config.py       ExperimentConfig (run, ppo, selfplay, eval, env groups), device
   network.py      ActorCritic (policy logits + V(s)), masked action sampling
   envs.py         N parallel environments (vector env)
   rollout.py      run pi_old for T steps into the buffer
@@ -36,7 +36,9 @@ Reusing collected data:
 from .advantages import compute_gae
 from .buffer import RolloutBuffer
 from .checkpoints import load_checkpoint, load_weights, prune_checkpoints, save_checkpoint
-from .config import PPOConfig, get_device
+from .config import (
+    EnvConfig, EvalConfig, ExperimentConfig, PPOParams, RunConfig, SelfPlayConfig, get_device,
+)
 from .envs import make_vec_env
 from .evaluate import (
     EpisodeRecord, Policy, evaluate, ghosts_from, head_to_head, load_replays, play_episode,
@@ -52,7 +54,8 @@ from .tracking import EpisodeStats, EpisodeTracker
 from .train import TrainResult, ppo_update, train
 
 __all__ = [
-    "ARCHS", "ActorCritic", "EpisodeRecord", "EpisodeStats", "EpisodeTracker", "PPOConfig", "Policy", "PolicySet",
+    "ARCHS", "ActorCritic", "EpisodeRecord", "EpisodeStats", "EpisodeTracker", "EnvConfig", "EvalConfig",
+    "ExperimentConfig", "PPOParams", "Policy", "PolicySet", "RunConfig", "SelfPlayConfig",
     "RolloutBuffer", "Run", "TrainResult", "collect_rollout", "compute_gae", "entropy_bonus",
     "build_model", "evaluate", "get_device", "ghosts_from", "harvest", "head_to_head", "load_checkpoint",
     "load_metrics", "load_replays", "load_runs", "load_weights", "make_pool", "make_vec_env", "play_episode",
