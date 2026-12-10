@@ -512,6 +512,12 @@ def cake(ctx, pet, ev):
     ctx.say(f"{pet.name}'s Cake: sell value +1")
 
 
+@perk_ability("Bread", Trigger.END_TURN)
+def bread(ctx, pet, ev):
+    """+7 health until next turn: a temporary buff, cleared after the battle (Game.record_result)."""
+    ctx.buff(pet, health=7, source=pet, temporary=True)
+
+
 @perk_ability("Pancakes", Trigger.START_OF_BATTLE)
 def pancakes(ctx, pet, ev):
     for friend in ctx.friends(pet):

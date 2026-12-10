@@ -132,6 +132,24 @@ def test_pancakes_buff_friends_at_start_of_battle():
     assert "gives Dummy +2/+2" in logtext(r)
 
 
+def test_bread_gives_seven_health_until_after_the_battle():
+    game = Game(seed=0)
+    game.start("T")
+    game.team.add(dummy(a=1, h=1))
+    buy(game.store, game.team, "Bread")
+    assert game.team[0].perk.name == "Bread" and game.team[0].health == 1
+    game.finish_shop()
+    assert game.team[0].health == 8
+    game.record_result(game.play_battle(Team("E", [dummy(a=0, h=1)])))
+    assert game.team[0].health == 1 and game.team[0].perk.name == "Bread"  # kept for next turn
+
+
+def test_lime_and_pancakes_are_puppy_pack_only():
+    for name in ("Lime", "Pancakes"):
+        assert ITEM_POOL[name].packs == ("Puppy Pack",) and name not in items_up_to_tier(6)
+    assert "Bread" in items_up_to_tier(4) and "Bread" not in items_up_to_tier(3)
+
+
 def test_cake_raises_sell_value_each_end_turn():
     store, team = shop([dummy(perk="Cake")])
     store.trigger(team, Event(Trigger.END_TURN))

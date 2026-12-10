@@ -2,7 +2,8 @@
 granted by abilities (Coconut from Gorilla, Peanut from Scorpion, Chili on Deer's Bus).
 
 Damage-shaping perks are plain data read by Context.damage / Context.attack_damage. Perks that
-react to a moment (Honey and Mushroom on faint, Cake at end of turn, Pancakes at start of battle)
+react to a moment (Honey and Mushroom on faint, Cake and Bread at end of turn, Pancakes at start of
+battle)
 register a handler in sap/abilities.py with @perk_ability.
 """
 
@@ -34,6 +35,7 @@ PERKS: dict[str, Perk] = {
         Perk("Lime", "Take 1 less damage.", damage_reduction=1, min_damage=1),
         Perk("Garlic", "Take 2 less damage.", damage_reduction=2, min_damage=1),
         Perk("Cake", "End turn -> increase sell value by 1 gold."),
+        Perk("Bread", "End turn -> gain +7 health until next turn."),
         Perk("Chili", "Attack second enemy for 5 damage.", splash=5),
         Perk("Melon", "Take 20 less damage, once.", damage_reduction=20, single_use=True),
         Perk("Mushroom", "Faint -> come back as a 1/1."),

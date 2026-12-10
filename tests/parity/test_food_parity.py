@@ -6,11 +6,7 @@ import pytest
 from sap.items import ITEM_POOL, items_up_to_tier
 from tests.parity.reference import FOODS
 
-FOOD_POOL_MISMATCHES = {
-    2: "Lime rolls at tier 2; it is a Puppy Pack food (docs/fidelity.md row 2)",
-    4: "Bread is missing from tier 4 (docs/fidelity.md row 3)",
-    6: "Pancakes roll at tier 6; it is a Puppy Pack food (docs/fidelity.md row 2)",
-}
+FOOD_POOL_MISMATCHES: dict[int, str] = {}  # tier -> reason; none since engine/turtle-fidelity
 
 
 def test_reference_lists_eighteen_foods():
