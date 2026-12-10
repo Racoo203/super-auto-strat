@@ -112,6 +112,9 @@ Guide: [analysis.md](analysis.md#reusing-the-data-for-training)
 | `python -m agents.ppo.run --name <new> --benchmark benchmarks/bench-v1.jsonl` | laptop or server | train with the benchmark objective (`eval/bench/win_rate`) |
 | `python -m agents.ppo.benchmark build --out benchmarks/bench-vN.jsonl [--checkpoint runs/<run>]` | laptop | build a new benchmark file (never overwrites; adds a row to `benchmarks/README.md`) |
 | `python -m agents.ppo.benchmark eval benchmarks/bench-v1.jsonl bot:greedy` | laptop or server | score a bot or a checkpoint against a benchmark |
+| `python -m agents.ppo.league add runs/<run> bot:stacker [--name <id>]` | laptop or server | register players in the ratings league (`runs/league/`, or `--dir`); `bot:greedy` = 1000 is the anchor |
+| `python -m agents.ppo.league play --games 50` | laptop or server | play each new player against the anchor and its 6 nearest-rated players, then write `ratings.csv` and `winrate_matrix.csv` ([metrics.md](metrics.md#ratings-league)) |
+| `python -m agents.ppo.league ratings` | laptop or server | refit and rewrite the ratings without playing |
 | `python -m agents.ppo.distill --teacher runs/<run>/checkpoints/best.pt --name <student> --hidden 512 256` | laptop or server | distill a trained policy into a new network |
 | `python -m agents.ppo.run --name <ft> --init-from <ckpt>` | laptop or server | warm-start PPO from a checkpoint (weights only) |
 | `python -m agents.ppo.run ... --log-rollouts-every 10` | laptop or server | also keep raw rollouts for offline RL |
