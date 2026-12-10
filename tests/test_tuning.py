@@ -250,7 +250,7 @@ def test_tune_keeps_going_when_optuna_itself_fails():
     assert len(calls) == 2 and len(study.trials) == 1
 
 
-def test_tune_cli_flags_reach_the_trials(tmp_path, monkeypatch):
+def test_tune_config_and_overrides_reach_the_trials(tmp_path, monkeypatch):
     import agents.ppo.tune as tune_mod
 
     class Result:
@@ -259,12 +259,40 @@ def test_tune_cli_flags_reach_the_trials(tmp_path, monkeypatch):
     seen = []
     monkeypatch.setattr(tune_mod, "train", lambda cfg, name, **kw: seen.append(cfg) or Result())
     monkeypatch.setattr(tune_mod.signal, "signal", lambda *a: None)
-    tune_mod.main(["--trials", "2", "--updates", "7", "--n-envs", "3", "--eval-episodes", "4",
-                   "--storage", sqlite(tmp_path)])
+    argv = ["--config", "configs/tune/ppo-core.yaml", "--storage", sqlite(tmp_path), "run.n_updates=7"]
+    tune_mod.main([*argv, "--trials", "2", "run.n_envs=3", "eval.episodes=4"])
     assert len(seen) == 2 and all((c.run.n_updates, c.run.n_envs, c.eval.episodes) == (7, 3, 4) for c in seen)
+    assert all(c.eval.every == 20 and c.eval.benchmark == "benchmarks/bench-v1.jsonl" for c in seen)  # from the file
+    study = optuna.load_study(study_name="ppo-tune", storage=sqlite(tmp_path))
+    searched = ["clip_eps", "entropy_coef", "gae_lambda", "lr", "n_epochs"]
+    for t, c in zip(study.trials, seen):
+        assert t.user_attrs["tuned_params"] == searched
+        assert c.ppo.lr == t.params["lr"] and c.ppo.n_epochs == t.params["n_epochs"]
+        assert 1e-5 <= c.ppo.lr <= 1e-3 and 2 <= c.ppo.n_epochs <= 8
     # rerunning the same command continues the study
-    tune_mod.main(["--trials", "1", "--updates", "7", "--storage", sqlite(tmp_path)])
+    tune_mod.main([*argv, "--trials", "1"])
     assert len(optuna.load_study(study_name="ppo-tune", storage=sqlite(tmp_path)).trials) == 3
+
+
+def test_search_space_yaml(tmp_path):
+    from agents.ppo.config import ConfigError
+    from agents.ppo.tune import load_search_space
+
+    (tmp_path / "base.yaml").write_text("search:\n  ppo:\n    lr: {type: float, low: 1.0e-4, high: 1.0e-3}\n"
+                                        "    n_epochs: {type: int, low: 2, high: 4}\n")
+    (tmp_path / "t.yaml").write_text("defaults: [base.yaml]\nsearch:\n  ppo:\n"
+                                     "    lr: {type: float, low: 1.0e-5, high: 1.0e-2, log: true}\n"
+                                     "  selfplay:\n    opponents: {type: categorical, choices: [others, all]}\n")
+    space = load_search_space(tmp_path / "t.yaml")
+    assert set(space) == {"ppo.lr", "ppo.n_epochs", "selfplay.opponents"}
+    assert space["ppo.lr"]["low"] == 1e-5 and space["ppo.lr"]["log"] is True  # the later file wins
+    for bad, match in (("search:\n  ppo:\n    nope: {type: int, low: 1, high: 2}\n", "not a config field"),
+                       ("search:\n  ppo:\n    lr: {type: float, low: 1.0}\n", "needs low and high"),
+                       ("search:\n  ppo:\n    lr: {type: normal}\n", "type must be"),
+                       ("run: {seed: 1}\n", "no `search:`")):
+        (tmp_path / "bad.yaml").write_text(bad)
+        with pytest.raises(ConfigError, match=match):
+            load_search_space(tmp_path / "bad.yaml")
 
 
 # --- validate.py -----------------------------------------------------------------------------
@@ -286,3 +314,18 @@ def test_validate_reruns_top_trials_with_seeds_and_resumes(tmp_path):
     lines.clear()
     validate("ppo-tune", storage, 1, [1, 2], base, log_fn=lines.append)
     assert sum(line.endswith(": done") for line in lines) == 2  # finished runs are skipped
+
+
+def test_validate_main_takes_the_tune_config_updates_and_overrides(tmp_path, monkeypatch, capsys):
+    import agents.ppo.validate as val_mod
+
+    storage = tune_study(tmp_path, values=(0.6, 0.8))
+    seen = []
+    real_plan = val_mod.plan
+    monkeypatch.setattr(val_mod, "plan", lambda *a, **kw: seen.append(a[4]) or real_plan(*a, **kw))
+    monkeypatch.setattr(val_mod.signal, "signal", lambda *a: None)
+    val_mod.main(["--storage", storage, "--top", "1", "--seeds", "1", "--dry-run", "--updates", "30",
+                  f"run.runs_dir={tmp_path.as_posix()}", "run.n_envs=3"])
+    (base,) = seen
+    assert (base.run.n_updates, base.run.n_envs, base.eval.every) == (30, 3, 20)  # eval.every: ppo-tune.yaml
+    assert "val-ppo-tune-t001-s1" in capsys.readouterr().out

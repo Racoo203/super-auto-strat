@@ -2,11 +2,16 @@
 
 Tuning trials are single-seed and short (200 updates), so the top of the leaderboard is partly luck.
 This reruns the top --top COMPLETE trials of --study with each of --seeds for --updates updates,
-then prints, per config, the objective (eval/battle_win_rate) averaged over seeds.
+then prints, per config, the objective (objective_for the config) averaged over seeds.
 
     python -m agents.ppo.validate --study ppo-tune --top 3 --seeds 1 2 3 --updates 500
-    python -m agents.ppo.validate ... --baseline     # also the default ExperimentConfig, for reference
+    python -m agents.ppo.validate ... --baseline     # also the config without any tuned params
     python -m agents.ppo.validate ... --dry-run      # list the runs, train nothing
+    python -m agents.ppo.validate ... run.n_envs=6   # group.key=value overrides
+
+Every run takes its fixed settings from --config (default: the tuning file, configs/tune/ppo-core.yaml,
+so they match the trials'; its `search:` section is ignored), then --updates, then the overrides,
+and finally the trial's tuned params (the names in its "tuned_params" attr) and the seed.
 
 Runs are named val-<study>-t<NNN>-s<seed> (val-<study>-default-s<seed> for --baseline), go to
 Optuna study "ppo-validate", and resume: rerun the same command after an interruption and finished
@@ -23,10 +28,10 @@ from pathlib import Path
 import numpy as np
 import optuna
 
-from .config import ExperimentConfig
+from .config import ConfigError, ExperimentConfig, load_config
 from .experiments import default_storage, load_run_config
 from .train import LEGACY_OBJECTIVE, objective_for, train
-from .tune import TUNED_PARAMS
+from .tune import DEFAULT_CONFIG, SEARCH_KEY, tuned_param_names
 
 VALIDATE_STUDY = "ppo-validate"
 log = logging.getLogger(__name__)
@@ -40,11 +45,11 @@ def top_trials(study_name: str, storage: str, k: int) -> list[optuna.trial.Froze
 
 def plan(study_name: str, storage: str, top: int, seeds: list[int], base: ExperimentConfig, baseline: bool):
     """[(label, source, run name, cfg)]: one entry per (config, seed)."""
-    configs = [(f"t{t.number:03d}", f"{study_name}:{t.number}", {k: t.params[k] for k in TUNED_PARAMS if k in t.params})
+    configs = [(f"t{t.number:03d}", f"{study_name}:{t.number}", {k: t.params[k] for k in tuned_param_names(t) if k in t.params})
                for t in top_trials(study_name, storage, top)]
     if baseline:
         configs.append(("default", "default", {}))
-    return [(label, src, f"val-{study_name}-{label}-s{seed}", ExperimentConfig.from_flat(base.to_flat(), seed=seed, **params))
+    return [(label, src, f"val-{study_name}-{label}-s{seed}", base.with_flat(seed=seed, **params))
             for label, src, params in configs for seed in seeds]
 
 
@@ -124,22 +129,22 @@ def validate(study_name: str, storage: str, top: int, seeds: list[int], base: Ex
 
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("overrides", nargs="*", metavar="group.key=value", help="change the runs' fixed settings")
+    ap.add_argument("--config", default=DEFAULT_CONFIG, metavar="YAML",
+                    help=f"fixed settings (default {DEFAULT_CONFIG}, as the tuning trials had)")
     ap.add_argument("--study", default="ppo-tune", help="the tuning study to take the top trials from")
     ap.add_argument("--top", type=int, default=3, help="how many of its best COMPLETE trials")
     ap.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3], help="tuning trials used seed 0")
-    ap.add_argument("--updates", type=int, default=500)
-    ap.add_argument("--eval-every", type=int, default=ExperimentConfig().eval.every)
-    ap.add_argument("--eval-episodes", type=int, default=ExperimentConfig().eval.episodes)
-    ap.add_argument("--n-envs", type=int, default=ExperimentConfig().run.n_envs)
-    ap.add_argument("--benchmark", default=ExperimentConfig().eval.benchmark, metavar="FILE",
-                    help="benchmark file: the objective becomes eval/bench/win_rate (agents/ppo/benchmark.py)")
-    ap.add_argument("--baseline", action="store_true", help="also run the default config")
+    ap.add_argument("--updates", type=int, default=500, help="run.n_updates of each run (longer than the trials')")
+    ap.add_argument("--baseline", action="store_true", help="also run the config without tuned params")
     ap.add_argument("--dry-run", action="store_true", help="list the runs and the summary so far; train nothing")
-    ap.add_argument("--storage", default=None, help="default sqlite:///runs/optuna.db")
-    args = ap.parse_args(argv)
+    ap.add_argument("--storage", default=None, help="default sqlite:///<run.runs_dir>/optuna.db")
+    args = ap.parse_intermixed_args(argv)
 
-    base = ExperimentConfig.from_flat(n_updates=args.updates, eval_every=args.eval_every, eval_episodes=args.eval_episodes, n_envs=args.n_envs,
-                     benchmark=args.benchmark)
+    try:
+        base = load_config(args.config, [f"run.n_updates={args.updates}", *args.overrides], ignore=(SEARCH_KEY,))
+    except ConfigError as e:
+        raise SystemExit(f"config: {e}") from None
     storage = args.storage or default_storage(base.run.runs_dir)
     from .run import _raise_keyboard_interrupt
 

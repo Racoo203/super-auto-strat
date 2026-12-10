@@ -1,0 +1,28 @@
+# Hyperparameter search over the core PPO parameters (python -m agents.ppo.tune, make tune).
+#
+#   python -m agents.ppo.tune --config configs/tune/ppo-core.yaml --trials 20
+#
+# The config groups (run, ppo, ...) are each trial's fixed settings, layered like any experiment
+# file. `search:` lists the parameters Optuna varies, by their config path, with:
+#   type: float | int | categorical
+#   low / high (float, int), log: true (sample on a log scale), step (optional),
+#   choices: [...] (categorical)
+# Trials record the names they searched as user attr "tuned_params"; `run.py --from-trial` copies
+# exactly those. validate.py reruns the best trials with these fixed settings too.
+
+defaults:
+  - ../base.yaml
+
+run:
+  n_updates: 200
+
+eval:
+  every: 20
+
+search:
+  ppo:
+    lr: {type: float, low: 1.0e-5, high: 1.0e-3, log: true}
+    entropy_coef: {type: float, low: 0.0, high: 0.05}
+    clip_eps: {type: float, low: 0.1, high: 0.3}
+    gae_lambda: {type: float, low: 0.9, high: 0.99}
+    n_epochs: {type: int, low: 2, high: 8}

@@ -231,9 +231,10 @@ def merge_layers(layers: list[Layer]) -> ExperimentConfig:
     return OmegaConf.to_object(merged)
 
 
-def load_config(path: str | Path | None = None, overrides=(), trial_params: dict | None = None) -> ExperimentConfig:
+def load_config(path: str | Path | None = None, overrides=(), trial_params: dict | None = None,
+                ignore: tuple[str, ...] = ()) -> ExperimentConfig:
     """config_layers merged onto the defaults: load_config("configs/experiments/x.yaml", ["ppo.lr=1e-4"])."""
-    return merge_layers(config_layers(path, overrides, trial_params))
+    return merge_layers(config_layers(path, overrides, trial_params, ignore))
 
 
 def layers_set(layers: list[Layer], dotted: str) -> bool:
@@ -246,7 +247,23 @@ def to_yaml(cfg: ExperimentConfig) -> str:
     return OmegaConf.to_yaml(OmegaConf.structured(cfg))
 
 
+def file_sections(path: str | Path, key: str) -> list[Layer]:
+    """The top-level `key` section of the YAML file and of every file in its `defaults:` list, in
+    the same order as config_layers (lowest precedence first). For extra sections such as tune.py's
+    `search:`, which ExperimentConfig doesn't hold."""
+    return [(str(p), data[key]) for p, data in _read_files(Path(path), ()) if data.get(key) is not None]
+
+
 def _file_layers(path: Path, ignore: tuple[str, ...], stack: tuple[Path, ...]) -> list[Layer]:
+    layers: list[Layer] = []
+    for p, data in _read_files(path, stack):
+        data = {k: v for k, v in data.items() if k not in ignore}
+        layers.append((str(p), _check(data, str(p))))
+    return layers
+
+
+def _read_files(path: Path, stack: tuple[Path, ...]) -> list[tuple[Path, dict]]:
+    """(path, contents without `defaults`) for each file in path's defaults (recursively), then path."""
     resolved = path.resolve()
     if resolved in stack:
         chain = " -> ".join(str(p) for p in (*stack, resolved))
@@ -260,13 +277,11 @@ def _file_layers(path: Path, ignore: tuple[str, ...], stack: tuple[Path, ...]) -
     defaults = data.pop("defaults", []) or []
     if isinstance(defaults, str):
         defaults = [defaults]
-    layers: list[Layer] = []
+    files: list[tuple[Path, dict]] = []
     for d in defaults:
-        layers += _file_layers(path.parent / d, ignore, (*stack, resolved))
-    for key in ignore:
-        data.pop(key, None)
-    layers.append((str(path), _check(data, str(path))))
-    return layers
+        files += _read_files(path.parent / d, (*stack, resolved))
+    files.append((path, data))
+    return files
 
 
 def _nest(dotted: dict) -> dict:
