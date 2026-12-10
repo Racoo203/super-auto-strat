@@ -4,8 +4,9 @@
     optuna-dashboard sqlite:///runs/optuna.db
 
 Trials go to study "ppo-tune" by default, separate from plain runs (study "ppo"), so pruning
-compares tuning trials with each other. A trial's value is its best eval battle win rate vs
-random teams (train.OBJECTIVE); eval/win_rate saturates near 1.0 and can't rank trials.
+compares tuning trials with each other. A trial's value is its best objective (train.objective_for):
+games won against the --benchmark file (eval/bench/win_rate), or without one the battle win rate
+vs random teams (eval/battle_win_rate). Pass --benchmark: random teams saturate.
 
 Rerunning the same command continues the study (load_if_exists) and runs --trials *more* trials.
 A trial that crashes is marked FAIL and the study moves on to the next one; Ctrl+C / SIGTERM

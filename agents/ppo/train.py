@@ -54,7 +54,6 @@ from sap.ghosts import IMPORTED_SOURCE, GhostOpponent, GhostPool
 from sap.version import check_engine
 
 from .advantages import compute_gae
-from .benchmark import evaluate_benchmark, load_benchmark
 from .buffer import RolloutBuffer
 from .checkpoints import load_weights, prune_checkpoints, save_checkpoint
 from .config import PPOConfig, get_device
@@ -198,6 +197,9 @@ def train(
     env_kwargs = env_kwargs or {}
     selfplay = cfg.opponent == "ghosts"
     n_policies = cfg.n_policies if selfplay else 1
+
+    # lazy: keeps `python -m agents.ppo.benchmark` from being imported twice (agents/ppo/__init__ imports train)
+    from .benchmark import evaluate_benchmark, load_benchmark
 
     objective = objective_for(cfg)
     bench_pool = bench_header = None

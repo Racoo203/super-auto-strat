@@ -33,7 +33,7 @@ from pathlib import Path
 import torch
 
 from .config import PPOConfig
-from .train import train
+from .train import objective_for, train
 
 # flag -> (PPOConfig field, type). Each defaults to None ("not given") so it can override
 # --from-trial / --params-json only when passed explicitly.
@@ -164,7 +164,7 @@ def main(argv=None) -> None:
     signal.signal(signal.SIGTERM, _raise_keyboard_interrupt)
     attrs = {k: v for k, v in (("params_from_trial", args.from_trial), ("params_json", args.params_json)) if v}
     result = train(cfg, args.name, resume=args.resume, user_attrs=attrs)
-    print(f"done: {result.run_name} -> {result.run_dir}  (best eval battle win rate: {result.best_objective})")
+    print(f"done: {result.run_name} -> {result.run_dir}  (best {objective_for(cfg)}: {result.best_objective})")
 
 
 def _completed_update(run_dir: Path) -> int:
