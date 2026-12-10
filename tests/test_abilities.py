@@ -289,9 +289,11 @@ def test_elephant_hurts_friend_behind():
     assert "Elephant deals 1 to Dummy" in logtext(r)
 
 
-def test_giraffe_buffs_friend_ahead_at_end_turn():
+def test_giraffe_buffs_friend_ahead_at_start_of_turn():
     store, team = shop([dummy(a=1, h=1), P("Giraffe", 1, 2)])
     store.trigger(team, Event(Trigger.END_TURN))
+    assert (team[0].attack, team[0].health) == (1, 1)
+    store.trigger(team, Event(Trigger.START_TURN))
     assert (team[0].attack, team[0].health) == (2, 2)
 
 
@@ -344,8 +346,8 @@ def test_parrot_copies_friend_ahead_until_end_of_battle():
 
 
 def test_penguin_buffs_leveled_friends():
-    store, team = shop([P("Penguin", 1, 3), P("Sloth", 1, 1, level=2), dummy(a=1, h=1)])
-    store.trigger(team, Event(Trigger.END_TURN))
+    store, team = shop([P("Penguin", 2, 3), P("Sloth", 1, 1, level=2), dummy(a=1, h=1)])
+    store.trigger(team, Event(Trigger.START_TURN))
     assert (team[1].attack, team[2].attack) == (2, 1)
 
 

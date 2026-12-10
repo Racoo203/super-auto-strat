@@ -33,10 +33,7 @@ BASE_STAT_MISMATCHES = {
 }
 
 # pet -> reason. The engine's trigger labels (sap/events.py Trigger) against the wiki's.
-TRIGGER_MISMATCHES = {
-    "Giraffe": "engine End turn, wiki Start of turn (0.35)",
-    "Penguin": "engine End turn, wiki Start of turn (0.40)",
-}
+TRIGGER_MISMATCHES: dict[str, str] = {}  # none since engine/turtle-fidelity
 
 # The wiki's trigger wording -> the engine's Trigger label, where they name the same moment.
 TRIGGER_ALIASES = {

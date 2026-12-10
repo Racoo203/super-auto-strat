@@ -6,9 +6,8 @@ the measured numbers with the same keys as the reference's `numbers` column
 (sap/data/reference/README.md), plus `uses` for abilities the wiki limits ("Works N times per
 turn/battle"): the probe fires the trigger more often than any limit and counts the times it worked.
 
-Probes only observe the engine; they never patch its behaviour. Where the engine fires an ability on
-a different trigger than the wiki (Giraffe, Penguin), the probe uses the engine's trigger so the
-numbers are still compared; the trigger itself is checked in test_pet_parity.test_trigger.
+Probes only observe the engine; they never patch its behaviour. Each probe fires the engine's
+trigger; whether it is the wiki's is checked in test_pet_parity.test_trigger.
 """
 
 from typing import Callable
@@ -365,7 +364,7 @@ def giraffe(lv):
     friends, pet = [dummy() for _ in range(4)], P("Giraffe", 1, 2, lv)
     ctx, _, _ = shop_ctx([*friends, pet])
     before = snap(friends)
-    fire(ctx, Event(Trigger.END_TURN))  # the engine's trigger (wiki: Start of turn)
+    fire(ctx, Event(Trigger.START_TURN))
     return gains(changes(friends, before))
 
 
@@ -472,7 +471,7 @@ def penguin(lv):
     friends = [leveled(2), leveled(2), leveled(3), leveled(1)]
     ctx, _, _ = shop_ctx([pet, *friends])
     before = snap(friends)
-    fire(ctx, Event(Trigger.END_TURN))  # the engine's trigger (wiki: Start of turn)
+    fire(ctx, Event(Trigger.START_TURN))
     ch = changes(friends, before)
     assert snap(friends[3:]) == before[3:], "Penguin buffed a level-1 friend"
     return gains(ch)

@@ -221,9 +221,9 @@ def elephant(ctx, pet, ev, lv):
             ctx.damage(friend, 1, source=pet)
 
 
-@ability("Giraffe", Trigger.END_TURN)
+@ability("Giraffe", Trigger.START_TURN)
 def giraffe(ctx, pet, ev, lv):
-    """End turn -> give the nearest L friends ahead +1/+1."""
+    """Start of turn -> give the nearest L friends ahead +1/+1."""
     for friend in ctx.ahead(pet, lv):
         ctx.buff(friend, 1, 1, source=pet)
 
@@ -289,9 +289,9 @@ def parrot(ctx, pet, ev, lv):
             ctx.say(f"{pet.name} copies {name}'s ability (Lv{lv})")
 
 
-@ability("Penguin", Trigger.END_TURN)
+@ability("Penguin", Trigger.START_TURN)
 def penguin(ctx, pet, ev, lv):
-    """End turn -> give two level 2+ friends +L/+L."""
+    """Start of turn -> give two level 2+ friends +L/+L."""
     for friend in ctx.pick([f for f in ctx.friends(pet) if f.level >= 2], 2):
         ctx.buff(friend, lv, lv, source=pet)
 
