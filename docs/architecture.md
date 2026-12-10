@@ -53,6 +53,10 @@ A pure-Python model of the game. Rules are in [game-rules.md](game-rules.md).
   `cli.py` talks to a human. That is what lets an agent drive the same code.
 - **Data-driven content.** Pet stats come from `sap/data/pets.csv`. Behaviour comes from small
   registered functions, not one class per pet.
+- **Checked against the real game.** `sap/data/reference/` pins the wiki's Turtle Pack values
+  (the engine never reads it), and `tests/parity/` runs each pet's ability in a small `Context`
+  scenario and compares the numbers. Known gaps are strict xfails, listed in
+  [fidelity.md](fidelity.md#parity-tests-the-xfail-list).
 - **Seeded randomness.** `Game(seed=...)` owns a `random.Random`. Every shop roll, random target and
   tie-break uses it, so any game can be replayed exactly.
 
@@ -286,7 +290,7 @@ Details of each file: [training.md](training.md#what-a-run-writes) and
 | You want to… | Do this |
 |---|---|
 | change a balance number | edit `sap/config.py` |
-| add or change a pet's stats | edit its rows in `sap/data/pets.csv` (one row per level) |
+| add or change a pet's stats | edit its rows in `sap/data/pets.csv` (one row per level); if it closes a parity gap, remove its xfail in `tests/parity/` |
 | give a pet an ability | add an `@ability("Name", Trigger.X)` function in `sap/abilities.py`, acting only through `ctx` |
 | add food or a perk | food: `ITEM_POOL` in `sap/items.py`. Perk: its data in `PERKS` (`sap/perks.py`); damage-changing perks are applied by the engine, other behaviour goes in an `@perk_ability` function in `sap/abilities.py` |
 | change what the agent sees | `sap/env/observation.py` (the observation size changes, so old checkpoints won't load) |
