@@ -65,22 +65,7 @@ def test_trigger(name):
 
 # --- ability numbers, per level ---------------------------------------------------------------------
 # (pet, level) -> reason: the engine's number differs from the wiki's at that level.
-_ALL_LEVELS = {
-    "Bison": "gains +L attack, wiki +2L (0.46)",
-    "Crab": "sets health to 50L% of the healthiest friend, wiki gains 25L% of it (0.40)",
-    "Dragon": "no limit, wiki works 4 times per turn (0.44)",
-    "Hippo": "no limit, wiki works 3 times per battle (0.35)",
-    "Peacock": "gains +4L attack, wiki +3L (0.35)",
-    "Rabbit": "works 4 times per turn, wiki 3 (0.40)",
-    "Snail": "gives all friends +L health, wiki the three nearest friends ahead +L attack",
-    "Snake": "no limit, wiki works 5 times per turn (0.44)",
-    "Wolverine": "removes 2L health, wiki 3L",
-}
-ABILITY_MISMATCHES: dict[tuple[str, int], str] = {
-    **{(name, lv): reason for name, reason in _ALL_LEVELS.items() for lv in (1, 2, 3)},
-    ("Ox", 2): "gains +L attack, wiki +1 at every level",
-    ("Ox", 3): "gains +L attack, wiki +1 at every level",
-}
+ABILITY_MISMATCHES: dict[tuple[str, int], str] = {}  # none since engine/turtle-fidelity
 
 
 def test_every_reference_pet_has_a_probe():

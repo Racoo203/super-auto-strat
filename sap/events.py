@@ -249,9 +249,6 @@ class Context:
         if source:
             self.say(f"{source.name} removes {amount} health from {target.name}")
 
-    def set_health(self, target: Pet, value: int) -> None:
-        target.base_health += max(1, value) - target.health
-
     def buff(self, target: Pet, attack: int = 0, health: int = 0, source: Pet | None = None,
              temporary: bool = False) -> None:
         target.buff(attack, health, temporary)

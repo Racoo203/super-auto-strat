@@ -164,9 +164,9 @@ Weevil,2,2,3,Friendly ate food → Give them +2 attack until next turn. Works th
 Sloth,1,1,1,"""Sloth has no special ability. Is kind of lame combat-wise. But he truly believes in you!""","['Turtle Pack', 'Unicorn Pack', 'Golden Pack', 'Star Pack', 'Puppy Pack']",Tier 1 Pets
 Sloth,1,1,2,"""Sloth has no special ability. Is kind of lame combat-wise. But he truly believes in you!""","['Turtle Pack', 'Unicorn Pack', 'Golden Pack', 'Star Pack', 'Puppy Pack']",Tier 1 Pets
 Sloth,1,1,3,"""Sloth has no special ability. Is kind of lame combat-wise. But he truly believes in you!""","['Turtle Pack', 'Unicorn Pack', 'Golden Pack', 'Star Pack', 'Puppy Pack']",Tier 1 Pets
-Crab,4,1,1,Start of battle → Copy 50% of health from the most healthy friend.,['Turtle Pack'],Tier 2 Pets
-Crab,4,1,2,Start of battle → Copy 100% of health from the most healthy friend.,['Turtle Pack'],Tier 2 Pets
-Crab,4,1,3,Start of battle → Copy 100% of health from the most healthy friend.,['Turtle Pack'],Tier 2 Pets
+Crab,4,1,1,Start of battle → Gain health equal to 25% of the most healthy friend's health.,['Turtle Pack'],Tier 2 Pets
+Crab,4,1,2,Start of battle → Gain health equal to 50% of the most healthy friend's health.,['Turtle Pack'],Tier 2 Pets
+Crab,4,1,3,Start of battle → Gain health equal to 75% of the most healthy friend's health.,['Turtle Pack'],Tier 2 Pets
 Flamingo,3,2,1,Faint → Give the two nearest friends behind +1 attack and +1 health.,['Turtle Pack'],Tier 2 Pets
 Flamingo,3,2,2,Faint → Give the two nearest friends behind +2 attack and +2 health.,['Turtle Pack'],Tier 2 Pets
 Flamingo,3,2,3,Faint → Give the two nearest friends behind +2 attack and +2 health.,['Turtle Pack'],Tier 2 Pets
@@ -176,15 +176,15 @@ Hedgehog,4,2,3,Faint → Deal 4 damage to all.,['Turtle Pack'],Tier 2 Pets
 Kangaroo,2,2,1,Friend ahead attacks → Gain +1 attack and +1 health.,['Turtle Pack'],Tier 2 Pets
 Kangaroo,2,2,2,Friend ahead attacks → Gain +2 attack and +2 health.,['Turtle Pack'],Tier 2 Pets
 Kangaroo,2,2,3,Friend ahead attacks → Gain +2 attack and +2 health.,['Turtle Pack'],Tier 2 Pets
-Peacock,2,5,1,Hurt → Gain +4 attack.,['Turtle Pack'],Tier 2 Pets
-Peacock,2,5,2,Hurt → Gain +8 attack.,['Turtle Pack'],Tier 2 Pets
-Peacock,2,5,3,Hurt → Gain +8 attack.,['Turtle Pack'],Tier 2 Pets
+Peacock,2,5,1,Hurt → Gain +3 attack.,['Turtle Pack'],Tier 2 Pets
+Peacock,2,5,2,Hurt → Gain +6 attack.,['Turtle Pack'],Tier 2 Pets
+Peacock,2,5,3,Hurt → Gain +9 attack.,['Turtle Pack'],Tier 2 Pets
 Rat,3,6,1,Faint → Summon one 1/1 Dirty Rat up front for the opponent.,['Turtle Pack'],Tier 2 Pets
 Rat,3,6,2,Faint → Summon two 1/1 Dirty Rats up front for the opponent.,['Turtle Pack'],Tier 2 Pets
 Rat,3,6,3,Faint → Summon two 1/1 Dirty Rats up front for the opponent.,['Turtle Pack'],Tier 2 Pets
-Snail,2,3,1,"End turn → If you lost last battle, give friends +1 health.",['Turtle Pack'],Tier 2 Pets
-Snail,2,3,2,"End turn → If you lost last battle, give friends +2 health.",['Turtle Pack'],Tier 2 Pets
-Snail,2,3,3,"End turn → If you lost last battle, give friends +2 health.",['Turtle Pack'],Tier 2 Pets
+Snail,2,3,1,"End turn → If you lost last battle, give the three nearest friends ahead +1 attack.",['Turtle Pack'],Tier 2 Pets
+Snail,2,3,2,"End turn → If you lost last battle, give the three nearest friends ahead +2 attack.",['Turtle Pack'],Tier 2 Pets
+Snail,2,3,3,"End turn → If you lost last battle, give the three nearest friends ahead +3 attack.",['Turtle Pack'],Tier 2 Pets
 Spider,2,2,1,Faint → Summon one level 1 tier 3 pet as a 2/2.,['Turtle Pack'],Tier 2 Pets
 Spider,2,2,2,Faint → Summon one level 2 tier 3 pet as a 4/4.,['Turtle Pack'],Tier 2 Pets
 Spider,2,2,3,Faint → Summon one level 2 tier 3 pet as a 4/4.,['Turtle Pack'],Tier 2 Pets
@@ -356,15 +356,15 @@ Dolphin,4,3,3,Start of battle → Deal 4 damage to the lowest health enemy. Trig
 Elephant,3,7,1,After attack → Deal 1 damage to the nearest friend behind.,['Turtle Pack'],Tier 3 Pets
 Elephant,3,7,2,After attack → Deal 1 damage to the nearest friend behind. Triggers 2 times.,['Turtle Pack'],Tier 3 Pets
 Elephant,3,7,3,After attack → Deal 1 damage to the nearest friend behind. Triggers 2 times.,['Turtle Pack'],Tier 3 Pets
-Giraffe,1,2,1,End turn → Give the nearest friend ahead +1 attack and +1 health.,['Turtle Pack'],Tier 3 Pets
-Giraffe,1,2,2,End turn → Give the nearest two friends ahead +1 attack and +1 health.,['Turtle Pack'],Tier 3 Pets
-Giraffe,1,2,3,End turn → Give the nearest two friends ahead +1 attack and +1 health.,['Turtle Pack'],Tier 3 Pets
+Giraffe,1,2,1,Start of turn → Give the nearest friend ahead +1 attack and +1 health.,['Turtle Pack'],Tier 3 Pets
+Giraffe,1,2,2,Start of turn → Give the nearest two friends ahead +1 attack and +1 health.,['Turtle Pack'],Tier 3 Pets
+Giraffe,1,2,3,Start of turn → Give the nearest three friends ahead +1 attack and +1 health.,['Turtle Pack'],Tier 3 Pets
 Ox,1,3,1,Friend ahead faints → Gain Melon perk and +1 attack. Works 1 time per turn.,['Turtle Pack'],Tier 3 Pets
-Ox,1,3,2,Friend ahead faints → Gain Melon perk and +1 attack. Works 2 time per turn.,['Turtle Pack'],Tier 3 Pets
-Ox,1,3,3,Friend ahead faints → Gain Melon perk and +1 attack. Works 2 time per turn.,['Turtle Pack'],Tier 3 Pets
-Rabbit,1,2,1,Friendly ate food → Give them +1 health. Works 4 times per turn.,['Turtle Pack'],Tier 3 Pets
-Rabbit,1,2,2,Friendly ate food → Give them +2 health. Works 4 times per turn.,['Turtle Pack'],Tier 3 Pets
-Rabbit,1,2,3,Friendly ate food → Give them +2 health. Works 4 times per turn.,['Turtle Pack'],Tier 3 Pets
+Ox,1,3,2,Friend ahead faints → Gain Melon perk and +1 attack. Works 2 times per turn.,['Turtle Pack'],Tier 3 Pets
+Ox,1,3,3,Friend ahead faints → Gain Melon perk and +1 attack. Works 3 times per turn.,['Turtle Pack'],Tier 3 Pets
+Rabbit,1,2,1,Friendly ate food → Give them +1 health. Works 3 times per turn.,['Turtle Pack'],Tier 3 Pets
+Rabbit,1,2,2,Friendly ate food → Give them +2 health. Works 3 times per turn.,['Turtle Pack'],Tier 3 Pets
+Rabbit,1,2,3,Friendly ate food → Give them +3 health. Works 3 times per turn.,['Turtle Pack'],Tier 3 Pets
 Sheep,2,2,1,Faint → Summon two 2/2 Rams.,['Turtle Pack'],Tier 3 Pets
 Sheep,2,2,2,Faint → Summon two 4/4 Rams.,['Turtle Pack'],Tier 3 Pets
 Sheep,2,2,3,Faint → Summon two 4/4 Rams.,['Turtle Pack'],Tier 3 Pets
@@ -524,24 +524,24 @@ Porcupine,2,6,3,Hurt → Deal 6 damage directly back.,['Weekly Pack'],Tier 3 Pet
 Wasp,2,2,1,Shop tier upgraded → Gain +50% attack.,['Weekly Pack'],Tier 3 Pets
 Wasp,2,2,2,Shop tier upgraded → Gain +100% attack.,['Weekly Pack'],Tier 3 Pets
 Wasp,2,2,3,Shop tier upgraded → Gain +100% attack.,['Weekly Pack'],Tier 3 Pets
-Bison,4,4,1,"End turn → If this has a level 3 friend, gain +1 attack and +2 health.",['Turtle Pack'],Tier 4 Pets
-Bison,4,4,2,"End turn → If this has a level 3 friend, gain +2 attack and +4 health.",['Turtle Pack'],Tier 4 Pets
-Bison,4,4,3,"End turn → If this has a level 3 friend, gain +2 attack and +4 health.",['Turtle Pack'],Tier 4 Pets
+Bison,4,4,1,"End turn → If this has a level 3 friend, gain +2 attack and +2 health.",['Turtle Pack'],Tier 4 Pets
+Bison,4,4,2,"End turn → If this has a level 3 friend, gain +4 attack and +4 health.",['Turtle Pack'],Tier 4 Pets
+Bison,4,4,3,"End turn → If this has a level 3 friend, gain +6 attack and +6 health.",['Turtle Pack'],Tier 4 Pets
 Blowfish,3,6,1,Hurt → Deal 3 damage to one random enemy.,['Turtle Pack'],Tier 4 Pets
 Blowfish,3,6,2,Hurt → Deal 6 damage to one random enemy.,['Turtle Pack'],Tier 4 Pets
 Blowfish,3,6,3,Hurt → Deal 6 damage to one random enemy.,['Turtle Pack'],Tier 4 Pets
 Deer,2,2,1,Faint → Summon one 5/3 Bus with Chili.,['Turtle Pack'],Tier 4 Pets
 Deer,2,2,2,Faint → Summon one 10/6 Bus with Chili.,['Turtle Pack'],Tier 4 Pets
 Deer,2,2,3,Faint → Summon one 10/6 Bus with Chili.,['Turtle Pack'],Tier 4 Pets
-Hippo,4,7,1,Knock out → Gain +3 attack and +3 health.,['Turtle Pack'],Tier 4 Pets
-Hippo,4,7,2,Knock out → Gain +6 attack and +6 health.,['Turtle Pack'],Tier 4 Pets
-Hippo,4,7,3,Knock out → Gain +6 attack and +6 health.,['Turtle Pack'],Tier 4 Pets
+Hippo,4,7,1,Knock out → Gain +3 attack and +3 health. Works 3 times per battle.,['Turtle Pack'],Tier 4 Pets
+Hippo,4,7,2,Knock out → Gain +6 attack and +6 health. Works 3 times per battle.,['Turtle Pack'],Tier 4 Pets
+Hippo,4,7,3,Knock out → Gain +9 attack and +9 health. Works 3 times per battle.,['Turtle Pack'],Tier 4 Pets
 Parrot,4,2,1,End turn → Copy ability from the nearest pet ahead as level 1 until end of battle.,['Turtle Pack'],Tier 4 Pets
 Parrot,4,2,2,End turn → Copy ability from the nearest pet ahead as level 2 until end of battle.,['Turtle Pack'],Tier 4 Pets
 Parrot,4,2,3,End turn → Copy ability from the nearest pet ahead as level 2 until end of battle.,['Turtle Pack'],Tier 4 Pets
-Penguin,2,3,1,End turn → Give two level 2 or higher friends +1 attack and +1 health.,['Turtle Pack'],Tier 4 Pets
-Penguin,2,3,2,End turn → Give two level 2 or higher friends +2 attack and +2 health.,['Turtle Pack'],Tier 4 Pets
-Penguin,2,3,3,End turn → Give two level 2 or higher friends +2 attack and +2 health.,['Turtle Pack'],Tier 4 Pets
+Penguin,2,3,1,Start of turn → Give two level 2 or higher friends +1 attack and +1 health.,['Turtle Pack'],Tier 4 Pets
+Penguin,2,3,2,Start of turn → Give two level 2 or higher friends +2 attack and +2 health.,['Turtle Pack'],Tier 4 Pets
+Penguin,2,3,3,Start of turn → Give two level 2 or higher friends +3 attack and +3 health.,['Turtle Pack'],Tier 4 Pets
 Skunk,3,5,1,Start of battle → Reduce the highest health enemy by 33% health.,['Turtle Pack'],Tier 4 Pets
 Skunk,3,5,2,Start of battle → Reduce the highest health enemy by 66% health.,['Turtle Pack'],Tier 4 Pets
 Skunk,3,5,3,Start of battle → Reduce the highest health enemy by 66% health.,['Turtle Pack'],Tier 4 Pets
@@ -917,9 +917,9 @@ Boar,10,6,3,Before attack → Gain +8 attack and +4 health.,['Turtle Pack'],Tier
 Cat,4,5,1,Food gives double health and attack. Works 2 times per turn.,['Turtle Pack'],Tier 6 Pets
 Cat,4,5,2,Food gives triple health and attack. Works 2 times per turn.,['Turtle Pack'],Tier 6 Pets
 Cat,4,5,3,Food gives triple health and attack. Works 2 times per turn.,['Turtle Pack'],Tier 6 Pets
-Dragon,3,8,1,Tier 1 friend bought → Give friends +1 attack and +1 health.,"['Turtle Pack', 'Puppy Pack']",Tier 6 Pets
-Dragon,3,8,2,Tier 1 friend bought → Give friends +2 attack and +2 health.,"['Turtle Pack', 'Puppy Pack']",Tier 6 Pets
-Dragon,3,8,3,Tier 1 friend bought → Give friends +2 attack and +2 health.,"['Turtle Pack', 'Puppy Pack']",Tier 6 Pets
+Dragon,3,8,1,Tier 1 friend bought → Give friends +1 attack and +1 health. Works 4 times per turn.,"['Turtle Pack', 'Puppy Pack']",Tier 6 Pets
+Dragon,3,8,2,Tier 1 friend bought → Give friends +2 attack and +2 health. Works 4 times per turn.,"['Turtle Pack', 'Puppy Pack']",Tier 6 Pets
+Dragon,3,8,3,Tier 1 friend bought → Give friends +3 attack and +3 health. Works 4 times per turn.,"['Turtle Pack', 'Puppy Pack']",Tier 6 Pets
 Fly,4,4,1,Friend faints → Summon one 4/4 Zombie Fly in its place. Works 3 times per turn.,['Turtle Pack'],Tier 6 Pets
 Fly,4,4,2,Friend faints → Summon one 8/8 Zombie Fly in its place. Works 3 times per turn.,['Turtle Pack'],Tier 6 Pets
 Fly,4,4,3,Friend faints → Summon one 8/8 Zombie Fly in its place. Works 3 times per turn.,['Turtle Pack'],Tier 6 Pets
@@ -932,15 +932,15 @@ Leopard,10,4,3,Start of battle → Deal 50% attack damage to two random enemy.,[
 Mammoth,4,12,1,Faint → Give all friends +2 attack and +2 health.,['Turtle Pack'],Tier 6 Pets
 Mammoth,4,12,2,Faint → Give all friends +4 attack and +4 health.,['Turtle Pack'],Tier 6 Pets
 Mammoth,4,12,3,Faint → Give all friends +4 attack and +4 health.,['Turtle Pack'],Tier 6 Pets
-Snake,8,3,1,Friend ahead attacks → Deal 5 damage to one random enemy.,['Turtle Pack'],Tier 6 Pets
-Snake,8,3,2,Friend ahead attacks → Deal 10 damage to one random enemy.,['Turtle Pack'],Tier 6 Pets
-Snake,8,3,3,Friend ahead attacks → Deal 10 damage to one random enemy.,['Turtle Pack'],Tier 6 Pets
+Snake,8,3,1,Friend ahead attacks → Deal 5 damage to one random enemy. Works 5 times per turn.,['Turtle Pack'],Tier 6 Pets
+Snake,8,3,2,Friend ahead attacks → Deal 10 damage to one random enemy. Works 5 times per turn.,['Turtle Pack'],Tier 6 Pets
+Snake,8,3,3,Friend ahead attacks → Deal 15 damage to one random enemy. Works 5 times per turn.,['Turtle Pack'],Tier 6 Pets
 Tiger,6,4,1,The friend ahead repeats their ability in battle as if they were level 1.,['Turtle Pack'],Tier 6 Pets
 Tiger,6,4,2,The friend ahead repeats their ability in battle as if they were level 2.,['Turtle Pack'],Tier 6 Pets
 Tiger,6,4,3,The friend ahead repeats their ability in battle as if they were level 2.,['Turtle Pack'],Tier 6 Pets
-Wolverine,5,7,1,Four friends hurt → Remove 2 health from all enemies.,['Turtle Pack'],Tier 6 Pets
-Wolverine,5,7,2,Four friends hurt → Remove 4 health from all enemies.,['Turtle Pack'],Tier 6 Pets
-Wolverine,5,7,3,Four friends hurt → Remove 4 health from all enemies.,['Turtle Pack'],Tier 6 Pets
+Wolverine,5,7,1,Four friends hurt → Remove 3 health from all enemies.,['Turtle Pack'],Tier 6 Pets
+Wolverine,5,7,2,Four friends hurt → Remove 6 health from all enemies.,['Turtle Pack'],Tier 6 Pets
+Wolverine,5,7,3,Four friends hurt → Remove 9 health from all enemies.,['Turtle Pack'],Tier 6 Pets
 Manticore,7,4,1,Enemy ailments are two times worse.,['Unicorn Pack'],Tier 6 Pets
 Manticore,7,4,2,Enemy ailments are three times worse.,['Unicorn Pack'],Tier 6 Pets
 Manticore,7,4,3,Enemy ailments are three times worse.,['Unicorn Pack'],Tier 6 Pets
