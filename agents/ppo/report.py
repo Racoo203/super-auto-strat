@@ -37,7 +37,7 @@ OTHER = "#9c9c9c"
 INK, INK2, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 SEQ = LinearSegmentedColormap.from_list("seq", ["#f4f8fd", "#cce3fd", "#9dc8f7", "#6aabf1", "#338ced",
                                                 "#2370cd", "#1757ac", "#0e3d7e"])
-KIND_LABEL = {RANDOM_KIND: "vs random teams", "vs_ghosts": "vs ghost pool", "vs_imported": "vs imported ghosts",
+KIND_LABEL = {RANDOM_KIND: "vs random teams", "bench": "vs benchmark", "vs_ghosts": "vs ghost pool", "vs_imported": "vs imported ghosts",
               "h2h_p0_vs_p1": "p0 vs p1 ghosts"}
 SOURCE_LABEL = {-1: "random", -2: "imported"}
 
@@ -52,9 +52,10 @@ plt.rcParams.update({
 })
 
 CURVES = [
-    ("eval/battle_win_rate", "Battles won vs random teams (the objective)", True),
+    ("eval/bench/win_rate", "Games won vs the benchmark (the objective, with --benchmark)", True),
+    ("eval/battle_win_rate", "Battles won vs random teams (the objective without a benchmark)", True),
     ("eval/vs_ghosts/battle_win_rate", "Battles won vs the live ghost pool", True),
-    ("eval/vs_imported/battle_win_rate", "Battles won vs imported ghosts (fixed benchmark)", True),
+    ("eval/vs_imported/battle_win_rate", "Battles won vs imported ghosts", True),
     ("eval/h2h_p0_vs_p1/battle_win_rate", "Policy 0 vs policy 1's ghosts", True),
     ("eval/rounds", "Rounds survived per eval game", False),
     ("train/ret", "Training return per episode", False),
@@ -147,7 +148,8 @@ def overview(runs: list[Path], metrics: dict[str, pd.DataFrame], data: dict[str,
     for run in runs:
         cfg = _read_json(run / "config.json")
         m = metrics.get(run.name)
-        ev = m["eval/battle_win_rate"].dropna() if m is not None and "eval/battle_win_rate" in m else pd.Series(dtype=float)
+        key = "eval/bench/win_rate" if cfg.get("benchmark") else "eval/battle_win_rate"  # train.objective_for
+        ev = m[key].dropna() if m is not None and key in m else pd.Series(dtype=float)
         rows.append({
             "run": run.name,
             "updates": int(m.index.max()) + 1 if m is not None and len(m) else 0,
@@ -155,6 +157,7 @@ def overview(runs: list[Path], metrics: dict[str, pd.DataFrame], data: dict[str,
             "policies": cfg.get("n_policies", 1) if cfg.get("opponent", "ghosts") == "ghosts" else "vs random",
             "arch": f"{cfg.get('arch', 'mlp')} {tuple(cfg.get('hidden', ()))}",
             "lr": cfg.get("lr"),
+            "objective": "games vs " + Path(cfg["benchmark"]).stem if cfg.get("benchmark") else "battles vs random",
             "latest eval": ev.iloc[-1] if len(ev) else np.nan,
             "best eval": ev.max() if len(ev) else np.nan,
             "best at update": int(ev.idxmax()) if len(ev) else None,
@@ -164,8 +167,9 @@ def overview(runs: list[Path], metrics: dict[str, pd.DataFrame], data: dict[str,
     df = pd.DataFrame(rows).set_index("run")
     body = df.to_html(border=0, classes="data", na_rep="", formatters={
         "latest eval": "{:.1%}".format, "best eval": "{:.1%}".format, "lr": "{:.2e}".format})
-    return ("<h2>Overview</h2>" + _note("Eval = share of battles won vs random teams on fixed seeds "
-            "(eval/battle_win_rate, the Optuna objective).") + body)
+    return ("<h2>Overview</h2>" + _note("Eval = the run's objective (the Optuna value): games won vs its "
+            "benchmark (eval/bench/win_rate) or, without one, battles won vs random teams "
+            "(eval/battle_win_rate).") + body)
 
 
 def learning_curves(metrics: dict[str, pd.DataFrame]) -> str:

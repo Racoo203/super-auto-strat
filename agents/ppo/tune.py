@@ -4,8 +4,9 @@
     optuna-dashboard sqlite:///runs/optuna.db
 
 Trials go to study "ppo-tune" by default, separate from plain runs (study "ppo"), so pruning
-compares tuning trials with each other. A trial's value is its best eval battle win rate vs
-random teams (train.OBJECTIVE); eval/win_rate saturates near 1.0 and can't rank trials.
+compares tuning trials with each other. A trial's value is its best objective (train.objective_for):
+games won against the --benchmark file (eval/bench/win_rate), or without one the battle win rate
+vs random teams (eval/battle_win_rate). Pass --benchmark: random teams saturate.
 
 Rerunning the same command continues the study (load_if_exists) and runs --trials *more* trials.
 A trial that crashes is marked FAIL and the study moves on to the next one; Ctrl+C / SIGTERM
@@ -75,13 +76,15 @@ def main(argv=None) -> None:
     ap.add_argument("--eval-episodes", type=int, default=PPOConfig.eval_episodes, help="games per evaluation")
     ap.add_argument("--n-envs", type=int, default=PPOConfig.n_envs, help="env worker processes (~ physical cores)")
     ap.add_argument("--seed", type=int, default=PPOConfig.seed)
+    ap.add_argument("--benchmark", default=PPOConfig.benchmark, metavar="FILE",
+                    help="benchmark file: the objective becomes eval/bench/win_rate (agents/ppo/benchmark.py)")
     ap.add_argument("--study", default="ppo-tune")
     ap.add_argument("--storage", default=None, help="default sqlite:///runs/optuna.db")
     args = ap.parse_args(argv)
 
     base = PPOConfig(
         n_updates=args.updates, eval_every=args.eval_every, eval_episodes=args.eval_episodes,
-        n_envs=args.n_envs, seed=args.seed,
+        n_envs=args.n_envs, seed=args.seed, benchmark=args.benchmark,
     )
     storage = args.storage or default_storage(base.runs_dir)
     study = optuna.create_study(

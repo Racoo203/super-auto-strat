@@ -9,7 +9,8 @@
     ghosts = load_ghosts("runs/baseline")  # one row per pet in the saved ghost pool
 
 Replay kinds (runs/<run>/replays/...):
-    random         update_XXXX.jsonl              policy 0 vs random teams (the eval yardstick)
+    random         update_XXXX.jsonl              policy 0 vs random teams (the sanity floor)
+    bench          bench/update_XXXX.jsonl        policy 0 vs the benchmark (--benchmark)
     vs_ghosts      vs_ghosts/update_XXXX.jsonl    policy 0 vs the live self-play pool
     vs_imported    vs_imported/update_XXXX.jsonl  policy 0 vs frozen ghosts from --ghosts-from
     h2h_p0_vs_p1   h2h_p0_vs_p1/update_XXXX.jsonl policy 0 vs policy 1's ghosts
@@ -34,7 +35,7 @@ from sap.serialize import team_to_dict
 from .replay import action_kind
 
 RANDOM_KIND = "random"
-KINDS = (RANDOM_KIND, "vs_ghosts", "vs_imported", "h2h_p0_vs_p1")
+KINDS = (RANDOM_KIND, "bench", "vs_ghosts", "vs_imported", "h2h_p0_vs_p1")
 _UPDATE = re.compile(r"update_(\d+)")
 # "  [2] Sea Turtle 3/5 Lv2 (1/3) [Melon]"  (progress and perk optional)
 _PET_LINE = re.compile(r"^\s*\[(\d+)\]\s+(.+?)\s+(\d+)/(\d+)\s+Lv(\d+)(?:\s+\(\d+/\d+\))?(?:\s+\[(.+?)\])?\s*$")

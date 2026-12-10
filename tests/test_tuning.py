@@ -41,12 +41,14 @@ def tune_study(tmp_path, values=(0.6, 0.8)):
 
 # --- the objective ---------------------------------------------------------------------------
 
-def test_objective_is_eval_battle_win_rate_and_best_pt_follows_it(tmp_path):
-    from agents.ppo.train import OBJECTIVE
+def test_objective_without_a_benchmark_is_eval_battle_win_rate_and_best_pt_follows_it(tmp_path):
+    from agents.ppo.train import objective_for
 
-    assert OBJECTIVE == "eval/battle_win_rate"
     cfg = tiny_cfg(tmp_path, n_updates=4, eval_every=1, checkpoint_every=0)
-    result = train(cfg, "obj", log_fn=None)
+    OBJECTIVE = objective_for(cfg)
+    assert OBJECTIVE == "eval/battle_win_rate"
+    with pytest.warns(UserWarning, match="no benchmark set"):
+        result = train(cfg, "obj", log_fn=None)
     m = load_metrics(result.run_dir)
     curve = m[OBJECTIVE].dropna()
     assert len(curve) == 4 and "eval/win_rate" in m.columns  # win_rate is still logged

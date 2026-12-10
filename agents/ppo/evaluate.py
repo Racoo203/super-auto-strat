@@ -162,7 +162,7 @@ EVAL_SEED_OFFSET = 10_000  # eval games use fixed seeds, so evaluations are comp
 
 
 def evaluate(
-    model: ActorCritic,
+    model: ActorCritic | Policy,
     n_episodes: int,
     *,
     seed: int = 0,
@@ -180,7 +180,7 @@ def evaluate(
 
 
 def ghosts_from(
-    model: ActorCritic,
+    model: ActorCritic | Policy,
     n_episodes: int,
     *,
     seed: int = 0,
@@ -188,14 +188,16 @@ def ghosts_from(
     greedy: bool = False,
     env_kwargs: dict | None = None,
     pool: GhostPool | None = None,
+    frozen: bool = False,
 ) -> GhostPool:
-    """Play `n_episodes` games with `model` and keep every team it fought with as a ghost
-    (tagged `source`). Pass `pool` to add to an existing one."""
+    """Play `n_episodes` games with `model` (a network or a scripted `Policy`) and keep every team
+    it fought with as a ghost (tagged `source`). Pass `pool` to add to an existing one.
+    frozen=True keeps them all in the frozen group (never evicted), e.g. for a benchmark."""
     pool = pool if pool is not None else GhostPool()
     env = SapEnv(**(env_kwargs or {}))
     for i in range(n_episodes):
         play_episode(model, env, seed=seed + i, greedy=greedy, record_frames=False)
-    pool.add([Ghost(team, rnd, source) for rnd, team in env.pop_snapshots()], random.Random(seed))
+    pool.add([Ghost(team, rnd, source) for rnd, team in env.pop_snapshots()], random.Random(seed), frozen=frozen)
     return pool
 
 

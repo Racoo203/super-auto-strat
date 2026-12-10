@@ -14,11 +14,11 @@ All engine fidelity branches are merged (see "Already done"). New deviations go 
 
 ## Next: measure strength properly
 
-Replace "battle win rate vs random teams" with fixed, reproducible yardsticks.
+Measure strength with fixed, reproducible yardsticks. The benchmark objective is done (see
+"Already done"). Ratings come next.
 
 | Branch | What it does | Depends on |
 |---|---|---|
-| [`eval/benchmark-objective`](plans/eval-benchmark-objective.md) | a frozen benchmark ghost set becomes the objective (see [ADR 0002](decisions/0002-objective.md)) | scripted bots |
 | [`eval/ratings-league`](plans/eval-ratings-league.md) | Bradley–Terry / TrueSkill ratings anchored to the greedy bot | benchmark objective |
 | [`config/omegaconf-yaml`](plans/config-omegaconf-yaml.md) | experiment configs in YAML with OmegaConf | benchmark objective |
 
@@ -64,3 +64,10 @@ reference players. `play_episode` accepts them in place of a network. `python -m
 reports their win rates against random teams and can save their teams as a ghost pool
 ([training.md](training.md#scripted-baseline-bots)): branch
 [`eval/scripted-bots`](plans/eval-scripted-bots.md).
+
+The benchmark objective: `benchmarks/bench-v1.jsonl` is a frozen pool of the scripted bots' teams
+(500 games each), and `--benchmark` makes the game win rate against it (`eval/bench/win_rate`) the
+objective that Optuna and `best.pt` follow. The battle win rate against random teams stays as a
+logged sanity floor. Benchmarks are never edited, and training refuses one from another engine
+([ADR 0002](decisions/0002-objective.md), [benchmarks/README.md](../benchmarks/README.md)): branch
+[`eval/benchmark-objective`](plans/eval-benchmark-objective.md).

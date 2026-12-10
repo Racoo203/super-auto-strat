@@ -155,9 +155,10 @@ step by step.
  5. PPO step    4 epochs of minibatch gradient steps, per policy               train.py: ppo_update
  6. log         train/*, loss/*, ghosts/*, perf/sps → TensorBoard + metrics    experiments.py
  7. every 25 updates (eval_every):
-      evaluate  50 games vs random teams (fixed seeds) → eval/*, replays/      evaluate.py
-                + 50 vs the live ghost pool (+ vs imported ghosts, + head-to-head)
-      save      latest.pt, best.pt (if eval/battle_win_rate improved), ghosts/latest.jsonl
+      evaluate  200 games vs random teams (fixed seeds) → eval/*, replays/     evaluate.py
+                + 200 vs the --benchmark ghosts → eval/bench/*                 benchmark.py
+                + 200 vs the live ghost pool (+ vs imported ghosts, + head-to-head)
+      save      latest.pt, best.pt (if the objective improved), ghosts/latest.jsonl
       report    the objective to Optuna (the trial's value; may prune in tuning)
  8. every 50 updates (checkpoint_every): update_XXXX.pt, older ones pruned
 ```
@@ -191,9 +192,12 @@ so self-play needs no lobby or lockstep.
 - With `n_policies = P > 1`, env *i* is played by policy *i mod P*, and with `opponents="others"`
   each policy only fights the other policies' ghosts. Each policy gets its own PPO update on its
   own columns of the buffer.
-- **Why evaluation is against random teams.** In self-play the agent is playing itself, so its
-  win rate drifts toward 50% whatever its strength. Random teams on fixed seeds are a yardstick
-  that doesn't move, so `eval/battle_win_rate` against them is the objective.
+- **Why evaluation is against fixed opponents.** In self-play the agent is playing itself, so its
+  win rate drifts toward 50% whatever its strength. A benchmark is a frozen ghost pool built once
+  from the scripted bots' teams (`agents/ppo/benchmark.py`, [benchmarks/](../benchmarks/README.md)).
+  Played on fixed seeds, it is a yardstick that doesn't move, so `eval/bench/win_rate` against it is
+  the objective ([ADR 0002](decisions/0002-objective.md)). Random teams on fixed seeds (`eval/*`)
+  remain a sanity floor, and the objective when no benchmark is set.
 - The pool is saved as JSON lines (`ghosts/latest.jsonl`) at each eval and on exit, and restored by
   `--resume`. `--ghosts-from` imports another run's pool as *frozen* ghosts.
 

@@ -64,7 +64,7 @@ Guide: [monitoring.md](monitoring.md)
 | Command | Where | What it does |
 |---|---|---|
 | `ssh sas` (or `ssh -N sas` for the tunnel only) | laptop | forwards ports 6006 and 8080 while it stays open |
-| http://localhost:6006 | laptop browser | TensorBoard: read `eval/battle_win_rate` and `eval/ret` |
+| http://localhost:6006 | laptop browser | TensorBoard: read `eval/bench/win_rate` (the objective) and `eval/battle_win_rate` (sanity floor) |
 | http://localhost:8080 | laptop browser | Optuna dashboard. **Never delete a study or trial while something is writing to it** |
 
 ## 5. Tune hyperparameters
@@ -108,7 +108,10 @@ Guide: [analysis.md](analysis.md#reusing-the-data-for-training)
 
 | Command | Where | What it does |
 |---|---|---|
-| `python -m agents.ppo.run --name <new> --ghosts-from runs/<old>` | laptop or server | train against an older run's saved ghosts (frozen), with `eval/vs_imported/*` as a fixed benchmark |
+| `python -m agents.ppo.run --name <new> --ghosts-from runs/<old>` | laptop or server | train against an older run's saved ghosts (frozen), with `eval/vs_imported/*` as a shared yardstick |
+| `python -m agents.ppo.run --name <new> --benchmark benchmarks/bench-v1.jsonl` | laptop or server | train with the benchmark objective (`eval/bench/win_rate`) |
+| `python -m agents.ppo.benchmark build --out benchmarks/bench-vN.jsonl [--checkpoint runs/<run>]` | laptop | build a new benchmark file (never overwrites; adds a row to `benchmarks/README.md`) |
+| `python -m agents.ppo.benchmark eval benchmarks/bench-v1.jsonl bot:greedy` | laptop or server | score a bot or a checkpoint against a benchmark |
 | `python -m agents.ppo.distill --teacher runs/<run>/checkpoints/best.pt --name <student> --hidden 512 256` | laptop or server | distill a trained policy into a new network |
 | `python -m agents.ppo.run --name <ft> --init-from <ckpt>` | laptop or server | warm-start PPO from a checkpoint (weights only) |
 | `python -m agents.ppo.run ... --log-rollouts-every 10` | laptop or server | also keep raw rollouts for offline RL |

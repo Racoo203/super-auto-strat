@@ -38,7 +38,7 @@ from .evaluate import evaluate, save_replays, summarize_records
 from .experiments import Run
 from .network import build_model
 from .selfplay import import_ghosts
-from .train import OBJECTIVE, TrainResult
+from .train import LEGACY_OBJECTIVE as OBJECTIVE, TrainResult  # vs random teams
 
 STUDY = "distill"
 

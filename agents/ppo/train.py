@@ -19,10 +19,12 @@ Per update it logs (TensorBoard + metrics.jsonl, see experiments.py):
 With several policies, policy 0 keeps the plain names and policy p logs train/p{p}/*, loss/p{p}/*.
 
 Every cfg.eval_every updates it plays cfg.eval_episodes games on fixed seeds against random teams
-(eval/*: a fixed yardstick; self-play win rates drift toward 50% and say little), saves them as
-runs/<run>/replays/update_XXXX.jsonl, reports OBJECTIVE (eval/battle_win_rate) to Optuna and saves
-checkpoints; best.pt follows the same metric. eval/win_rate (whole games won) is still logged, but
-saturates at ~1.0 against random teams early on, so it can't rank runs.
+(eval/*: a sanity floor; self-play win rates drift toward 50% and say little) and saves them as
+runs/<run>/replays/update_XXXX.jsonl. With cfg.benchmark set it also plays policy 0 against that
+fixed benchmark (agents/ppo/benchmark.py; eval/bench/*, replays/bench/update_XXXX.jsonl). It reports
+objective_for(cfg) to Optuna and saves checkpoints; best.pt follows the same metric:
+    benchmark set   eval/bench/win_rate   games won against the benchmark ghosts
+    no benchmark    eval/battle_win_rate  battles won vs random teams (the old objective, with a warning)
 With ghosts it also plays policy 0 against the live pool (eval/vs_ghosts/*), against the frozen
 imports alone when cfg.ghosts_from loaded some (eval/vs_imported/*) and, with 2+ policies, against
 policy 1's own ghosts (eval/h2h_p0_vs_p1/*); those games go to replays/<kind>/update_XXXX.jsonl.
@@ -39,6 +41,7 @@ A non-finite loss (training diverged) raises instead of quietly burning the rest
 
 import random
 import time
+import warnings
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -67,16 +70,24 @@ from .selfplay import (
 from .tracking import EpisodeTracker, summarize_episodes
 
 
-# The eval metric reported to Optuna (the trial value) and used to pick best.pt. Battles won vs
-# random teams: unlike eval/win_rate it keeps improving after the agent wins almost every game.
-OBJECTIVE = "eval/battle_win_rate"
+# The eval metric reported to Optuna (the trial value) and used to pick best.pt: objective_for(cfg).
+# With a benchmark: games won against it (docs/decisions/0002-objective.md).
+BENCH_OBJECTIVE = "eval/bench/win_rate"
+# Without one: battles won vs random teams. It keeps improving after eval/win_rate saturates, but
+# random teams are weak, so it saturates too and can't measure play against strong teams.
+LEGACY_OBJECTIVE = "eval/battle_win_rate"
+
+
+def objective_for(cfg: PPOConfig) -> str:
+    """The metric a run with this config is ranked by."""
+    return BENCH_OBJECTIVE if cfg.benchmark else LEGACY_OBJECTIVE
 
 
 @dataclass
 class TrainResult:
     run_name: str
     run_dir: Path
-    best_objective: float | None             # best OBJECTIVE seen (= the Optuna trial value)
+    best_objective: float | None             # best objective_for(cfg) seen (= the Optuna trial value)
     model: ActorCritic                       # policy 0
     models: list[ActorCritic] | None = None  # every policy (index = policy id)
 
@@ -187,10 +198,27 @@ def train(
     selfplay = cfg.opponent == "ghosts"
     n_policies = cfg.n_policies if selfplay else 1
 
+    # lazy: keeps `python -m agents.ppo.benchmark` from being imported twice (agents/ppo/__init__ imports train)
+    from .benchmark import evaluate_benchmark, load_benchmark
+
+    objective = objective_for(cfg)
+    bench_pool = bench_header = None
+    if cfg.benchmark:  # before the Run opens: a refused benchmark leaves no trial or run dir behind
+        bench_pool, bench_header = load_benchmark(cfg.benchmark)
+    elif cfg.eval_every:
+        msg = (f"no benchmark set (cfg.benchmark / --benchmark): ranking the run by {LEGACY_OBJECTIVE} "
+               "vs random teams, which saturates; see benchmarks/README.md")
+        warnings.warn(msg, UserWarning, stacklevel=2)
+        if log_fn:
+            log_fn(f"warning: {msg}")
+
     run_kw = {"study_name": study_name} if study_name else {}
     with Run(cfg, run_name, storage=storage, trial=trial, resume=resume, **run_kw) as run:
         run.set_user_attr("device", str(device))
-        run.set_user_attr("objective", OBJECTIVE)
+        run.set_user_attr("objective", objective)
+        if bench_header is not None:
+            run.set_user_attr("benchmark", cfg.benchmark)
+            run.set_user_attr("benchmark_name", bench_header["benchmark"])
         for k, v in (user_attrs or {}).items():
             run.set_user_attr(k, v)
         envs, obs, mask = make_vec_env(cfg.n_envs, async_envs=cfg.async_envs, seed=cfg.seed, **env_kwargs)
@@ -275,6 +303,11 @@ def train(
                     records = evaluate(models[0], cfg.eval_episodes, seed=cfg.seed, greedy=cfg.eval_greedy, env_kwargs=env_kwargs)
                     save_replays(records, run.dir / "replays" / f"update_{update:04d}.jsonl")
                     ev = summarize_records(records)
+                    if bench_pool is not None:
+                        bench, bench_records = evaluate_benchmark(
+                            models[0], bench_pool, cfg.eval_episodes, greedy=cfg.eval_greedy, env_kwargs=env_kwargs)
+                        save_replays(bench_records, run.dir / "replays" / "bench" / f"update_{update:04d}.jsonl")
+                        ev.update(bench)
                     metrics.update(ev)
                     if selfplay:
                         sp_metrics, sp_records = selfplay_evals(models, pool, cfg, env_kwargs)
@@ -284,7 +317,7 @@ def train(
                         save_pool(update)
                     for p in range(n_policies):
                         save("latest", p)
-                    if run.report(update, ev[OBJECTIVE], prune=prune):
+                    if run.report(update, ev[objective], prune=prune):
                         save("best", 0, **ev)
                         for p in range(1, n_policies):
                             save("best", p)
@@ -366,6 +399,8 @@ def _progress_line(update: int, m: dict) -> str:
             f"EVAL win {m['eval/win_rate']:.0%} battles {m['eval/battle_win_rate']:.0%} "
             f"wins {m['eval/wins']:.1f} rounds {m['eval/rounds']:.1f}"
         )
+    if BENCH_OBJECTIVE in m:
+        parts.append(f"BENCH win {m[BENCH_OBJECTIVE]:.0%} battles {m['eval/bench/battle_win_rate']:.0%}")
     if "eval/vs_ghosts/win_rate" in m:
         parts.append(f"vs ghosts: battles {m['eval/vs_ghosts/battle_win_rate']:.0%}")
     if "eval/vs_imported/win_rate" in m:
