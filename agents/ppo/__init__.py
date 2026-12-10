@@ -38,7 +38,8 @@ from .checkpoints import load_checkpoint, load_weights, prune_checkpoints, save_
 from .config import PPOConfig, get_device
 from .envs import make_vec_env
 from .evaluate import (
-    EpisodeRecord, evaluate, ghosts_from, head_to_head, load_replays, play_episode, save_replays,
+    EpisodeRecord, Policy, evaluate, ghosts_from, head_to_head, load_replays, play_episode,
+    save_replays,
 )
 from .experiments import Run, load_metrics, load_runs
 from .losses import entropy_bonus, ppo_clip_loss, value_loss
@@ -50,7 +51,7 @@ from .tracking import EpisodeStats, EpisodeTracker
 from .train import TrainResult, ppo_update, train
 
 __all__ = [
-    "ARCHS", "ActorCritic", "EpisodeRecord", "EpisodeStats", "EpisodeTracker", "PPOConfig", "PolicySet",
+    "ARCHS", "ActorCritic", "EpisodeRecord", "EpisodeStats", "EpisodeTracker", "PPOConfig", "Policy", "PolicySet",
     "RolloutBuffer", "Run", "TrainResult", "collect_rollout", "compute_gae", "entropy_bonus",
     "build_model", "evaluate", "get_device", "ghosts_from", "harvest", "head_to_head", "load_checkpoint",
     "load_metrics", "load_replays", "load_runs", "load_weights", "make_pool", "make_vec_env", "play_episode",

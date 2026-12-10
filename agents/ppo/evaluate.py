@@ -15,6 +15,7 @@ import random
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Protocol, runtime_checkable
 
 import numpy as np
 import torch
@@ -62,6 +63,18 @@ class EpisodeRecord:
         return cls(steps=steps, **d)
 
 
+@runtime_checkable
+class Policy(Protocol):
+    """A player that is not a network (e.g. a scripted bot in agents/baselines): picks one legal
+    action from the env's state. `play_episode` accepts either an ActorCritic or a Policy."""
+
+    def reset(self) -> None:
+        """Called before each game."""
+
+    def act(self, env: SapEnv, obs: np.ndarray, mask: np.ndarray) -> int:
+        """The action index to take (must be legal under `mask`)."""
+
+
 @torch.no_grad()
 def policy_view(model: ActorCritic, obs, mask, device, top_k: int = 5):
     """Masked action probabilities and V(s) for a single observation.
@@ -77,7 +90,7 @@ def policy_view(model: ActorCritic, obs, mask, device, top_k: int = 5):
 
 
 def play_episode(
-    model: ActorCritic,
+    model: ActorCritic | Policy,
     env: SapEnv,
     *,
     seed: int | None = None,
@@ -89,21 +102,32 @@ def play_episode(
     rng: np.random.Generator | None = None,
 ) -> EpisodeRecord:
     """Play one game to the end. `on_step(frame, step)` is called before each action is applied
-    (and once more at the end with step=None, for the final frame)."""
-    device = device or next(model.parameters()).device
+    (and once more at the end with step=None, for the final frame).
+
+    `model` is a network or a scripted `Policy`; a Policy's step records show its action with
+    probability 1 and value 0."""
+    is_net = isinstance(model, torch.nn.Module)
+    if is_net:
+        device = device or next(model.parameters()).device
+        was_training = model.training
+        model.eval()
+    else:
+        model.reset()
     rng = rng or np.random.default_rng(seed)
-    was_training = model.training
-    model.eval()
 
     obs, info = env.reset(seed=seed)
     rec = EpisodeRecord(seed=seed)
     done = False
     while not done:
         mask = info["action_mask"]
-        probs, value, top = policy_view(model, obs, mask, device, top_k)
-        action = int(np.argmax(probs)) if greedy else int(rng.choice(len(probs), p=probs / probs.sum()))
-        if action not in (a for a, _ in top):  # sampled outside the top-k: still show it
-            top.append((action, float(probs[action])))
+        if is_net:
+            probs, value, top = policy_view(model, obs, mask, device, top_k)
+            action = int(np.argmax(probs)) if greedy else int(rng.choice(len(probs), p=probs / probs.sum()))
+            if action not in (a for a, _ in top):  # sampled outside the top-k: still show it
+                top.append((action, float(probs[action])))
+        else:
+            action = int(model.act(env, obs, mask))
+            value, top = 0.0, [(action, 1.0)]
         frame = ""
         if record_frames or on_step:
             frame = env.render(policy=render_policy(top, value, chosen=action))
@@ -129,7 +153,8 @@ def play_episode(
     rec.final_frame = env.render() if (record_frames or on_step) else ""
     if on_step:
         on_step(rec.final_frame, None)
-    model.train(was_training)
+    if is_net:
+        model.train(was_training)
     return rec
 
 
