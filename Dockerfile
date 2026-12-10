@@ -22,6 +22,9 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 COPY sap ./sap
 COPY agents ./agents
 COPY tests ./tests
+# experiment configs (CONFIG in .env) and the benchmark files they point to
+COPY configs ./configs
+COPY benchmarks ./benchmarks
 COPY main.py ./
 
 # Unprivileged user; UID/GID match the host user so files in the mounted runs/ stay editable.

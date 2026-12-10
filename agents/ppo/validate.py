@@ -134,7 +134,8 @@ def main(argv=None) -> None:
                     help=f"fixed settings (default {DEFAULT_CONFIG}, as the tuning trials had)")
     ap.add_argument("--study", default="ppo-tune", help="the tuning study to take the top trials from")
     ap.add_argument("--top", type=int, default=3, help="how many of its best COMPLETE trials")
-    ap.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3], help="tuning trials used seed 0")
+    ap.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3],
+                    help="tuning trials used seed 0 (put group.key=value overrides before --seeds)")
     ap.add_argument("--updates", type=int, default=500, help="run.n_updates of each run (longer than the trials')")
     ap.add_argument("--baseline", action="store_true", help="also run the config without tuned params")
     ap.add_argument("--dry-run", action="store_true", help="list the runs and the summary so far; train nothing")

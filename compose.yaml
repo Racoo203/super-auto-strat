@@ -1,5 +1,5 @@
 # Training server stack. Usage (see deploy/README.md):
-#   cp .env.example .env    # set RUN_NAME, UPDATES, ...
+#   cp .env.example .env    # set RUN_NAME, CONFIG, ...
 #   make up                 # build, start training + dashboards
 #   make logs               # follow training output
 #
@@ -21,17 +21,17 @@ services:
   train:
     <<: *app
     # --resume always: fresh start if there's no checkpoint, continue after a crash/reboot,
-    # no-op once the run is finished (agents/ppo/run.py). EXTRA_ARGS: any other run.py flags,
-    # e.g. tuned hyperparameters (--from-trial ppo-tune:7); see docs/tuning.md.
-    # `make tune` / `make validate` reuse this service with their own command (Makefile).
+    # no-op once the run is finished (agents/ppo/run.py); it refuses to continue if the config
+    # changed (--force in EXTRA_ARGS to override). The experiment's settings live in the CONFIG
+    # YAML file; N_ENVS is the machine's, so it is an override. EXTRA_ARGS: more run.py
+    # arguments, e.g. tuned hyperparameters (--from-trial ppo-tune:7) or group.key=value
+    # overrides; see docs/training.md. `make tune` / `make validate` reuse this service with
+    # their own command (Makefile).
     command: >
       python -m agents.ppo.run --resume
       --name ${RUN_NAME:?set RUN_NAME in .env}
-      --updates ${UPDATES:-5000}
-      --n-envs ${N_ENVS:-8}
-      --n-policies ${N_POLICIES:-1}
-      --opponent ${OPPONENT:-ghosts}
-      --seed ${SEED:-0}
+      --config ${CONFIG:?set CONFIG in .env, e.g. configs/experiments/baseline-selfplay.yaml}
+      run.n_envs=${N_ENVS:-8}
       ${EXTRA_ARGS:-}
     # Restarts after crashes and host reboots (exit 130 on SIGTERM counts as a failure), but not
     # after `docker compose stop` or once training finishes cleanly (exit 0).
