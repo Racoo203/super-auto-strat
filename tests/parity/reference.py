@@ -89,8 +89,8 @@ def P(name: str, a: int, h: int, level: int = 1, perk: str | None = None) -> Pet
     return pet
 
 
-def dummy(a: int = 1, h: int = 50, perk: str | None = None) -> Pet:
-    """A pet with no ability."""
+def dummy(a: int = 1, h: int = 20, perk: str | None = None) -> Pet:
+    """A pet with no ability. Health stays below MAX_STAT (50) so health buffs show."""
     return P("Dummy", a, h, perk=perk)
 
 

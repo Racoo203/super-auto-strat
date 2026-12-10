@@ -8,6 +8,7 @@ import pytest
 
 from sap.events import ABILITIES
 from sap.pets import PET_POOL
+from tests.parity.probes import PROBES
 from tests.parity.reference import PET_NAMES, PETS_BY_LEVEL
 
 # --- known mismatches ------------------------------------------------------------------------------
@@ -80,3 +81,46 @@ def test_trigger(name):
     want = PETS_BY_LEVEL[(name, 1)].trigger
     have = {ab.trigger.label for ab in ABILITIES[name]}
     assert TRIGGER_ALIASES.get(want, want) in have
+
+
+# --- ability numbers, per level ---------------------------------------------------------------------
+# (pet, level) -> reason: the engine's number differs from the wiki's at that level.
+_ALL_LEVELS = {
+    "Bison": "gains +L attack, wiki +2L (0.46)",
+    "Crab": "sets health to 50L% of the healthiest friend, wiki gains 25L% of it (0.40)",
+    "Dragon": "no limit, wiki works 4 times per turn (0.44)",
+    "Hippo": "no limit, wiki works 3 times per battle (0.35)",
+    "Peacock": "gains +4L attack, wiki +3L (0.35)",
+    "Rabbit": "works 4 times per turn, wiki 3 (0.40)",
+    "Snail": "gives all friends +L health, wiki the three nearest friends ahead +L attack",
+    "Snake": "no limit, wiki works 5 times per turn (0.44)",
+    "Wolverine": "removes 2L health, wiki 3L",
+}
+ABILITY_MISMATCHES: dict[tuple[str, int], str] = {
+    **{(name, lv): reason for name, reason in _ALL_LEVELS.items() for lv in (1, 2, 3)},
+    ("Ox", 2): "gains +L attack, wiki +1 at every level",
+    ("Ox", 3): "gains +L attack, wiki +1 at every level",
+}
+
+
+def test_every_reference_pet_has_a_probe():
+    assert set(PROBES) == set(PET_NAMES)
+
+
+def expected(name: str, level: int) -> dict:
+    ref = PETS_BY_LEVEL[(name, level)]
+    return ref.numbers | ({"uses": ref.uses_limit} if ref.uses_limit else {})
+
+
+@pytest.mark.parametrize(
+    "name, level",
+    [
+        pytest.param(name, lv, id=f"{name}-L{lv}",
+                     marks=[pytest.mark.xfail(strict=True, reason=ABILITY_MISMATCHES[(name, lv)])]
+                     if (name, lv) in ABILITY_MISMATCHES else [])
+        for name in PET_NAMES
+        for lv in (1, 2, 3)
+    ],
+)
+def test_ability_numbers(name, level):
+    assert PROBES[name](level) == expected(name, level)
