@@ -133,3 +133,23 @@ def test_non_adjacent_move_only_masks_its_reverse():
     *_, info = env.step(ACTIONS.index(("move", 0, 2)))
     assert not info["action_mask"][ACTIONS.index(("move", 2, 0))]
     assert info["action_mask"][ACTIONS.index(("move", 0, 2))]  # [b,c,a] -> [c,a,b]: a new order
+
+
+# --- observation ------------------------------------------------------------------------
+def test_observation_layout_covers_the_vector():
+    from sap.env.observation import observation_layout
+
+    assert max(end for _, end in observation_layout().values()) == OBS_SIZE
+
+
+def test_linked_reward_pets_are_flagged_in_the_observation():
+    from sap.env.observation import PET_BLOCK, observation_layout
+
+    env = SapEnv()
+    obs, _ = env.reset(seed=0)
+    start = observation_layout()["shop_pets"][0]
+    linked_flag = [start + i * PET_BLOCK + PET_BLOCK - 1 for i in range(7)]
+    assert not obs[linked_flag].any()
+    env.game.store.add_level_up_pair()
+    obs = env._obs()
+    assert list(obs[linked_flag]) == [1, 1, 0, 0, 0, 0, 0]
