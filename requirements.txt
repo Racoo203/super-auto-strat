@@ -104,6 +104,8 @@ nvidia-nvshmem-cu12==3.4.5 ; platform_machine == 'x86_64' and sys_platform == 'l
     # via torch
 nvidia-nvtx-cu12==12.8.90 ; platform_machine == 'x86_64' and sys_platform == 'linux'
     # via torch
+omegaconf==2.4.0
+    # via super-auto-strat
 optuna==5.1.0
     # via
     #   optuna-dashboard
@@ -136,7 +138,9 @@ python-dateutil==4.0.0
     #   matplotlib
     #   pandas
 pyyaml==6.0.3
-    # via optuna
+    # via
+    #   omegaconf
+    #   optuna
 setuptools==84.2.1
     # via
     #   tensorboard
