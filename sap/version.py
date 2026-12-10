@@ -18,7 +18,7 @@ import warnings
 from functools import cache
 from pathlib import Path
 
-ENGINE_VERSION = 1
+ENGINE_VERSION = 2  # 2: Turtle Pack fidelity fixes (engine/turtle-fidelity)
 
 
 class EngineMismatchError(ValueError):
