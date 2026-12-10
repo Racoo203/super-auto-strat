@@ -100,7 +100,7 @@ def distill(
     if cfg.selfplay.ghosts_from:
         pool = GhostPool(cfg.selfplay.ghost_recent, cfg.selfplay.ghost_history)
         import_ghosts(pool, cfg.selfplay.ghosts_from, random.Random(cfg.run.seed), cfg.run.allow_engine_mismatch)
-    eval_kwargs = {"opponent_fn": GhostOpponent(pool, frozen_prob=1.0)} if pool else {}
+    eval_kwargs = {**cfg.env_kwargs(), **({"opponent_fn": GhostOpponent(pool, frozen_prob=1.0)} if pool else {})}
 
     rollouts = None
     if from_rollouts:
@@ -113,7 +113,8 @@ def distill(
         run.set_user_attr("states", f"rollouts:{from_rollouts}" if from_rollouts else "dagger")
         envs = None
         if rollouts is None:
-            envs, obs, mask = make_vec_env(cfg.run.n_envs, async_envs=cfg.run.async_envs, seed=cfg.run.seed)
+            envs, obs, mask = make_vec_env(cfg.run.n_envs, async_envs=cfg.run.async_envs, seed=cfg.run.seed,
+                                           **cfg.env_kwargs())
             if pool is not None:
                 envs.set_attr("opponent_fn", [GhostOpponent(pool, frozen_prob=1.0) for _ in range(cfg.run.n_envs)])
             n_states, n_actions = envs.single_observation_space.shape[0], int(envs.single_action_space.n)

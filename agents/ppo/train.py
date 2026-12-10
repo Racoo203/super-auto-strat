@@ -192,12 +192,14 @@ def train(
     (model + optimizer state and the update counter, and the self-play ghost pool from
     ghosts/latest.jsonl). Writes append to the same run directory. Opens a new
     Optuna trial either way -- Optuna's ask/tell doesn't support resuming one across restarts.
+    env_kwargs: extra SapEnv keyword arguments on top of cfg.env (rewards, penalty, episode
+    limits), for the training envs and every evaluation alike.
     """
     if cfg.selfplay.opponent not in ("ghosts", "random"):
         raise ValueError(f"cfg.selfplay.opponent must be 'ghosts' or 'random', not {cfg.selfplay.opponent!r}")
     device = get_device()
     torch.manual_seed(cfg.run.seed)
-    env_kwargs = env_kwargs or {}
+    env_kwargs = {**cfg.env_kwargs(), **(env_kwargs or {})}
     selfplay = cfg.selfplay.opponent == "ghosts"
     n_policies = cfg.selfplay.n_policies if selfplay else 1
 
