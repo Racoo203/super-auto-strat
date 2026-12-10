@@ -40,7 +40,7 @@ A pure-Python model of the game. Rules are in [game-rules.md](game-rules.md).
 | `pets.py` | `Pet`, `PET_POOL` (loaded from `data/pets.csv`), levelling and xp |
 | `items.py`, `perks.py` | food (eaten for an effect) and perks (held by a pet) |
 | `events.py` | the ability system: `Trigger`, `Event`, `Context`, the `@ability` registry, the event queue |
-| `abilities.py` | one decorated function per pet ability (all 61 Turtle Pack pets) |
+| `abilities.py` | one decorated function per pet ability (the 60 Turtle Pack pets, plus perk handlers; Sloth has none) |
 | `battle.py` | `fight(team_a, team_b)`: simultaneous strikes on copies of both teams → `BattleResult` |
 | `ghosts.py` | `GhostPool`, `GhostOpponent`: saved teams used as opponents (self-play) |
 | `serialize.py` | teams ↔ JSON-friendly dicts (used by ghost files and replays) |
@@ -55,8 +55,8 @@ A pure-Python model of the game. Rules are in [game-rules.md](game-rules.md).
   registered functions, not one class per pet.
 - **Checked against the real game.** `sap/data/reference/` pins the wiki's Turtle Pack values
   (the engine never reads it), and `tests/parity/` runs each pet's ability in a small `Context`
-  scenario and compares the numbers. Known gaps are strict xfails, listed in
-  [fidelity.md](fidelity.md#parity-tests-the-xfail-list).
+  scenario and compares the numbers. Any future gap is a strict xfail, listed in
+  [fidelity.md](fidelity.md#parity-tests).
 - **Seeded randomness.** `Game(seed=...)` owns a `random.Random`. Every shop roll, random target and
   tie-break uses it, so any game can be replayed exactly.
 

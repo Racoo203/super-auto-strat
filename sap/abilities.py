@@ -4,8 +4,9 @@ Each pet effect gets (ctx, pet, ev, lv): `lv` is the level to act at (usually pe
 or Tiger can change it). Effects only act through `ctx` verbs, so faints, knock outs, hurt chains
 and summons all flow through the event queue.
 
-Scaling: the scraped text gives levels 1 and 2 (level 3's text repeats level 2's), so every
-ability scales linearly: level 3 = 3x level 1.
+Numbers follow the pinned wiki reference (sap/data/reference/turtle_2026-12.csv), checked by
+tests/parity/. Most abilities scale linearly with level (level 3 = 3x level 1); fixed numbers and
+use limits are noted per pet.
 
 Sloth is the only pet with no ability.
 """
@@ -97,12 +98,12 @@ def pigeon(ctx, pet, ev, lv):
 # =============================================================================
 @ability("Crab", Trigger.START_OF_BATTLE)
 def crab(ctx, pet, ev, lv):
-    """Start of battle -> copy 50%xL of the most healthy friend's health."""
+    """Start of battle -> gain health equal to 25%xL of the most healthy friend's health."""
     friends = ctx.friends(pet)
     if friends:
         best = max(friends, key=lambda p: p.health)
-        ctx.set_health(pet, best.health * lv // 2)
-        ctx.say(f"{pet.name} copies health from {best.name} -> {pet.health}")
+        ctx.buff(pet, health=best.health * 25 * lv // 100)
+        ctx.say(f"{pet.name} gains {25 * lv}% of {best.name}'s health -> {pet.health}")
 
 
 @ability("Flamingo", Trigger.FAINT)
@@ -128,8 +129,8 @@ def kangaroo(ctx, pet, ev, lv):
 
 @ability("Peacock", Trigger.HURT)
 def peacock(ctx, pet, ev, lv):
-    """Hurt -> gain +4xL attack."""
-    ctx.buff(pet, attack=4 * lv, source=pet)
+    """Hurt -> gain +3xL attack."""
+    ctx.buff(pet, attack=3 * lv, source=pet)
 
 
 @ability("Rat", Trigger.FAINT)
@@ -142,10 +143,10 @@ def rat(ctx, pet, ev, lv):
 
 @ability("Snail", Trigger.END_TURN)
 def snail(ctx, pet, ev, lv):
-    """End turn -> if you lost last battle, give friends +L health."""
+    """End turn -> if you lost last battle, give the three nearest friends ahead +L attack."""
     if ctx.store and ctx.store.lost_last_battle:
-        for friend in ctx.friends(pet):
-            ctx.buff(friend, health=lv, source=pet)
+        for friend in ctx.ahead(pet, 3):
+            ctx.buff(friend, attack=lv, source=pet)
 
 
 @ability("Spider", Trigger.FAINT)
@@ -221,25 +222,25 @@ def elephant(ctx, pet, ev, lv):
             ctx.damage(friend, 1, source=pet)
 
 
-@ability("Giraffe", Trigger.END_TURN)
+@ability("Giraffe", Trigger.START_TURN)
 def giraffe(ctx, pet, ev, lv):
-    """End turn -> give the nearest L friends ahead +1/+1."""
+    """Start of turn -> give the nearest L friends ahead +1/+1."""
     for friend in ctx.ahead(pet, lv):
         ctx.buff(friend, 1, 1, source=pet)
 
 
 @ability("Ox", Trigger.FRIEND_AHEAD_FAINTS)
 def ox(ctx, pet, ev, lv):
-    """Friend ahead faints -> gain Melon and +L attack. Works L times per turn."""
+    """Friend ahead faints -> gain Melon and +1 attack (at every level). Works L times per turn."""
     if ctx.use(pet, "ox", lv):
         ctx.give_perk(pet, "Melon", source=pet)
-        ctx.buff(pet, attack=lv, source=pet)
+        ctx.buff(pet, attack=1, source=pet)
 
 
 @ability("Rabbit", Trigger.FRIEND_ATE_FOOD)
 def rabbit(ctx, pet, ev, lv):
-    """Friendly ate food -> give them +L health. Works 4 times per turn."""
-    if ctx.use(pet, "rabbit", 4):
+    """Friendly ate food -> give them +L health. Works 3 times per turn."""
+    if ctx.use(pet, "rabbit", 3):
         ctx.buff(ev.pet, health=lv, source=pet)
 
 
@@ -255,9 +256,9 @@ def sheep(ctx, pet, ev, lv):
 # =============================================================================
 @ability("Bison", Trigger.END_TURN)
 def bison(ctx, pet, ev, lv):
-    """End turn -> if this has a level 3 friend, gain +L/+2L."""
+    """End turn -> if this has a level 3 friend, gain +2L/+2L."""
     if any(f.level >= 3 for f in ctx.friends(pet)):
-        ctx.buff(pet, lv, 2 * lv, source=pet)
+        ctx.buff(pet, 2 * lv, 2 * lv, source=pet)
 
 
 @ability("Blowfish", Trigger.HURT)
@@ -275,8 +276,9 @@ def deer(ctx, pet, ev, lv):
 
 @ability("Hippo", Trigger.KNOCK_OUT)
 def hippo(ctx, pet, ev, lv):
-    """Knock out -> gain +3L/+3L."""
-    ctx.buff(pet, 3 * lv, 3 * lv, source=pet)
+    """Knock out -> gain +3L/+3L. Works 3 times per battle."""
+    if ctx.use(pet, "hippo", 3):
+        ctx.buff(pet, 3 * lv, 3 * lv, source=pet)
 
 
 @ability("Parrot", Trigger.END_TURN)
@@ -289,9 +291,9 @@ def parrot(ctx, pet, ev, lv):
             ctx.say(f"{pet.name} copies {name}'s ability (Lv{lv})")
 
 
-@ability("Penguin", Trigger.END_TURN)
+@ability("Penguin", Trigger.START_TURN)
 def penguin(ctx, pet, ev, lv):
-    """End turn -> give two level 2+ friends +L/+L."""
+    """Start of turn -> give two level 2+ friends +L/+L."""
     for friend in ctx.pick([f for f in ctx.friends(pet) if f.level >= 2], 2):
         ctx.buff(friend, lv, lv, source=pet)
 
@@ -437,8 +439,8 @@ def cat(ctx, pet, ev, lv):
 
 @ability("Dragon", Trigger.FRIEND_BOUGHT)
 def dragon(ctx, pet, ev, lv):
-    """Tier 1 friend bought -> give friends +L/+L."""
-    if ev.pet.tier == 1:
+    """Tier 1 friend bought -> give friends +L/+L. Works 4 times per turn."""
+    if ev.pet.tier == 1 and ctx.use(pet, "dragon", 4):
         for friend in ctx.friends(pet):
             ctx.buff(friend, lv, lv, source=pet)
 
@@ -473,9 +475,10 @@ def mammoth(ctx, pet, ev, lv):
 
 @ability("Snake", Trigger.FRIEND_AHEAD_ATTACKS)
 def snake(ctx, pet, ev, lv):
-    """Friend ahead attacks -> deal 5xL damage to one random enemy."""
-    for enemy in ctx.random_enemies(pet, 1):
-        ctx.damage(enemy, 5 * lv, source=pet)
+    """Friend ahead attacks -> deal 5xL damage to one random enemy. Works 5 times per turn."""
+    if ctx.use(pet, "snake", 5):
+        for enemy in ctx.random_enemies(pet, 1):
+            ctx.damage(enemy, 5 * lv, source=pet)
 
 
 @ability("Tiger", Trigger.PASSIVE)
@@ -485,11 +488,11 @@ def tiger(ctx, pet, ev, lv):
 
 @ability("Wolverine", Trigger.FRIEND_HURT)
 def wolverine(ctx, pet, ev, lv):
-    """Every four friends hurt -> remove 2xL health from all enemies."""
+    """Every four friends hurt -> remove 3xL health from all enemies."""
     pet.state["uses:wolverine"] = count = pet.state.get("uses:wolverine", 0) + 1
     if count % 4 == 0:
         for enemy in ctx.enemies(pet):
-            ctx.reduce_health(enemy, 2 * lv, source=pet)
+            ctx.reduce_health(enemy, 3 * lv, source=pet)
 
 
 # =============================================================================
@@ -510,6 +513,12 @@ def mushroom(ctx, pet, ev):
 def cake(ctx, pet, ev):
     pet.sell_bonus += 1
     ctx.say(f"{pet.name}'s Cake: sell value +1")
+
+
+@perk_ability("Bread", Trigger.END_TURN)
+def bread(ctx, pet, ev):
+    """+7 health until next turn: a temporary buff, cleared after the battle (Game.record_result)."""
+    ctx.buff(pet, health=7, source=pet, temporary=True)
 
 
 @perk_ability("Pancakes", Trigger.START_OF_BATTLE)

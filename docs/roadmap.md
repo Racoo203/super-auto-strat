@@ -11,7 +11,6 @@ learns rules that don't exist ([fidelity.md](fidelity.md)).
 
 | Branch | What it does | Depends on |
 |---|---|---|
-| [`engine/turtle-fidelity`](plans/engine-turtle-fidelity.md) | fix the deviations in [fidelity.md](fidelity.md) (Sloth, foods, lives, pet values). Old checkpoints stop loading | parity reference |
 | [`engine/level-up-choice`](plans/engine-level-up-choice.md) *(optional)* | the level-up choice of two pets; changes the action space | Turtle fidelity |
 
 ## Next: measure strength properly
@@ -46,5 +45,11 @@ fingerprint of the game data, and training refuses to mix engines unless `--allo
 The parity reference: the wiki's Turtle Pack pinned in `sap/data/reference/` (2026-12) and
 `tests/parity/`, which measures every pet's stats, trigger and per-level ability numbers and the
 food pool per tier against it. Each gap is a strict xfail, listed in
-[fidelity.md](fidelity.md#parity-tests-the-xfail-list): branch
+[fidelity.md](fidelity.md#parity-tests): branch
 [`engine/parity-reference`](plans/engine-parity-reference.md).
+
+The Turtle Pack fidelity fixes: Sloth is a rare spawn, Bread replaces Lime and Pancakes, a life
+comes back at round 3, Garlic's floor is 2, Giraffe and Penguin act at the start of turn, and 22
+pets' stats and abilities match the wiki. The parity suite has no xfails left; `ENGINE_VERSION` is
+2, so older checkpoints and ghost pools don't load: branch
+[`engine/turtle-fidelity`](plans/engine-turtle-fidelity.md).

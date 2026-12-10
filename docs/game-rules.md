@@ -25,6 +25,8 @@ START ──► STORE ──► FIGHT ──► game over? ──no──► STO
    - Loss: +1 loss and −1 life.
    - Draw (both teams wiped at the same time): nothing changes.
 4. The game ends at **10 wins** (victory) or **0 lives** (defeat). Otherwise, back to the store.
+5. **Life back at round 3.** At the start of round 3, a player below 5 lives gains one back
+   (once per game, never above 5; `LIFE_REGAIN_ROUND` in `sap/config.py`).
 
 Battles run on **copies** of the teams, so every pet starts the next round at full stats.
 Fighting with an empty team is an automatic loss.
@@ -61,9 +63,11 @@ Pets and food come in tiers 1–6. A new tier unlocks every 2 rounds: rounds 1�
 rounds 3–4 → tier 2, … round 11 and later → tier 6. The shop and random opponents only roll
 unlocked tiers.
 
-The content is the **Turtle Pack** (`config.PACK`): 61 pets, all with their abilities
-implemented (the Sloth has none). Pet stats come from `sap/data/pets.csv`. Attack and health are
-capped at 50.
+The content is the **Turtle Pack** (`config.PACK`): 60 pets in the shop pool, all with their
+abilities implemented, plus the **Sloth** (1/1, no ability), which is not in the pool: each shop
+roll has a 1 in 10,000 chance (`SLOTH_CHANCE`) to put a Sloth in the leftmost unfrozen pet slot.
+Pet stats come from `sap/data/pets.csv` and match the wiki
+([fidelity.md](fidelity.md)). Attack and health are capped at 50.
 
 ## Levelling
 
@@ -94,7 +98,9 @@ Every pet ability is a **trigger** and an **effect**: "Faint → give one random
 - **Order:** when several pets react to the same event, the highest attack acts first (ties are
   broken by the seeded random generator). Effects can set off more events, and they all resolve in
   order.
-- **Level scaling:** effects scale linearly with level, so level 3 is three times level 1.
+- **Level scaling:** most effects scale linearly with level (level 3 is three times level 1).
+  The exceptions follow the wiki: Ox always gains +1 attack, Rabbit's, Dragon's, Hippo's and
+  Snake's use limits don't grow with level.
 - **Shop vs battle:** changes made in the shop are permanent. Changes made in battle only touch the
   battle copies. "Until end of battle" buffs bought in the shop (Cupcake, Horse, Dog) wear off
   after the fight.
@@ -111,18 +117,19 @@ at most one perk; a new one replaces the old.
 | Tier | Eaten (instant) | Perk (held) |
 |---|---|---|
 | 1 | Apple: +1/+1 | Honey: faint → summon a 1/1 Bee |
-| 2 | Cupcake: +3/+3 until end of battle. Sleeping Pill (1 credit): the pet faints | Meat Bone: +3 attack damage. Lime: −1 damage taken (min 1) |
-| 3 | Salad Bowl: 2 random pets +1/+1 | Garlic: −2 damage taken (min 1). Cake: end of turn → +1 sell value |
-| 4 | Canned Food: shop pets +1/+1, now and later. Pear: +2/+2 | — |
+| 2 | Cupcake: +3/+3 until end of battle. Sleeping Pill (1 credit): the pet faints | Meat Bone: +3 attack damage |
+| 3 | Salad Bowl: 2 random pets +1/+1 | Garlic: −2 damage taken, never below 2 (a 1-damage hit stays 1). Cake: end of turn → +1 sell value |
+| 4 | Canned Food: shop pets +1/+1, now and later. Pear: +2/+2 | Bread: end of turn → +7 health until end of battle (the perk stays) |
 | 5 | Chocolate: +1 xp. Sushi: 3 random pets +1/+1 | Chili: also hits the 2nd enemy for 5 |
-| 6 | Pizza: 2 random pets +2/+2 | Melon: −20 damage once. Mushroom: come back as 1/1. Steak: +20 attack damage once. Pancakes: start of battle → friends +2/+2 |
+| 6 | Pizza: 2 random pets +2/+2 | Melon: −20 damage once. Mushroom: come back as 1/1. Steak: +20 attack damage once |
 | only stocked by abilities | Bread Crumbs +1/+0 (Pigeon). Milk +1/+2, Better Milk +2/+4, Best Milk +3/+6 (Cow). Apple, Better Apple +2/+2, Best Apple +3/+3 (Worm)\* | Coconut: ignore one hit (Gorilla). Peanut: knock out whatever it attacks and hurts (Scorpion) |
 
 \* Better and Best Apple values are assumed by analogy with Milk.
 
 - A Cat multiplies the stats of food eaten (×2 / ×3 / ×4 by level), twice per turn.
-- Damage perks (Meat Bone, Lime, Garlic, Melon, Steak) apply to all damage, from attacks and from
+- Damage perks (Meat Bone, Garlic, Melon, Steak) apply to all damage, from attacks and from
   abilities. Peanut and Chili only apply to attacks.
+- Lime and Pancakes are Puppy Pack foods: defined in `sap/items.py` but never rolled.
 
 ## Opponents
 
@@ -136,7 +143,10 @@ The terminal game uses random teams.
 
 ## Known quirks
 
-- In the scraped pet data, the level-3 ability text repeats level 2's. That text is only for
-  display. The code is the source of truth and scales level 3 to three times level 1.
+- In the scraped pet data, the level-3 ability text repeats level 2's for pets whose ability
+  didn't change in `engine/turtle-fidelity`. That text is only for display; the code is the source
+  of truth, checked against the wiki by `tests/parity/`.
+- A level-up adds one random next-tier pet to the shop; the real game offers a choice of two
+  ([fidelity.md](fidelity.md), row 6).
 - Values are taken from the Super Auto Pets wiki, simplified: one front pet fights at a time, and
   a fixed 10 credits per round.

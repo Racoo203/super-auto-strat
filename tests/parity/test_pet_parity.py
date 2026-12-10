@@ -7,36 +7,16 @@ as a failure, and the marker has to be removed (and the row in docs/fidelity.md 
 import pytest
 
 from sap.events import ABILITIES
-from sap.pets import PET_POOL
+from sap.pets import PET_POOL, pets_up_to_tier
 from tests.parity.probes import PROBES
 from tests.parity.reference import PET_NAMES, PETS_BY_LEVEL
 
 # --- known mismatches ------------------------------------------------------------------------------
 # pet -> reason. Base stats (tier/attack/health) are compared against PET_POOL (sap/data/pets.csv).
-BASE_STAT_MISMATCHES = {
-    "Duck": "health 3, wiki 2 (0.40)",
-    "Otter": "health 3, wiki 4 (0.40)",
-    "Pigeon": "health 1, wiki 2 (0.46)",
-    "Kangaroo": "health 3, wiki 2 (0.40)",
-    "Snail": "health 2, wiki 3 (0.46)",
-    "Worm": "health 3, wiki 4 (0.43)",
-    "Camel": "health 4, wiki 3 (0.40)",
-    "Hippo": "health 5, wiki 7 (infobox; History says 4/6)",
-    "Penguin": "attack 1, wiki 2 (0.40)",
-    "Armadillo": "2/6, wiki 4/8 (0.44)",
-    "Rhino": "health 9, wiki 7 (0.35)",
-    "Scorpion": "health 1, wiki 3 (0.46)",
-    "Dragon": "attack 6, wiki 3",
-    "Fly": "5/5, wiki 4/4 (0.35)",
-    "Snake": "6/6, wiki 8/3 (0.35)",
-    "Wolverine": "health 4, wiki 7 (0.37)",
-}
+BASE_STAT_MISMATCHES: dict[str, str] = {}  # none since engine/turtle-fidelity
 
 # pet -> reason. The engine's trigger labels (sap/events.py Trigger) against the wiki's.
-TRIGGER_MISMATCHES = {
-    "Giraffe": "engine End turn, wiki Start of turn (0.35)",
-    "Penguin": "engine End turn, wiki Start of turn (0.40)",
-}
+TRIGGER_MISMATCHES: dict[str, str] = {}  # none since engine/turtle-fidelity
 
 # The wiki's trigger wording -> the engine's Trigger label, where they name the same moment.
 TRIGGER_ALIASES = {
@@ -53,10 +33,10 @@ def _param(name, mismatches):
 
 
 # --- pool ------------------------------------------------------------------------------------------
-@pytest.mark.xfail(strict=True, reason="Sloth is in the engine's pool but not the wiki's Turtle Pack "
-                                       "(docs/fidelity.md row 1)")
 def test_pool_matches_reference():
-    assert set(PET_POOL) == set(PET_NAMES)
+    """The shop pool is the wiki's 60 pets. Sloth exists only as a rare spawn (sap/pets.py RARE_PETS)."""
+    assert set(pets_up_to_tier(6)) == set(PET_NAMES)
+    assert set(PET_POOL) - set(PET_NAMES) == {"Sloth"}
 
 
 def test_every_reference_pet_is_in_the_engine():
@@ -85,22 +65,7 @@ def test_trigger(name):
 
 # --- ability numbers, per level ---------------------------------------------------------------------
 # (pet, level) -> reason: the engine's number differs from the wiki's at that level.
-_ALL_LEVELS = {
-    "Bison": "gains +L attack, wiki +2L (0.46)",
-    "Crab": "sets health to 50L% of the healthiest friend, wiki gains 25L% of it (0.40)",
-    "Dragon": "no limit, wiki works 4 times per turn (0.44)",
-    "Hippo": "no limit, wiki works 3 times per battle (0.35)",
-    "Peacock": "gains +4L attack, wiki +3L (0.35)",
-    "Rabbit": "works 4 times per turn, wiki 3 (0.40)",
-    "Snail": "gives all friends +L health, wiki the three nearest friends ahead +L attack",
-    "Snake": "no limit, wiki works 5 times per turn (0.44)",
-    "Wolverine": "removes 2L health, wiki 3L",
-}
-ABILITY_MISMATCHES: dict[tuple[str, int], str] = {
-    **{(name, lv): reason for name, reason in _ALL_LEVELS.items() for lv in (1, 2, 3)},
-    ("Ox", 2): "gains +L attack, wiki +1 at every level",
-    ("Ox", 3): "gains +L attack, wiki +1 at every level",
-}
+ABILITY_MISMATCHES: dict[tuple[str, int], str] = {}  # none since engine/turtle-fidelity
 
 
 def test_every_reference_pet_has_a_probe():

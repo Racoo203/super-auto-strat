@@ -172,11 +172,30 @@ def test_win_and_draw_bookkeeping():
 def test_game_over_on_zero_lives():
     game = Game(seed=1)
     game.start("T")
-    for _ in range(config.STARTING_LIVES):
+    for _ in range(config.STARTING_LIVES + 1):  # +1: the life regained at round 3
         game.end_turn()
-    assert game.is_over and not game.won
+    assert game.is_over and not game.won and game.losses == config.STARTING_LIVES + 1
     with pytest.raises(ActionError):
         game.reroll()
+
+
+def test_life_regained_once_at_round_3():
+    game = Game(seed=1)
+    game.start("T")
+    game.end_turn()  # round 1: loss (empty team)
+    game.end_turn()  # round 2: loss
+    assert game.round == 3 and game.lives == config.STARTING_LIVES - 1  # 5 - 2 + 1
+    game.end_turn()  # round 3: loss
+    assert game.round == 4 and game.lives == config.STARTING_LIVES - 2  # no second regain
+
+
+def test_no_life_above_starting_lives():
+    game = Game(seed=1)
+    game.start("T")
+    game.team.add(Pet("Big", 50, 50))
+    game.end_turn()
+    game.end_turn()
+    assert game.round == 3 and game.lives == config.STARTING_LIVES
 
 
 def test_game_over_on_win_target():

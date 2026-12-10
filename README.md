@@ -115,7 +115,7 @@ Read these in order the first time. After that, jump to whatever you need.
 | `sap/` | the game engine: rules, shop, team, battle, pets, abilities, food, ghosts. Pet data in `sap/data/pets.csv`; the pinned wiki reference for parity tests in `sap/data/reference/` |
 | `sap/env/` | the Gymnasium environment `SuperAutoStrat-v0` |
 | `agents/ppo/` | the PPO agent and its tools (train, run, tune, validate, replay, watch, report, distill…). Its `__init__.py` lists every module |
-| `tests/` | the pytest suite, run by CI on every push (`.github/workflows/ci.yml`). `tests/parity/` checks the engine against the real game's Turtle Pack ([docs/fidelity.md](docs/fidelity.md#parity-tests-the-xfail-list)) |
+| `tests/` | the pytest suite, run by CI on every push (`.github/workflows/ci.yml`). `tests/parity/` checks the engine against the real game's Turtle Pack ([docs/fidelity.md](docs/fidelity.md#parity-tests)) |
 | `docs/` | the guides listed above |
 | `deploy/` | server setup guide and the `check-host.sh` preflight script |
 | `Dockerfile`, `compose.yaml`, `Makefile`, `.env.example` | the server stack |

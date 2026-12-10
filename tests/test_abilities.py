@@ -82,11 +82,13 @@ def test_items_and_perks_unlock_by_tier():
 
 
 # --- perks ---------------------------------------------------------------------
-def test_garlic_reduces_damage_to_minimum_one():
+def test_garlic_reduces_damage_to_minimum_two():
     r = battle([P("Atk", 5, 50)], [dummy(a=0, h=10, perk="Garlic")], turns=1)
     assert "blocks 2" in logtext(r)
+    r = battle([P("Atk", 3, 50)], [dummy(a=0, h=10, perk="Garlic")], turns=1)
+    assert "blocks 1" in logtext(r)  # 3 damage goes down to 2, not 1
     r = battle([P("Atk", 1, 50)], [dummy(a=0, h=10, perk="Garlic")], turns=1)
-    assert "blocks" not in logtext(r)  # 1 damage stays 1
+    assert "blocks" not in logtext(r)  # 1 damage stays 1, never raised to 2
 
 
 def test_melon_blocks_twenty_once():
@@ -130,6 +132,24 @@ def test_honey_summons_bee_and_mushroom_revives():
 def test_pancakes_buff_friends_at_start_of_battle():
     r = battle([dummy(perk="Pancakes"), dummy()], [dummy()], turns=0)
     assert "gives Dummy +2/+2" in logtext(r)
+
+
+def test_bread_gives_seven_health_until_after_the_battle():
+    game = Game(seed=0)
+    game.start("T")
+    game.team.add(dummy(a=1, h=1))
+    buy(game.store, game.team, "Bread")
+    assert game.team[0].perk.name == "Bread" and game.team[0].health == 1
+    game.finish_shop()
+    assert game.team[0].health == 8
+    game.record_result(game.play_battle(Team("E", [dummy(a=0, h=1)])))
+    assert game.team[0].health == 1 and game.team[0].perk.name == "Bread"  # kept for next turn
+
+
+def test_lime_and_pancakes_are_puppy_pack_only():
+    for name in ("Lime", "Pancakes"):
+        assert ITEM_POOL[name].packs == ("Puppy Pack",) and name not in items_up_to_tier(6)
+    assert "Bread" in items_up_to_tier(4) and "Bread" not in items_up_to_tier(3)
 
 
 def test_cake_raises_sell_value_each_end_turn():
@@ -185,9 +205,9 @@ def test_chocolate_gives_xp_and_can_level_up():
 
 
 # --- tier 2 ---------------------------------------------------------------------
-def test_crab_copies_half_health_of_healthiest_friend():
+def test_crab_gains_a_quarter_of_healthiest_friends_health():
     r = battle([P("Crab", 4, 1), dummy(h=20)], [dummy()], turns=0)
-    assert "-> 10" in logtext(r)
+    assert "-> 6" in logtext(r)  # 1 + 25% of 20
 
 
 def test_flamingo_buffs_two_behind():
@@ -207,7 +227,7 @@ def test_kangaroo_grows_when_friend_ahead_attacks():
 
 def test_peacock_gains_attack_when_hurt():
     r = battle([P("Peacock", 2, 5)], [dummy(a=1)], turns=1)
-    assert "Peacock gives Peacock +4/+0" in logtext(r)
+    assert "Peacock gives Peacock +3/+0" in logtext(r)
 
 
 def test_rat_gives_opponent_dirty_rats():
@@ -215,13 +235,14 @@ def test_rat_gives_opponent_dirty_rats():
     assert logtext(r).count("summons Dirty Rat") == 3
 
 
-def test_snail_buffs_after_a_loss():
-    store, team = shop([P("Snail", 2, 2), dummy(a=1, h=1)])
+def test_snail_buffs_three_friends_ahead_after_a_loss():
+    store, team = shop([dummy(a=1, h=1) for _ in range(4)] + [P("Snail", 2, 3)])
     store.trigger(team, Event(Trigger.END_TURN))
-    assert team[1].health == 1
+    assert [p.attack for p in team][:4] == [1, 1, 1, 1]
     store.lost_last_battle = True
     store.trigger(team, Event(Trigger.END_TURN))
-    assert team[1].health == 2
+    assert [p.attack for p in team][:4] == [1, 2, 2, 2]  # the three nearest ahead, attack only
+    assert [p.health for p in team][:4] == [1, 1, 1, 1]
 
 
 def test_spider_summons_a_tier_3_pet():
@@ -269,21 +290,31 @@ def test_elephant_hurts_friend_behind():
     assert "Elephant deals 1 to Dummy" in logtext(r)
 
 
-def test_giraffe_buffs_friend_ahead_at_end_turn():
+def test_giraffe_buffs_friend_ahead_at_start_of_turn():
     store, team = shop([dummy(a=1, h=1), P("Giraffe", 1, 2)])
     store.trigger(team, Event(Trigger.END_TURN))
+    assert (team[0].attack, team[0].health) == (1, 1)
+    store.trigger(team, Event(Trigger.START_TURN))
     assert (team[0].attack, team[0].health) == (2, 2)
 
 
 def test_ox_gains_melon_when_friend_ahead_faints():
     r = battle([dummy(a=0, h=1), P("Ox", 1, 3)], [dummy(a=5)], turns=1)
-    assert "Ox gives Ox Melon" in logtext(r)
+    assert "Ox gives Ox Melon" in logtext(r) and "Ox gives Ox +1/+0" in logtext(r)
 
 
 def test_rabbit_buffs_pet_that_ate():
     store, team = shop([dummy(a=1, h=1), P("Rabbit", 1, 2)])
     buy(store, team, "Apple")
     assert team[0].health == 3
+
+
+def test_rabbit_works_three_times_per_turn():
+    store, team = shop([dummy(a=1, h=1), P("Rabbit", 1, 2)])
+    store.credits = 100
+    for _ in range(4):
+        buy(store, team, "Apple")
+    assert team[0].health == 1 + 4 + 3
 
 
 def test_sheep_summons_two_rams():
@@ -295,7 +326,7 @@ def test_sheep_summons_two_rams():
 def test_bison_needs_level_3_friend():
     store, team = shop([P("Bison", 4, 4), P("Sloth", 1, 1, level=3)])
     store.trigger(team, Event(Trigger.END_TURN))
-    assert (team[0].attack, team[0].health) == (5, 6)
+    assert (team[0].attack, team[0].health) == (6, 6)
 
 
 def test_blowfish_hits_back_when_hurt():
@@ -324,8 +355,8 @@ def test_parrot_copies_friend_ahead_until_end_of_battle():
 
 
 def test_penguin_buffs_leveled_friends():
-    store, team = shop([P("Penguin", 1, 3), P("Sloth", 1, 1, level=2), dummy(a=1, h=1)])
-    store.trigger(team, Event(Trigger.END_TURN))
+    store, team = shop([P("Penguin", 2, 3), P("Sloth", 1, 1, level=2), dummy(a=1, h=1)])
+    store.trigger(team, Event(Trigger.START_TURN))
     assert (team[1].attack, team[2].attack) == (2, 1)
 
 
@@ -429,6 +460,16 @@ def test_dragon_buffs_when_tier_1_bought():
     assert team[1].attack == 2
 
 
+def test_dragon_works_four_times_per_turn():
+    store, team = shop([P("Dragon", 3, 8), dummy(a=1, h=1)])
+    store.credits = 100
+    for _ in range(5):
+        store.pet_slots[0] = make_pet("Ant")
+        store.buy_pet(0, team)
+        store.sell(team, 2)
+    assert team[1].attack == 1 + 4
+
+
 def test_fly_summons_zombie_flies_but_not_for_zombie_flies():
     r = battle([dummy(a=0, h=1), P("Fly", 5, 50)], [dummy(a=50, h=50)], turns=3)
     assert logtext(r).count("summons Zombie Fly") == 1
@@ -462,7 +503,7 @@ def test_tiger_repeats_friend_ahead_in_battle():
 def test_wolverine_triggers_every_four_friend_hurts():
     team = [dummy(a=0), dummy(a=0), dummy(a=0), dummy(a=0), P("Wolverine", 5, 4)]
     r = battle([P("Hedgehog", 0, 1)] + team[:3] + [team[4]], [dummy(a=5, h=50)], turns=1)
-    assert "Wolverine removes 2 health" in logtext(r)
+    assert "Wolverine removes 3 health" in logtext(r)
 
 
 def test_whale_can_swallow_and_release_a_token():

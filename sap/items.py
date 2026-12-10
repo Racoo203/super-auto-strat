@@ -33,8 +33,8 @@ class Item:
         return f"{self.name}: {self.text}"
 
 
-def _perk(name: str, tier: int) -> Item:
-    return Item(name, tier, f"Give one pet {name} ({PERKS[name].text})", perk=name)
+def _perk(name: str, tier: int, packs: tuple[str, ...] = ("Turtle Pack",)) -> Item:
+    return Item(name, tier, f"Give one pet {name} ({PERKS[name].text})", perk=name, packs=packs)
 
 
 ITEM_POOL: dict[str, Item] = {
@@ -47,7 +47,6 @@ ITEM_POOL: dict[str, Item] = {
         Item("Cupcake", 2, "Give one pet +3/+3 until end of battle."),
         _perk("Meat Bone", 2),
         Item("Sleeping Pill", 2, "Make one pet faint.", cost=1),
-        _perk("Lime", 2),
         # tier 3
         _perk("Cake", 3),
         _perk("Garlic", 3),
@@ -55,6 +54,7 @@ ITEM_POOL: dict[str, Item] = {
         # tier 4
         Item("Canned Food", 4, "Give all current and future shop pets +1/+1.", targeted=False),
         Item("Pear", 4, "Give one pet +2/+2."),
+        _perk("Bread", 4),
         # tier 5
         _perk("Chili", 5),
         Item("Chocolate", 5, "Give one pet +1 experience."),
@@ -64,7 +64,9 @@ ITEM_POOL: dict[str, Item] = {
         _perk("Mushroom", 6),
         Item("Pizza", 6, "Give two random pets +2/+2.", targeted=False),
         _perk("Steak", 6),
-        _perk("Pancakes", 6),
+        # Puppy Pack: defined, but never roll in the Turtle Pack
+        _perk("Lime", 2, packs=("Puppy Pack",)),
+        _perk("Pancakes", 6, packs=("Puppy Pack",)),
         # stocked by abilities only
         Item("Bread Crumbs", 0, "Give one pet +1 attack."),
         Item("Better Apple", 0, "Give one pet +2/+2."),

@@ -45,6 +45,10 @@ def load_pool(path: Path = DATA_FILE, pack: str = config.PACK) -> dict[str, PetS
 
 PET_POOL: dict[str, PetSpec] = load_pool()
 
+# Pets that exist (make_pet works, the observation knows them) but never roll in the normal shop
+# pool: Sloth only appears as a rare 1-in-10,000 shop slot (config.SLOTH_CHANCE, Store._roll).
+RARE_PETS = frozenset({"Sloth"})
+
 
 def level_for(xp: int) -> int:
     return 1 + sum(xp >= need for need in config.LEVEL_XP)
@@ -169,11 +173,13 @@ def make_pet(name: str, level: int = 1) -> Pet:
 
 
 def pets_up_to_tier(max_tier: int) -> list[str]:
-    return [n for n, spec in PET_POOL.items() if spec.tier <= max_tier]
+    """The shop pool up to `max_tier` (rare pets excluded)."""
+    return [n for n, spec in PET_POOL.items() if spec.tier <= max_tier and n not in RARE_PETS]
 
 
 def pets_of_tier(tier: int) -> list[str]:
-    return [n for n, spec in PET_POOL.items() if spec.tier == tier]
+    """The shop pool of one tier (rare pets excluded)."""
+    return [n for n, spec in PET_POOL.items() if spec.tier == tier and n not in RARE_PETS]
 
 
 def random_pet(rng: random.Random, max_tier: int = 1) -> Pet:

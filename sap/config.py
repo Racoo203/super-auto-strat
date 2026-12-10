@@ -4,6 +4,7 @@
 PACK = "Turtle Pack"
 
 STARTING_LIVES = 5
+LIFE_REGAIN_ROUND = 3  # at the start of this round, a player below STARTING_LIVES gains one back
 WIN_TARGET = 10
 
 CREDITS_PER_TURN = 10
@@ -11,6 +12,10 @@ PET_COST = 3
 ITEM_COST = 3  # default food price; a few foods override it (e.g. Sleeping Pill)
 SELL_PRICE_PER_LEVEL = 1  # a pet sells for level x this (1/2/3), plus any sell bonus (Cake)
 REROLL_COST = 1
+
+# Each shop roll has this chance to put a Sloth in the leftmost unfrozen pet slot. Sloth is not in
+# the normal shop pool (sap/pets.py RARE_PETS).
+SLOTH_CHANCE = 1 / 10_000
 
 TEAM_SIZE = 5
 

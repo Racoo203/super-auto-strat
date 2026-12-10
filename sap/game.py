@@ -42,6 +42,8 @@ class Game:
 
     def _begin_round(self) -> None:
         self.round += 1
+        if self.round == config.LIFE_REGAIN_ROUND and self.lives < config.STARTING_LIVES:
+            self.lives += 1  # one life back at the start of turn 3, if any were lost
         self.store.round = self.round
         self.store.max_tier = self.max_tier
         self.store.new_visit()

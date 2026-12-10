@@ -124,9 +124,9 @@ def test_end_turn_is_the_composition_of_the_atomic_steps():
 
 def test_finish_shop_returns_the_team_after_end_of_turn_abilities():
     g = started_game()
-    g.team.pets = [Pet("Front", 1, 1), make_pet("Giraffe")]  # Giraffe: end turn -> friend ahead +1/+1
+    g.team.pets = [Pet("Front", 1, 1), make_pet("Monkey")]  # Monkey: end turn -> front friend +2/+2
     fought = g.finish_shop()
-    assert (fought.pets[0].attack, fought.pets[0].health) == (2, 2)
+    assert (fought.pets[0].attack, fought.pets[0].health) == (3, 3)
 
 
 def test_play_battle_empty_team_loses():

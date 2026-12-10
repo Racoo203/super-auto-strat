@@ -221,7 +221,7 @@ class Context:
             return 0
         perk = target.perk
         if perk and perk.damage_reduction:
-            reduced = max(perk.min_damage, amount - perk.damage_reduction)
+            reduced = max(min(amount, perk.min_damage), amount - perk.damage_reduction)  # never raises a hit
             if reduced < amount:
                 self.say(f"{target.name}'s {perk.name} blocks {amount - reduced}")
                 if perk.single_use:
@@ -248,9 +248,6 @@ class Context:
         target.take_damage(amount)
         if source:
             self.say(f"{source.name} removes {amount} health from {target.name}")
-
-    def set_health(self, target: Pet, value: int) -> None:
-        target.base_health += max(1, value) - target.health
 
     def buff(self, target: Pet, attack: int = 0, health: int = 0, source: Pet | None = None,
              temporary: bool = False) -> None:
