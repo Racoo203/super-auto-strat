@@ -9,9 +9,8 @@ order and the checklist. Tick items there, not here.
 The engine must match the real Turtle Pack before any new long training run. Otherwise the agent
 learns rules that don't exist ([fidelity.md](fidelity.md)).
 
-| Branch | What it does | Depends on |
-|---|---|---|
-| [`engine/level-up-choice`](plans/engine-level-up-choice.md) *(optional)* | the level-up choice of two pets; changes the action space | Turtle fidelity |
+All engine fidelity branches are merged (see "Already done"). New deviations go in
+[fidelity.md](fidelity.md) first.
 
 ## Next: measure strength properly
 
@@ -53,3 +52,10 @@ comes back at round 3, Garlic's floor is 2, Giraffe and Penguin act at the start
 pets' stats and abilities match the wiki. The parity suite has no xfails left; `ENGINE_VERSION` is
 2, so older checkpoints and ghost pools don't load: branch
 [`engine/turtle-fidelity`](plans/engine-turtle-fidelity.md).
+
+The level-up reward: a level-up in the shop puts two linked pets of the next tier at the left of
+the shop, and buying one removes the other (the wiki's rule, instead of the blocking pick the
+branch brief first described); combining two level-2 pets earns no reward. The action table is
+unchanged, but the observation gains a linked flag per pet, and `ENGINE_VERSION` is 3, so older
+checkpoints and ghost pools don't load: branch
+[`engine/level-up-choice`](plans/engine-level-up-choice.md).

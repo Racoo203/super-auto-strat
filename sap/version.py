@@ -18,7 +18,9 @@ import warnings
 from functools import cache
 from pathlib import Path
 
-ENGINE_VERSION = 2  # 2: Turtle Pack fidelity fixes (engine/turtle-fidelity)
+# 2: Turtle Pack fidelity fixes (engine/turtle-fidelity)
+# 3: level-up reward of two linked pets; observation gains a linked flag (engine/level-up-choice)
+ENGINE_VERSION = 3
 
 
 class EngineMismatchError(ValueError):

@@ -5,7 +5,8 @@
   shop pets  MAX_STORE_PET_SLOTS pet blocks
   shop items MAX_STORE_ITEM_SLOTS item blocks
   pet block  present, species one-hot (+ "other" for summoned tokens), attack, health, level, xp,
-             tier, perk one-hot, frozen
+             tier, perk one-hot, frozen, linked (a level-up reward pet: buying it removes its
+             partner; linked shop pets come in adjacent pairs, left to right)
   item block present, item one-hot, price, frozen
 """
 
@@ -26,7 +27,7 @@ PERK_NAMES = list(PERKS)
 ITEM_NAMES = list(ITEM_POOL)
 
 N_GLOBAL = 6
-PET_BLOCK = 1 + len(SPECIES) + 1 + 5 + len(PERK_NAMES) + 1
+PET_BLOCK = 1 + len(SPECIES) + 1 + 5 + len(PERK_NAMES) + 2
 ITEM_BLOCK = 1 + len(ITEM_NAMES) + 2
 OBS_SIZE = N_GLOBAL + (T + P) * PET_BLOCK + I * ITEM_BLOCK
 OBS_HIGH = 5.0  # features are scaled to ~[0, 1]; values are clipped to [0, OBS_HIGH]
@@ -44,7 +45,7 @@ def observation_layout() -> dict[str, tuple[int, int]]:
     return layout
 
 
-def encode_pet(obs: np.ndarray, pos: int, pet: Pet | None, frozen: bool) -> None:
+def encode_pet(obs: np.ndarray, pos: int, pet: Pet | None, frozen: bool, linked: bool = False) -> None:
     if pet is None:
         return
     obs[pos] = 1
@@ -58,6 +59,7 @@ def encode_pet(obs: np.ndarray, pos: int, pet: Pet | None, frozen: bool) -> None
     if pet.perk is not None:
         obs[k + 5 + PERK_NAMES.index(pet.perk.name)] = 1
     obs[k + 5 + len(PERK_NAMES)] = float(frozen)
+    obs[k + 6 + len(PERK_NAMES)] = float(linked)
 
 
 def encode_observation(game: Game, shop_actions: int, max_shop_actions: int, max_rounds: int) -> np.ndarray:
@@ -74,7 +76,7 @@ def encode_observation(game: Game, shop_actions: int, max_shop_actions: int, max
         pos += PET_BLOCK
     for i in range(P):
         pet = g.store.pet_slots[i] if i < len(g.store.pet_slots) else None
-        encode_pet(obs, pos, pet, frozen=g.store.is_frozen(pet))
+        encode_pet(obs, pos, pet, frozen=g.store.is_frozen(pet), linked=g.store.is_linked(pet))
         pos += PET_BLOCK
     for i in range(I):
         slot = g.store.item_slots[i] if i < len(g.store.item_slots) else None

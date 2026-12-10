@@ -13,7 +13,7 @@ PRs 9 and 10 can run alongside 6–8 if you want two streams.
 | 2 | `engine/version-stamp` | none | No. Adds a version field; old files still load |
 | 3 | `engine/parity-reference` | 2 | No |
 | 4 | `engine/turtle-fidelity` | 3 | **Yes**: new engine version, observation size changes |
-| 5 | `engine/level-up-choice` (optional) | 4 | **Yes**: action space changes |
+| 5 | `engine/level-up-choice` (optional) | 4 | **Yes**: observation size changes (action space kept) |
 | 6 | `eval/scripted-bots` | 4 | No |
 | 7 | `eval/benchmark-objective` | 6 | New objective |
 | 8 | `eval/ratings-league` | 7 | No |
@@ -28,7 +28,7 @@ PRs 9 and 10 can run alongside 6–8 if you want two streams.
 - [x] 2. `engine/version-stamp`
 - [x] 3. `engine/parity-reference`
 - [x] 4. `engine/turtle-fidelity`
-- [ ] 5. `engine/level-up-choice` (optional)
+- [x] 5. `engine/level-up-choice` (optional)
 - [ ] 6. `eval/scripted-bots`
 - [ ] 7. `eval/benchmark-objective`
 - [ ] 8. `eval/ratings-league`

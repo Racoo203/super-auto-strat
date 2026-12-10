@@ -50,7 +50,8 @@ def do_action(game: Game, choice: str) -> str | None:
             raw = input(f"Stack onto a {shop_pet.name} at position (Enter for a new slot): ").strip()
             if raw.isdigit():
                 target = int(raw) - 1
-        return f"Bought {game.buy_pet(slot, target)}."
+        reward = " (level-up reward; its linked partner left the shop)" if store.is_linked(shop_pet) else ""
+        return f"Bought {game.buy_pet(slot, target)}{reward}."
     if choice == "2":
         slot = ask_index("Item slot", len(store.item_slots))
         if slot is None:
