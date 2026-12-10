@@ -9,6 +9,7 @@ import pytest
 from agents.ppo.ratings import (
     MatchResult,
     RatingError,
+    TrueSkill,
     bootstrap_ci,
     expected_score,
     fit_bradley_terry,
@@ -110,6 +111,36 @@ def test_bootstrap_ci_contains_truth_and_narrows():
         assert lo <= TRUE[p] <= hi, (p, lo, hi)
         assert hi - lo < small[p][1] - small[p][0]
     assert large["bot:greedy"] == (1000.0, 1000.0)
+
+
+def test_trueskill_win_matches_reference():
+    ts = TrueSkill()
+    ts.rate("x", "y", 1)
+    (mu_x, s_x), (mu_y, s_y) = ts.get("x"), ts.get("y")
+    # reference values of the trueskill package: rate_1vs1(Rating(), Rating())
+    assert (mu_x, s_x) == (pytest.approx(29.396, abs=1e-3), pytest.approx(7.171, abs=1e-3))
+    assert (mu_y, s_y) == (pytest.approx(20.604, abs=1e-3), pytest.approx(7.171, abs=1e-3))
+    ts2 = TrueSkill()
+    ts2.rate("y", "x", 0)  # the same game seen from the loser
+    assert ts2.get("x") == pytest.approx(ts.get("x")) and ts2.get("y") == pytest.approx(ts.get("y"))
+
+
+def test_trueskill_draw_matches_reference():
+    ts = TrueSkill()
+    ts.rate("x", "y", 0.5)
+    for p in ("x", "y"):
+        mu, s = ts.get(p)
+        assert mu == pytest.approx(25.0, abs=1e-3) and s == pytest.approx(6.458, abs=1e-3)
+
+
+def test_trueskill_orders_known_strengths_and_shrinks_sigma():
+    results = simulate(TRUE, 200, seed=7)
+    random.Random(0).shuffle(results)
+    ts = TrueSkill().rate_all(results)
+    order = sorted(TRUE, key=lambda p: ts.get(p)[0])
+    assert order == ["a", "bot:greedy", "b", "c"]
+    assert all(ts.get(p)[1] < 25 / 3 / 2 for p in TRUE)
+    assert ts.conservative("c") == pytest.approx(ts.get("c")[0] - 3 * ts.get("c")[1])
 
 
 def test_score_table_is_symmetric():

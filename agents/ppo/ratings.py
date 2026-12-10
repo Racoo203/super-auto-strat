@@ -187,6 +187,67 @@ def bootstrap_ci(
     return out
 
 
+_N = NormalDist()
+
+
+class TrueSkill:
+    """Online two-player TrueSkill with draws. Players start at (mu, sigma) on first sight.
+
+    `rate(player, opponent, outcome)` updates both after one game (outcome = player's score).
+    The conservative skill mu - 3 sigma is what PBT-style selection should rank by.
+    """
+
+    def __init__(self, mu: float = 25.0, sigma: float = 25.0 / 3, beta: float | None = None,
+                 tau: float | None = None, draw_probability: float = 0.10):
+        self.mu0, self.sigma0 = mu, sigma
+        self.beta = sigma / 2 if beta is None else beta
+        self.tau = sigma / 100 if tau is None else tau
+        self.draw_probability = draw_probability
+        self.players: dict[str, tuple[float, float]] = {}
+
+    def get(self, player: str) -> tuple[float, float]:
+        return self.players.get(player, (self.mu0, self.sigma0))
+
+    def conservative(self, player: str) -> float:
+        mu, sigma = self.get(player)
+        return mu - 3 * sigma
+
+    def ratings(self) -> dict[str, tuple[float, float]]:
+        return dict(self.players)
+
+    def rate(self, player: str, opponent: str, outcome: float) -> None:
+        if outcome == 0.5:
+            self._update(player, opponent, draw=True)
+        elif outcome == 1:
+            self._update(player, opponent, draw=False)
+        elif outcome == 0:
+            self._update(opponent, player, draw=False)
+        else:
+            raise ValueError(f"outcome must be 0, 0.5 or 1, got {outcome!r}")
+
+    def rate_all(self, results: Iterable[MatchResult]) -> "TrueSkill":
+        for m in results:
+            self.rate(m.player, m.opponent, m.outcome)
+        return self
+
+    def _update(self, a: str, b: str, draw: bool) -> None:
+        """a beat b (or drew with b, if draw)."""
+        (mu_a, s_a), (mu_b, s_b) = self.get(a), self.get(b)
+        var_a, var_b = s_a ** 2 + self.tau ** 2, s_b ** 2 + self.tau ** 2  # dynamics before the game
+        c = math.sqrt(2 * self.beta ** 2 + var_a + var_b)
+        eps = _N.inv_cdf((self.draw_probability + 1) / 2) * math.sqrt(2) * self.beta / c
+        t = (mu_a - mu_b) / c
+        if draw:
+            denom = _N.cdf(eps - t) - _N.cdf(-eps - t)
+            v = (_N.pdf(-eps - t) - _N.pdf(eps - t)) / denom
+            w = v ** 2 + ((eps - t) * _N.pdf(eps - t) + (eps + t) * _N.pdf(eps + t)) / denom
+        else:
+            v = _N.pdf(t - eps) / _N.cdf(t - eps)
+            w = v * (v + t - eps)
+        self.players[a] = (mu_a + var_a / c * v, math.sqrt(var_a * (1 - var_a / c ** 2 * w)))
+        self.players[b] = (mu_b - var_b / c * v, math.sqrt(var_b * (1 - var_b / c ** 2 * w)))
+
+
 def score_table(results: Iterable[MatchResult]) -> dict[tuple[str, str], tuple[float, int]]:
     """{(a, b): (mean score of a against b, games)} over both directions, for every pair that met."""
     games, score = defaultdict(int), defaultdict(float)
