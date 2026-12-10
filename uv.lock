@@ -12,6 +12,7 @@ constraints = [
     { name = "gymnasium", specifier = "==1.3.0" },
     { name = "matplotlib", specifier = "==3.10.9" },
     { name = "numpy", specifier = "==2.4.3" },
+    { name = "omegaconf", specifier = "==2.4.0" },
     { name = "optuna", specifier = "==5.1.0" },
     { name = "optuna-dashboard", specifier = "==0.21.0" },
     { name = "pandas", specifier = "==3.0.2" },
@@ -526,6 +527,18 @@ wheels = [
 ]
 
 [[package]]
+name = "omegaconf"
+version = "2.4.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pyyaml" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/cc/10/1cabf3188a4d9684a06568c7fd76f9536eede625733c8399cf1f5337b83e/omegaconf-2.4.0.tar.gz", hash = "sha256:7e219a70bea371da250285b9c01c7db027bc421722799c2cc4ff14bc4a2a753b", size = 3544508, upload-time = "2026-10-09T12:44:02.326Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/4f/bd/0d9f8247b0819385213d09564eda5c52d3673313c2414d51f72883ec24cd/omegaconf-2.4.0-py3-none-any.whl", hash = "sha256:f141a664c777582405e3cc6e0545ecc79429e79f844995b1a6e71c35946a025c", size = 254152, upload-time = "2026-10-09T12:43:59.764Z" },
+]
+
+[[package]]
 name = "optuna"
 version = "5.1.0"
 source = { registry = "https://pypi.org/simple" }
@@ -740,6 +753,7 @@ dependencies = [
     { name = "gymnasium" },
     { name = "matplotlib" },
     { name = "numpy" },
+    { name = "omegaconf" },
     { name = "optuna" },
     { name = "optuna-dashboard" },
     { name = "pandas" },
@@ -757,6 +771,7 @@ requires-dist = [
     { name = "gymnasium", specifier = ">=1.0" },
     { name = "matplotlib", specifier = ">=3.8" },
     { name = "numpy", specifier = ">=1.26" },
+    { name = "omegaconf", specifier = ">=2.3" },
     { name = "optuna", specifier = ">=4.0" },
     { name = "optuna-dashboard", specifier = ">=0.17" },
     { name = "pandas", specifier = ">=2.0" },
