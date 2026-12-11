@@ -36,6 +36,27 @@ def summarize_episodes(episodes: list[EpisodeStats], prefix: str = "") -> dict[s
     return out
 
 
+def summarize_rounds(shop_actions: list[int], forced: list[bool], prefix: str = "") -> dict[str, float]:
+    """Shop actions per round (mean, p90, max) and the share of rounds ended by max_shop_actions
+    rather than by the agent; {} if no round ended."""
+    if not shop_actions:
+        return {}
+    a = np.asarray(shop_actions, dtype=float)
+    return {
+        f"{prefix}shop_actions_per_round": float(a.mean()),
+        f"{prefix}shop_actions_per_round_p90": float(np.percentile(a, 90)),
+        f"{prefix}shop_actions_per_round_max": float(a.max()),
+        f"{prefix}forced_end_turn_rate": float(np.mean(forced)),
+    }
+
+
+class Round(NamedTuple):
+    """One shop phase that ended (in a battle) in a training env."""
+    env: int           # env column (-> which policy)
+    shop_actions: int  # shop actions taken before the battle (SapEnv info["round_shop_actions"])
+    forced: bool       # ended by max_shop_actions, not by the agent's end_turn
+
+
 class Battle(NamedTuple):
     """One battle fought in a training env."""
     env: int     # env column (-> which policy)
@@ -50,6 +71,7 @@ class EpisodeTracker:
         self.len = np.zeros(n_envs, dtype=int)
         self.finished: list[EpisodeStats] = []
         self.battles: list[Battle] = []
+        self.rounds: list[Round] = []
 
     def update(self, reward: np.ndarray, done: np.ndarray, info: dict | None = None) -> None:
         self.ret += reward
@@ -62,6 +84,11 @@ class EpisodeTracker:
                     rnd = int(src["battle_round"][i]) if "battle_round" in src else 0
                     outcome = str(src["battle"][i]) if "battle" in src else ""
                     self.battles.append(Battle(int(i), int(src["opponent_source"][i]), rnd, outcome))
+            if "round_shop_actions" in src:
+                forced, has_forced = src.get("forced_end_turn"), src.get("_forced_end_turn")
+                for i in np.flatnonzero(src["_round_shop_actions"]):
+                    was_forced = has_forced is not None and bool(has_forced[i]) and bool(forced[i])
+                    self.rounds.append(Round(int(i), int(src["round_shop_actions"][i]), was_forced))
         for i in np.flatnonzero(done):
             stats = EpisodeStats(float(self.ret[i]), int(self.len[i]), env=int(i))
             if final and final.get("_wins", np.zeros(len(done), bool))[i]:
@@ -76,6 +103,11 @@ class EpisodeTracker:
     def pop(self) -> list[EpisodeStats]:
         """Stats of every episode finished since the last pop."""
         out, self.finished = self.finished, []
+        return out
+
+    def pop_rounds(self) -> list[Round]:
+        """Every round that ended since the last call: env, shop actions taken, forced or not."""
+        out, self.rounds = self.rounds, []
         return out
 
     def pop_battles(self) -> list[Battle]:
