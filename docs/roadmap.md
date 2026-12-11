@@ -19,9 +19,8 @@ league and the YAML configs are done (see "Already done").
 
 ## Later: scale the training
 
-| Branch | What it does | Depends on |
-|---|---|---|
-| [`train/pbt`](plans/train-pbt.md) | population-based training over the multi-policy setup | ratings league, OmegaConf configs, PFSP |
+Population-based training is done (see "Already done"). Every branch of the PR plan is merged;
+new work starts with a new brief in `docs/plans/`.
 
 ## Already done
 
@@ -94,3 +93,11 @@ that is updated after every rollout and saved as `ghosts/pfsp.json`. `uniform` s
 and draws exactly as before. `ghosts/pfsp_entropy` logs how spread out the sampling is
 ([architecture.md](architecture.md#self-play-with-ghosts)): branch
 [`selfplay/pfsp`](plans/selfplay-pfsp.md).
+
+Population-based training: with `pbt.enabled` the policies of a multi-policy run are a population,
+each with its own `lr`, `entropy_coef`, `clip_eps`, `gae_lambda` and `ghost_history_prob`. Every
+`pbt.interval` updates they are scored by benchmark win rate plus in-population TrueSkill, and the
+bottom quarter copies a top member and perturbs its genes. An optional exploiter trains against
+the leader. Steps go to `pbt.jsonl` and `pbt/*`, members are saved in the checkpoints and restored
+on `--resume`; `configs/pbt/pbt-4.yaml` runs four members ([training.md](training.md#population-based-training),
+[ADR 0004](decisions/0004-pbt.md)): branch [`train/pbt`](plans/train-pbt.md).

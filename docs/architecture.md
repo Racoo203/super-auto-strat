@@ -164,6 +164,7 @@ re-export their modules' names.
 | `core/checkpoints.py` | save / load / prune checkpoints |
 | `selfplay/pool.py` | glue between the envs and the ghost pool |
 | `selfplay/pfsp.py` | PFSP: per-policy win rates by opponent source and round bucket, sampling entropy |
+| `selfplay/pbt.py` | population-based training: members and their genes, fitness, exploit/explore ([training.md](training.md#population-based-training)) |
 
 ### What happens in one update
 
@@ -228,6 +229,12 @@ so self-play needs no lobby or lockstep.
 - With `n_policies = P > 1`, env *i* is played by policy *i mod P*, and with `opponents="others"`
   each policy only fights the other policies' ghosts. Each policy gets its own PPO update on its
   own columns of the buffer.
+- **Population-based training** (`pbt.enabled`, `selfplay/pbt.py`) makes those policies a
+  population: each has its own `lr`, `entropy_coef`, `clip_eps`, `gae_lambda` (passed to GAE per
+  seat) and `ghost_history_prob` (passed to its seats' `GhostOpponent`s). Every `pbt.interval`
+  updates the members are scored (benchmark win rate + TrueSkill from a round robin among them),
+  and the worst copy the best and perturb their genes. An optional exploiter's seats fight only the
+  leader's ghosts ([ADR 0004](decisions/0004-pbt.md)).
 - **Why evaluation is against fixed opponents.** In self-play the agent is playing itself, so its
   win rate drifts toward 50% whatever its strength. A benchmark is a frozen ghost pool built once
   from the scripted bots' teams (`agents/ppo/evaluation/benchmark.py`, [benchmarks/](../benchmarks/README.md)).

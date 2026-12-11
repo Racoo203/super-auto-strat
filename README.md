@@ -77,7 +77,7 @@ Read these in order the first time. After that, jump to whatever you need.
 | [Glossary](docs/glossary.md) | ghost, seat, update, trial, objective… every term in one place |
 | [Fidelity](docs/fidelity.md) | where the engine still differs from the real Turtle Pack, and which branch fixes each difference |
 | [Roadmap](docs/roadmap.md) | what comes now, next and later, one branch per item |
-| [Decision records](docs/decisions/README.md) | why ghost self-play, why this objective, why a flat MLP |
+| [Decision records](docs/decisions/README.md) | why ghost self-play, why this objective, why a flat MLP, why PBT this way |
 
 ### Use it
 
@@ -105,8 +105,8 @@ Read these in order the first time. After that, jump to whatever you need.
 | [Metrics reference](docs/metrics.md) | every logged metric: exact definition, unit, what it averages over, opponent, source line |
 | `make help` (on the server) | every Makefile target |
 | `python -m agents.ppo.run --help` | every training flag |
-| [`agents/ppo/config.py`](agents/ppo/config.py) | every training setting (groups `run`, `ppo`, `selfplay`, `eval`, `env`), with comments |
-| [`configs/`](configs/) | experiment files in YAML (`--config`): shared `base.yaml`, `experiments/`, `tune/` search spaces ([docs/training.md](docs/training.md#configuration)) |
+| [`agents/ppo/config.py`](agents/ppo/config.py) | every training setting (groups `run`, `ppo`, `selfplay`, `eval`, `env`, `pbt`), with comments |
+| [`configs/`](configs/) | experiment files in YAML (`--config`): shared `base.yaml`, `experiments/`, `tune/` search spaces, `pbt/` population-based training ([docs/training.md](docs/training.md#configuration)) |
 | [`sap/config.py`](sap/config.py) | every game balance constant |
 
 ## Repo layout

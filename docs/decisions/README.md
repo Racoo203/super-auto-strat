@@ -10,3 +10,4 @@ its file, with its status set to "Superseded by NNNN".
 | [0001](0001-ghost-self-play.md) | Self-play through asynchronous ghost opponents | Accepted |
 | [0002](0002-objective.md) | The objective is the game win rate against a fixed benchmark | Accepted (revised in `eval/benchmark-objective`; before, the battle win rate vs random teams) |
 | [0003](0003-flat-mlp.md) | A flat observation vector and a shared-trunk MLP actor-critic | Accepted |
+| [0004](0004-pbt.md) | Population-based training over the multi-policy run | Accepted (`train/pbt`) |
