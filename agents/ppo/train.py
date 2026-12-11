@@ -1,4 +1,4 @@
-"""The PPO training loop (formerly inline in PPO.ipynb), with tracking.
+"""The PPO training loop (formerly inline in notebooks/PPO.ipynb), with tracking.
 
     from agents.ppo import ExperimentConfig, train
     cfg = ExperimentConfig.from_flat
