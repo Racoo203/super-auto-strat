@@ -8,6 +8,23 @@ from sap.game import Game
 
 from .actions import ACTIONS
 
+# One line per action kind: when is_legal() allows it. Documentation only (tests check the keys
+# match the kinds in ACTIONS). Every kind is also illegal once the game is over, and when it
+# would only undo the previous shop action (undoes_last).
+LEGALITY_RULES: dict[str, str] = {
+    "buy_pet": "shop pet slot filled and credits >= PET_COST; into a free slot needs a team with room, "
+               "onto team pet b needs the same species, not at max level",
+    "buy_item": "shop item slot filled and credits >= its price; a targeted item needs team pet b, "
+                "an untargeted one uses b = 0",
+    "sell": "team slot a holds a pet",
+    "combine": "team pets a and b exist, are the same species, and b is not at max level",
+    "move": "team pets a and b exist; reversing the previous move is not allowed",
+    "freeze_pet": "shop pet slot filled; toggling the same slot twice in a row is not allowed",
+    "freeze_item": "shop item slot filled; toggling the same slot twice in a row is not allowed",
+    "reroll": "credits >= REROLL_COST",
+    "end_turn": "always legal",
+}
+
 
 def undoes_last(action: int, last_action: int | None) -> bool:
     """True if `action` would just revert `last_action` (the previous shop action this round)."""

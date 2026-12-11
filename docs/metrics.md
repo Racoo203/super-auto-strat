@@ -125,7 +125,7 @@ actions, or takes the argmax when `eval_greedy`. The opponent is a **random team
 | `eval/ret` | sum of rewards over the game | reward | eval games | `agents/ppo/evaluation/evaluate.py:263` |
 | `eval/steps_per_round` | Σ steps / Σ rounds | steps / round | pooled across eval games | `agents/ppo/evaluation/evaluate.py:264` |
 | `eval/invalid_rate` | share of steps whose action raised `ActionError` (should be ~0: the mask mirrors the rules) | fraction 0–1 | every step of every eval game, pooled | `agents/ppo/evaluation/evaluate.py:265` |
-| `eval/shop_actions_per_round`, `_p90`, `_max` | shop actions taken before each battle (`StepRecord.round_shop_actions` on the step that ended the round), as in `train/` above | actions / round | rounds pooled across eval games | `agents/ppo/evaluation/evaluate.py:253`–`254`, `agents/ppo/core/tracking.py:39` |
+| `eval/shop_actions_per_round`, `eval/shop_actions_per_round_p90`, `eval/shop_actions_per_round_max` | shop actions taken before each battle (`StepRecord.round_shop_actions` on the step that ended the round), as in `train/` above | actions / round | rounds pooled across eval games | `agents/ppo/evaluation/evaluate.py:253`–`254`, `agents/ppo/core/tracking.py:39` |
 | `eval/forced_end_turn_rate` | share of eval rounds ended by `max_shop_actions` | fraction 0–1 | rounds pooled across eval games | `agents/ppo/evaluation/evaluate.py:254` |
 
 Every other `summarize_records` prefix (`eval/bench/`, `eval/vs_ghosts/`, ...) gets the same four

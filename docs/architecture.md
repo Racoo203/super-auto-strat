@@ -8,6 +8,11 @@ one tells you how the parts *connect*.
 
 Unfamiliar words (ghost, seat, update, trial…) are defined in the [glossary](glossary.md).
 
+For a visual map of the same system, open the [system explorer](system/index.html) in a browser.
+It is generated from the code (`make system-docs`, `scripts/build_system_docs.py`), and it shows the
+round flow, the action table, the observation layout and every config key, with links back to
+this page and to the source.
+
 ## The four layers
 
 ```

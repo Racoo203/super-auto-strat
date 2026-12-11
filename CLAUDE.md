@@ -46,6 +46,9 @@ These rules apply to every task in this repo. They override defaults.
 2. **Final commit: documentation.** Update the docs the change touches (`README.md` tables,
    `docs/*.md`, `docs/decisions/`, `docs/roadmap.md`) and tick the branch in the
    `docs/plans/pr-plan.md` checklist. Check every `file:line` reference you wrote.
+   If the branch changes actions, the observation, config keys, game constants or metrics
+   (`docs/metrics.md`), re-run `make system-docs` (`uv run python scripts/build_system_docs.py`)
+   and commit `docs/system/`; CI fails when it is out of date.
 3. Push the branch: `git push -u origin <branch>`. Do not open or merge the pull request; the
    user does that.
 4. Report: branch, base, commit list, test result, and the worktree path. Leave the worktree in

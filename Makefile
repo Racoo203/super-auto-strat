@@ -13,7 +13,7 @@ RUN := $(COMPOSE) run --rm --no-deps
 
 .DEFAULT_GOAL := help
 .PHONY: help check build test gpu smoke up down stop restart logs ps shell backup \
-        tune tune-logs tune-stop validate validate-logs validate-stop report
+        tune tune-logs tune-stop validate validate-logs validate-stop report system-docs
 
 help:  ## list targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -40,6 +40,9 @@ build:  ## build the image, tagged with the current commit
 
 test: build  ## run the test suite inside the image
 	$(RUN) train python -m pytest -q -p no:cacheprovider
+
+system-docs:  ## rebuild docs/system (data.json + index.html) from the code; runs locally with uv, no Docker
+	uv run python scripts/build_system_docs.py
 
 gpu: build  ## show which device training will use inside the container
 	$(RUN) train python -c "import torch; from agents.ppo.config import get_device; print('torch', torch.__version__, '| cuda', torch.version.cuda, '| device', get_device(), '|', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'NO GPU')"

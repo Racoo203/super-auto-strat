@@ -101,3 +101,10 @@ is 30, and training and evaluation log `shop_actions_per_round` and `forced_end_
 change scale, so don't compare returns or value losses across it; old checkpoints load as `step`
 ([ADR 0005](decisions/0005-round-discount.md)): branch
 [`env/round-discount`](plans/env-round-discount.md).
+
+The system explorer: [`docs/system/index.html`](system/index.html) is one self-contained page that
+maps the system. It covers the system map, a steppable round, the action grid with legality rules,
+the observation strip, the training loop, self-play and evaluation, a searchable config table and
+the decision records. `scripts/build_system_docs.py` (`make system-docs`) generates its facts from
+the code into `docs/system/data.json`. CI fails when the committed files no longer match the code:
+branch `docs/system-explorer`.

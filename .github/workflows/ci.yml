@@ -16,6 +16,8 @@ jobs:
           enable-cache: true
       - run: uv sync --frozen
       - run: uv run --frozen python -m pytest -q
+      - name: system docs are up to date (make system-docs)
+        run: uv run --frozen python scripts/build_system_docs.py --check
       - name: smoke train (CPU, 2 updates + resume)
         run: |
           A="--config configs/experiments/baseline-selfplay.yaml --name smoke run.runs_dir=/tmp/smoke run.n_envs=2 eval.every=1 eval.episodes=2 run.checkpoint_every=1"
