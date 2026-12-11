@@ -1,0 +1,2257 @@
+{
+ "repo": "https://github.com/Racoo203/super-auto-strat",
+ "engine": {
+  "version": 3,
+  "fingerprint": "2fa33cbbfa98",
+  "pack": "Turtle Pack",
+  "source": "sap/version.py"
+ },
+ "game": [
+  {
+   "name": "PACK",
+   "value": "Turtle Pack",
+   "comment": "Content pack: which pets and food are in the game (see sap/data/pets.csv and sap/items.py).",
+   "line": 4
+  },
+  {
+   "name": "STARTING_LIVES",
+   "value": 5,
+   "comment": "",
+   "line": 6
+  },
+  {
+   "name": "LIFE_REGAIN_ROUND",
+   "value": 3,
+   "comment": "at the start of this round, a player below STARTING_LIVES gains one back",
+   "line": 7
+  },
+  {
+   "name": "WIN_TARGET",
+   "value": 10,
+   "comment": "",
+   "line": 8
+  },
+  {
+   "name": "CREDITS_PER_TURN",
+   "value": 10,
+   "comment": "",
+   "line": 10
+  },
+  {
+   "name": "PET_COST",
+   "value": 3,
+   "comment": "",
+   "line": 11
+  },
+  {
+   "name": "ITEM_COST",
+   "value": 3,
+   "comment": "default food price; a few foods override it (e.g. Sleeping Pill)",
+   "line": 12
+  },
+  {
+   "name": "SELL_PRICE_PER_LEVEL",
+   "value": 1,
+   "comment": "a pet sells for level x this (1/2/3), plus any sell bonus (Cake)",
+   "line": 13
+  },
+  {
+   "name": "REROLL_COST",
+   "value": 1,
+   "comment": "",
+   "line": 14
+  },
+  {
+   "name": "SLOTH_CHANCE",
+   "value": 0.0001,
+   "comment": "Each shop roll has this chance to put a Sloth in the leftmost unfrozen pet slot. Sloth is not in the normal shop pool (sap/pets.py RARE_PETS).",
+   "line": 18
+  },
+  {
+   "name": "TEAM_SIZE",
+   "value": 5,
+   "comment": "",
+   "line": 20
+  },
+  {
+   "name": "STORE_PET_SLOTS",
+   "value": {
+    "1": 3,
+    "5": 4,
+    "9": 5
+   },
+   "comment": "Shop slots grow with the rounds: {first round: slot count}. Pets: 3 slots, 4 from round 5, 5 from round 9. Food: 1 slot, 2 from round 3.",
+   "line": 24
+  },
+  {
+   "name": "STORE_ITEM_SLOTS",
+   "value": {
+    "1": 1,
+    "3": 2
+   },
+   "comment": "",
+   "line": 25
+  },
+  {
+   "name": "MAX_STORE_PET_SLOTS",
+   "value": 7,
+   "comment": "Abilities, level-ups and frozen leftovers can add slots beyond these, up to these caps.",
+   "line": 27
+  },
+  {
+   "name": "MAX_STORE_ITEM_SLOTS",
+   "value": 6,
+   "comment": "",
+   "line": 28
+  },
+  {
+   "name": "TIER_UNLOCK_ROUNDS",
+   "value": 2,
+   "comment": "Tier unlocks: a new pet/food tier opens every TIER_UNLOCK_ROUNDS rounds. Rounds 1-2 -> tier 1, rounds 3-4 -> tier 2, ..., round 11+ -> tier 6.",
+   "line": 32
+  },
+  {
+   "name": "MAX_TIER",
+   "value": 6,
+   "comment": "",
+   "line": 33
+  },
+  {
+   "name": "LEVEL_XP",
+   "value": [
+    2,
+    5
+   ],
+   "comment": "Leveling: xp needed to reach level 2 and level 3. Each stacked copy adds 1 xp, so 3 copies -> level 2 and 6 copies -> level 3.",
+   "line": 37
+  },
+  {
+   "name": "MAX_LEVEL",
+   "value": 3,
+   "comment": "",
+   "line": 38
+  },
+  {
+   "name": "MAX_XP",
+   "value": 5,
+   "comment": "",
+   "line": 39
+  },
+  {
+   "name": "MAX_STAT",
+   "value": 50,
+   "comment": "Attack and health can never exceed this.",
+   "line": 42
+  },
+  {
+   "name": "MAX_BATTLE_TURNS",
+   "value": 100,
+   "comment": "Safety cap so a battle can never loop forever (e.g. two 0-attack pets).",
+   "line": 45
+  }
+ ],
+ "actions": {
+  "count": 132,
+  "kinds": [
+   {
+    "kind": "buy_pet",
+    "rule": "shop pet slot filled and credits >= PET_COST; into a free slot needs a team with room, onto team pet b needs the same species, not at max level",
+    "actions": [
+     {
+      "index": 0,
+      "a": 0,
+      "b": null,
+      "label": "buy shop pet 1"
+     },
+     {
+      "index": 1,
+      "a": 1,
+      "b": null,
+      "label": "buy shop pet 2"
+     },
+     {
+      "index": 2,
+      "a": 2,
+      "b": null,
+      "label": "buy shop pet 3"
+     },
+     {
+      "index": 3,
+      "a": 3,
+      "b": null,
+      "label": "buy shop pet 4"
+     },
+     {
+      "index": 4,
+      "a": 4,
+      "b": null,
+      "label": "buy shop pet 5"
+     },
+     {
+      "index": 5,
+      "a": 5,
+      "b": null,
+      "label": "buy shop pet 6"
+     },
+     {
+      "index": 6,
+      "a": 6,
+      "b": null,
+      "label": "buy shop pet 7"
+     },
+     {
+      "index": 7,
+      "a": 0,
+      "b": 0,
+      "label": "buy shop pet 1 onto team pet 1"
+     },
+     {
+      "index": 8,
+      "a": 0,
+      "b": 1,
+      "label": "buy shop pet 1 onto team pet 2"
+     },
+     {
+      "index": 9,
+      "a": 0,
+      "b": 2,
+      "label": "buy shop pet 1 onto team pet 3"
+     },
+     {
+      "index": 10,
+      "a": 0,
+      "b": 3,
+      "label": "buy shop pet 1 onto team pet 4"
+     },
+     {
+      "index": 11,
+      "a": 0,
+      "b": 4,
+      "label": "buy shop pet 1 onto team pet 5"
+     },
+     {
+      "index": 12,
+      "a": 1,
+      "b": 0,
+      "label": "buy shop pet 2 onto team pet 1"
+     },
+     {
+      "index": 13,
+      "a": 1,
+      "b": 1,
+      "label": "buy shop pet 2 onto team pet 2"
+     },
+     {
+      "index": 14,
+      "a": 1,
+      "b": 2,
+      "label": "buy shop pet 2 onto team pet 3"
+     },
+     {
+      "index": 15,
+      "a": 1,
+      "b": 3,
+      "label": "buy shop pet 2 onto team pet 4"
+     },
+     {
+      "index": 16,
+      "a": 1,
+      "b": 4,
+      "label": "buy shop pet 2 onto team pet 5"
+     },
+     {
+      "index": 17,
+      "a": 2,
+      "b": 0,
+      "label": "buy shop pet 3 onto team pet 1"
+     },
+     {
+      "index": 18,
+      "a": 2,
+      "b": 1,
+      "label": "buy shop pet 3 onto team pet 2"
+     },
+     {
+      "index": 19,
+      "a": 2,
+      "b": 2,
+      "label": "buy shop pet 3 onto team pet 3"
+     },
+     {
+      "index": 20,
+      "a": 2,
+      "b": 3,
+      "label": "buy shop pet 3 onto team pet 4"
+     },
+     {
+      "index": 21,
+      "a": 2,
+      "b": 4,
+      "label": "buy shop pet 3 onto team pet 5"
+     },
+     {
+      "index": 22,
+      "a": 3,
+      "b": 0,
+      "label": "buy shop pet 4 onto team pet 1"
+     },
+     {
+      "index": 23,
+      "a": 3,
+      "b": 1,
+      "label": "buy shop pet 4 onto team pet 2"
+     },
+     {
+      "index": 24,
+      "a": 3,
+      "b": 2,
+      "label": "buy shop pet 4 onto team pet 3"
+     },
+     {
+      "index": 25,
+      "a": 3,
+      "b": 3,
+      "label": "buy shop pet 4 onto team pet 4"
+     },
+     {
+      "index": 26,
+      "a": 3,
+      "b": 4,
+      "label": "buy shop pet 4 onto team pet 5"
+     },
+     {
+      "index": 27,
+      "a": 4,
+      "b": 0,
+      "label": "buy shop pet 5 onto team pet 1"
+     },
+     {
+      "index": 28,
+      "a": 4,
+      "b": 1,
+      "label": "buy shop pet 5 onto team pet 2"
+     },
+     {
+      "index": 29,
+      "a": 4,
+      "b": 2,
+      "label": "buy shop pet 5 onto team pet 3"
+     },
+     {
+      "index": 30,
+      "a": 4,
+      "b": 3,
+      "label": "buy shop pet 5 onto team pet 4"
+     },
+     {
+      "index": 31,
+      "a": 4,
+      "b": 4,
+      "label": "buy shop pet 5 onto team pet 5"
+     },
+     {
+      "index": 32,
+      "a": 5,
+      "b": 0,
+      "label": "buy shop pet 6 onto team pet 1"
+     },
+     {
+      "index": 33,
+      "a": 5,
+      "b": 1,
+      "label": "buy shop pet 6 onto team pet 2"
+     },
+     {
+      "index": 34,
+      "a": 5,
+      "b": 2,
+      "label": "buy shop pet 6 onto team pet 3"
+     },
+     {
+      "index": 35,
+      "a": 5,
+      "b": 3,
+      "label": "buy shop pet 6 onto team pet 4"
+     },
+     {
+      "index": 36,
+      "a": 5,
+      "b": 4,
+      "label": "buy shop pet 6 onto team pet 5"
+     },
+     {
+      "index": 37,
+      "a": 6,
+      "b": 0,
+      "label": "buy shop pet 7 onto team pet 1"
+     },
+     {
+      "index": 38,
+      "a": 6,
+      "b": 1,
+      "label": "buy shop pet 7 onto team pet 2"
+     },
+     {
+      "index": 39,
+      "a": 6,
+      "b": 2,
+      "label": "buy shop pet 7 onto team pet 3"
+     },
+     {
+      "index": 40,
+      "a": 6,
+      "b": 3,
+      "label": "buy shop pet 7 onto team pet 4"
+     },
+     {
+      "index": 41,
+      "a": 6,
+      "b": 4,
+      "label": "buy shop pet 7 onto team pet 5"
+     }
+    ],
+    "count": 42
+   },
+   {
+    "kind": "buy_item",
+    "rule": "shop item slot filled and credits >= its price; a targeted item needs team pet b, an untargeted one uses b = 0",
+    "actions": [
+     {
+      "index": 42,
+      "a": 0,
+      "b": 0,
+      "label": "buy shop item 1 for team pet 1"
+     },
+     {
+      "index": 43,
+      "a": 0,
+      "b": 1,
+      "label": "buy shop item 1 for team pet 2"
+     },
+     {
+      "index": 44,
+      "a": 0,
+      "b": 2,
+      "label": "buy shop item 1 for team pet 3"
+     },
+     {
+      "index": 45,
+      "a": 0,
+      "b": 3,
+      "label": "buy shop item 1 for team pet 4"
+     },
+     {
+      "index": 46,
+      "a": 0,
+      "b": 4,
+      "label": "buy shop item 1 for team pet 5"
+     },
+     {
+      "index": 47,
+      "a": 1,
+      "b": 0,
+      "label": "buy shop item 2 for team pet 1"
+     },
+     {
+      "index": 48,
+      "a": 1,
+      "b": 1,
+      "label": "buy shop item 2 for team pet 2"
+     },
+     {
+      "index": 49,
+      "a": 1,
+      "b": 2,
+      "label": "buy shop item 2 for team pet 3"
+     },
+     {
+      "index": 50,
+      "a": 1,
+      "b": 3,
+      "label": "buy shop item 2 for team pet 4"
+     },
+     {
+      "index": 51,
+      "a": 1,
+      "b": 4,
+      "label": "buy shop item 2 for team pet 5"
+     },
+     {
+      "index": 52,
+      "a": 2,
+      "b": 0,
+      "label": "buy shop item 3 for team pet 1"
+     },
+     {
+      "index": 53,
+      "a": 2,
+      "b": 1,
+      "label": "buy shop item 3 for team pet 2"
+     },
+     {
+      "index": 54,
+      "a": 2,
+      "b": 2,
+      "label": "buy shop item 3 for team pet 3"
+     },
+     {
+      "index": 55,
+      "a": 2,
+      "b": 3,
+      "label": "buy shop item 3 for team pet 4"
+     },
+     {
+      "index": 56,
+      "a": 2,
+      "b": 4,
+      "label": "buy shop item 3 for team pet 5"
+     },
+     {
+      "index": 57,
+      "a": 3,
+      "b": 0,
+      "label": "buy shop item 4 for team pet 1"
+     },
+     {
+      "index": 58,
+      "a": 3,
+      "b": 1,
+      "label": "buy shop item 4 for team pet 2"
+     },
+     {
+      "index": 59,
+      "a": 3,
+      "b": 2,
+      "label": "buy shop item 4 for team pet 3"
+     },
+     {
+      "index": 60,
+      "a": 3,
+      "b": 3,
+      "label": "buy shop item 4 for team pet 4"
+     },
+     {
+      "index": 61,
+      "a": 3,
+      "b": 4,
+      "label": "buy shop item 4 for team pet 5"
+     },
+     {
+      "index": 62,
+      "a": 4,
+      "b": 0,
+      "label": "buy shop item 5 for team pet 1"
+     },
+     {
+      "index": 63,
+      "a": 4,
+      "b": 1,
+      "label": "buy shop item 5 for team pet 2"
+     },
+     {
+      "index": 64,
+      "a": 4,
+      "b": 2,
+      "label": "buy shop item 5 for team pet 3"
+     },
+     {
+      "index": 65,
+      "a": 4,
+      "b": 3,
+      "label": "buy shop item 5 for team pet 4"
+     },
+     {
+      "index": 66,
+      "a": 4,
+      "b": 4,
+      "label": "buy shop item 5 for team pet 5"
+     },
+     {
+      "index": 67,
+      "a": 5,
+      "b": 0,
+      "label": "buy shop item 6 for team pet 1"
+     },
+     {
+      "index": 68,
+      "a": 5,
+      "b": 1,
+      "label": "buy shop item 6 for team pet 2"
+     },
+     {
+      "index": 69,
+      "a": 5,
+      "b": 2,
+      "label": "buy shop item 6 for team pet 3"
+     },
+     {
+      "index": 70,
+      "a": 5,
+      "b": 3,
+      "label": "buy shop item 6 for team pet 4"
+     },
+     {
+      "index": 71,
+      "a": 5,
+      "b": 4,
+      "label": "buy shop item 6 for team pet 5"
+     }
+    ],
+    "count": 30
+   },
+   {
+    "kind": "sell",
+    "rule": "team slot a holds a pet",
+    "actions": [
+     {
+      "index": 72,
+      "a": 0,
+      "b": null,
+      "label": "sell team pet 1"
+     },
+     {
+      "index": 73,
+      "a": 1,
+      "b": null,
+      "label": "sell team pet 2"
+     },
+     {
+      "index": 74,
+      "a": 2,
+      "b": null,
+      "label": "sell team pet 3"
+     },
+     {
+      "index": 75,
+      "a": 3,
+      "b": null,
+      "label": "sell team pet 4"
+     },
+     {
+      "index": 76,
+      "a": 4,
+      "b": null,
+      "label": "sell team pet 5"
+     }
+    ],
+    "count": 5
+   },
+   {
+    "kind": "combine",
+    "rule": "team pets a and b exist, are the same species, and b is not at max level",
+    "actions": [
+     {
+      "index": 77,
+      "a": 0,
+      "b": 1,
+      "label": "stack team pet 1 onto team pet 2"
+     },
+     {
+      "index": 78,
+      "a": 0,
+      "b": 2,
+      "label": "stack team pet 1 onto team pet 3"
+     },
+     {
+      "index": 79,
+      "a": 0,
+      "b": 3,
+      "label": "stack team pet 1 onto team pet 4"
+     },
+     {
+      "index": 80,
+      "a": 0,
+      "b": 4,
+      "label": "stack team pet 1 onto team pet 5"
+     },
+     {
+      "index": 81,
+      "a": 1,
+      "b": 0,
+      "label": "stack team pet 2 onto team pet 1"
+     },
+     {
+      "index": 82,
+      "a": 1,
+      "b": 2,
+      "label": "stack team pet 2 onto team pet 3"
+     },
+     {
+      "index": 83,
+      "a": 1,
+      "b": 3,
+      "label": "stack team pet 2 onto team pet 4"
+     },
+     {
+      "index": 84,
+      "a": 1,
+      "b": 4,
+      "label": "stack team pet 2 onto team pet 5"
+     },
+     {
+      "index": 85,
+      "a": 2,
+      "b": 0,
+      "label": "stack team pet 3 onto team pet 1"
+     },
+     {
+      "index": 86,
+      "a": 2,
+      "b": 1,
+      "label": "stack team pet 3 onto team pet 2"
+     },
+     {
+      "index": 87,
+      "a": 2,
+      "b": 3,
+      "label": "stack team pet 3 onto team pet 4"
+     },
+     {
+      "index": 88,
+      "a": 2,
+      "b": 4,
+      "label": "stack team pet 3 onto team pet 5"
+     },
+     {
+      "index": 89,
+      "a": 3,
+      "b": 0,
+      "label": "stack team pet 4 onto team pet 1"
+     },
+     {
+      "index": 90,
+      "a": 3,
+      "b": 1,
+      "label": "stack team pet 4 onto team pet 2"
+     },
+     {
+      "index": 91,
+      "a": 3,
+      "b": 2,
+      "label": "stack team pet 4 onto team pet 3"
+     },
+     {
+      "index": 92,
+      "a": 3,
+      "b": 4,
+      "label": "stack team pet 4 onto team pet 5"
+     },
+     {
+      "index": 93,
+      "a": 4,
+      "b": 0,
+      "label": "stack team pet 5 onto team pet 1"
+     },
+     {
+      "index": 94,
+      "a": 4,
+      "b": 1,
+      "label": "stack team pet 5 onto team pet 2"
+     },
+     {
+      "index": 95,
+      "a": 4,
+      "b": 2,
+      "label": "stack team pet 5 onto team pet 3"
+     },
+     {
+      "index": 96,
+      "a": 4,
+      "b": 3,
+      "label": "stack team pet 5 onto team pet 4"
+     }
+    ],
+    "count": 20
+   },
+   {
+    "kind": "move",
+    "rule": "team pets a and b exist; reversing the previous move is not allowed",
+    "actions": [
+     {
+      "index": 97,
+      "a": 0,
+      "b": 1,
+      "label": "move team pet 1 to position 2"
+     },
+     {
+      "index": 98,
+      "a": 0,
+      "b": 2,
+      "label": "move team pet 1 to position 3"
+     },
+     {
+      "index": 99,
+      "a": 0,
+      "b": 3,
+      "label": "move team pet 1 to position 4"
+     },
+     {
+      "index": 100,
+      "a": 0,
+      "b": 4,
+      "label": "move team pet 1 to position 5"
+     },
+     {
+      "index": 101,
+      "a": 1,
+      "b": 0,
+      "label": "move team pet 2 to position 1"
+     },
+     {
+      "index": 102,
+      "a": 1,
+      "b": 2,
+      "label": "move team pet 2 to position 3"
+     },
+     {
+      "index": 103,
+      "a": 1,
+      "b": 3,
+      "label": "move team pet 2 to position 4"
+     },
+     {
+      "index": 104,
+      "a": 1,
+      "b": 4,
+      "label": "move team pet 2 to position 5"
+     },
+     {
+      "index": 105,
+      "a": 2,
+      "b": 0,
+      "label": "move team pet 3 to position 1"
+     },
+     {
+      "index": 106,
+      "a": 2,
+      "b": 1,
+      "label": "move team pet 3 to position 2"
+     },
+     {
+      "index": 107,
+      "a": 2,
+      "b": 3,
+      "label": "move team pet 3 to position 4"
+     },
+     {
+      "index": 108,
+      "a": 2,
+      "b": 4,
+      "label": "move team pet 3 to position 5"
+     },
+     {
+      "index": 109,
+      "a": 3,
+      "b": 0,
+      "label": "move team pet 4 to position 1"
+     },
+     {
+      "index": 110,
+      "a": 3,
+      "b": 1,
+      "label": "move team pet 4 to position 2"
+     },
+     {
+      "index": 111,
+      "a": 3,
+      "b": 2,
+      "label": "move team pet 4 to position 3"
+     },
+     {
+      "index": 112,
+      "a": 3,
+      "b": 4,
+      "label": "move team pet 4 to position 5"
+     },
+     {
+      "index": 113,
+      "a": 4,
+      "b": 0,
+      "label": "move team pet 5 to position 1"
+     },
+     {
+      "index": 114,
+      "a": 4,
+      "b": 1,
+      "label": "move team pet 5 to position 2"
+     },
+     {
+      "index": 115,
+      "a": 4,
+      "b": 2,
+      "label": "move team pet 5 to position 3"
+     },
+     {
+      "index": 116,
+      "a": 4,
+      "b": 3,
+      "label": "move team pet 5 to position 4"
+     }
+    ],
+    "count": 20
+   },
+   {
+    "kind": "freeze_pet",
+    "rule": "shop pet slot filled; toggling the same slot twice in a row is not allowed",
+    "actions": [
+     {
+      "index": 117,
+      "a": 0,
+      "b": null,
+      "label": "freeze/unfreeze shop pet 1"
+     },
+     {
+      "index": 118,
+      "a": 1,
+      "b": null,
+      "label": "freeze/unfreeze shop pet 2"
+     },
+     {
+      "index": 119,
+      "a": 2,
+      "b": null,
+      "label": "freeze/unfreeze shop pet 3"
+     },
+     {
+      "index": 120,
+      "a": 3,
+      "b": null,
+      "label": "freeze/unfreeze shop pet 4"
+     },
+     {
+      "index": 121,
+      "a": 4,
+      "b": null,
+      "label": "freeze/unfreeze shop pet 5"
+     },
+     {
+      "index": 122,
+      "a": 5,
+      "b": null,
+      "label": "freeze/unfreeze shop pet 6"
+     },
+     {
+      "index": 123,
+      "a": 6,
+      "b": null,
+      "label": "freeze/unfreeze shop pet 7"
+     }
+    ],
+    "count": 7
+   },
+   {
+    "kind": "freeze_item",
+    "rule": "shop item slot filled; toggling the same slot twice in a row is not allowed",
+    "actions": [
+     {
+      "index": 124,
+      "a": 0,
+      "b": null,
+      "label": "freeze/unfreeze shop item 1"
+     },
+     {
+      "index": 125,
+      "a": 1,
+      "b": null,
+      "label": "freeze/unfreeze shop item 2"
+     },
+     {
+      "index": 126,
+      "a": 2,
+      "b": null,
+      "label": "freeze/unfreeze shop item 3"
+     },
+     {
+      "index": 127,
+      "a": 3,
+      "b": null,
+      "label": "freeze/unfreeze shop item 4"
+     },
+     {
+      "index": 128,
+      "a": 4,
+      "b": null,
+      "label": "freeze/unfreeze shop item 5"
+     },
+     {
+      "index": 129,
+      "a": 5,
+      "b": null,
+      "label": "freeze/unfreeze shop item 6"
+     }
+    ],
+    "count": 6
+   },
+   {
+    "kind": "reroll",
+    "rule": "credits >= REROLL_COST",
+    "actions": [
+     {
+      "index": 130,
+      "a": null,
+      "b": null,
+      "label": "reroll"
+     }
+    ],
+    "count": 1
+   },
+   {
+    "kind": "end_turn",
+    "rule": "always legal",
+    "actions": [
+     {
+      "index": 131,
+      "a": null,
+      "b": null,
+      "label": "end turn"
+     }
+    ],
+    "count": 1
+   }
+  ],
+  "sources": {
+   "actions": "sap/env/actions.py",
+   "masking": "sap/env/masking.py"
+  }
+ },
+ "observation": {
+  "size": 1176,
+  "high": 5.0,
+  "blocks": [
+   {
+    "name": "globals",
+    "start": 0,
+    "end": 6,
+    "size": 6,
+    "slots": 1,
+    "unit": "globals",
+    "unit_size": 6
+   },
+   {
+    "name": "team",
+    "start": 6,
+    "end": 421,
+    "size": 415,
+    "slots": 5,
+    "unit": "pet",
+    "unit_size": 83
+   },
+   {
+    "name": "shop_pets",
+    "start": 421,
+    "end": 1002,
+    "size": 581,
+    "slots": 7,
+    "unit": "pet",
+    "unit_size": 83
+   },
+   {
+    "name": "shop_items",
+    "start": 1002,
+    "end": 1176,
+    "size": 174,
+    "slots": 6,
+    "unit": "item",
+    "unit_size": 29
+   }
+  ],
+  "fields": {
+   "globals": [
+    {
+     "name": "round",
+     "width": 1,
+     "scaling": "round / max_rounds"
+    },
+    {
+     "name": "lives",
+     "width": 1,
+     "scaling": "lives / STARTING_LIVES"
+    },
+    {
+     "name": "wins",
+     "width": 1,
+     "scaling": "wins / WIN_TARGET"
+    },
+    {
+     "name": "credits",
+     "width": 1,
+     "scaling": "credits / 20"
+    },
+    {
+     "name": "max_tier",
+     "width": 1,
+     "scaling": "unlocked tier / MAX_TIER"
+    },
+    {
+     "name": "shop_actions",
+     "width": 1,
+     "scaling": "shop actions used this round / max_shop_actions"
+    }
+   ],
+   "pet": [
+    {
+     "name": "present",
+     "width": 1,
+     "scaling": "1 if the slot holds a pet"
+    },
+    {
+     "name": "species",
+     "width": 62,
+     "scaling": "one-hot over the pet pool, plus 'other' for summoned tokens"
+    },
+    {
+     "name": "attack",
+     "width": 1,
+     "scaling": "attack / MAX_STAT"
+    },
+    {
+     "name": "health",
+     "width": 1,
+     "scaling": "health / MAX_STAT"
+    },
+    {
+     "name": "level",
+     "width": 1,
+     "scaling": "level / MAX_LEVEL"
+    },
+    {
+     "name": "xp",
+     "width": 1,
+     "scaling": "xp / MAX_XP"
+    },
+    {
+     "name": "tier",
+     "width": 1,
+     "scaling": "tier / MAX_TIER"
+    },
+    {
+     "name": "perk",
+     "width": 13,
+     "scaling": "one-hot over perks; all zero without a perk"
+    },
+    {
+     "name": "frozen",
+     "width": 1,
+     "scaling": "1 if frozen in the shop"
+    },
+    {
+     "name": "linked",
+     "width": 1,
+     "scaling": "1 if a level-up reward pet (buying it removes its partner)"
+    }
+   ],
+   "item": [
+    {
+     "name": "present",
+     "width": 1,
+     "scaling": "1 if the slot holds an item"
+    },
+    {
+     "name": "item",
+     "width": 26,
+     "scaling": "one-hot over the item pool"
+    },
+    {
+     "name": "price",
+     "width": 1,
+     "scaling": "price / ITEM_COST"
+    },
+    {
+     "name": "frozen",
+     "width": 1,
+     "scaling": "1 if frozen in the shop"
+    }
+   ]
+  },
+  "species": [
+   "Ant",
+   "Beaver",
+   "Cricket",
+   "Duck",
+   "Fish",
+   "Horse",
+   "Mosquito",
+   "Otter",
+   "Pig",
+   "Pigeon",
+   "Sloth",
+   "Crab",
+   "Flamingo",
+   "Hedgehog",
+   "Kangaroo",
+   "Peacock",
+   "Rat",
+   "Snail",
+   "Spider",
+   "Swan",
+   "Worm",
+   "Badger",
+   "Camel",
+   "Dodo",
+   "Dog",
+   "Dolphin",
+   "Elephant",
+   "Giraffe",
+   "Ox",
+   "Rabbit",
+   "Sheep",
+   "Bison",
+   "Blowfish",
+   "Deer",
+   "Hippo",
+   "Parrot",
+   "Penguin",
+   "Skunk",
+   "Squirrel",
+   "Turtle",
+   "Whale",
+   "Armadillo",
+   "Cow",
+   "Crocodile",
+   "Monkey",
+   "Rhino",
+   "Rooster",
+   "Scorpion",
+   "Seal",
+   "Shark",
+   "Turkey",
+   "Boar",
+   "Cat",
+   "Dragon",
+   "Fly",
+   "Gorilla",
+   "Leopard",
+   "Mammoth",
+   "Snake",
+   "Tiger",
+   "Wolverine"
+  ],
+  "perks": [
+   "Honey",
+   "Meat Bone",
+   "Lime",
+   "Garlic",
+   "Cake",
+   "Bread",
+   "Chili",
+   "Melon",
+   "Mushroom",
+   "Steak",
+   "Pancakes",
+   "Coconut",
+   "Peanut"
+  ],
+  "items": [
+   "Apple",
+   "Honey",
+   "Cupcake",
+   "Meat Bone",
+   "Sleeping Pill",
+   "Cake",
+   "Garlic",
+   "Salad Bowl",
+   "Canned Food",
+   "Pear",
+   "Bread",
+   "Chili",
+   "Chocolate",
+   "Sushi",
+   "Melon",
+   "Mushroom",
+   "Pizza",
+   "Steak",
+   "Lime",
+   "Pancakes",
+   "Bread Crumbs",
+   "Better Apple",
+   "Best Apple",
+   "Milk",
+   "Better Milk",
+   "Best Milk"
+  ],
+  "source": "sap/env/observation.py"
+ },
+ "config": [
+  {
+   "group": "run",
+   "class": "RunConfig",
+   "doc": "",
+   "line": 37,
+   "fields": [
+    {
+     "key": "run.seed",
+     "type": "int",
+     "default": 0,
+     "comment": "",
+     "section": "",
+     "line": 38
+    },
+    {
+     "key": "run.n_updates",
+     "type": "int",
+     "default": 1000,
+     "comment": "",
+     "section": "",
+     "line": 39
+    },
+    {
+     "key": "run.n_envs",
+     "type": "int",
+     "default": 8,
+     "comment": "N: number of environments stepped in lockstep",
+     "section": "parallel actors (the \"for actor = 1..N\" loop in the paper)",
+     "line": 41
+    },
+    {
+     "key": "run.async_envs",
+     "type": "bool",
+     "default": true,
+     "comment": "True: one process per env (real parallelism). False: in-process.",
+     "section": "parallel actors (the \"for actor = 1..N\" loop in the paper)",
+     "line": 42
+    },
+    {
+     "key": "run.arch",
+     "type": "str",
+     "default": "mlp",
+     "comment": "network.ARCHS key; \"mlp\" = ActorCritic",
+     "section": "network (agents/ppo/core/network.py: build_model)",
+     "line": 44
+    },
+    {
+     "key": "run.hidden",
+     "type": "tuple[int, ...]",
+     "default": [
+      2048,
+      1024,
+      512
+     ],
+     "comment": "trunk layer sizes of ActorCritic",
+     "section": "network (agents/ppo/core/network.py: build_model)",
+     "line": 45
+    },
+    {
+     "key": "run.init_from",
+     "type": "str",
+     "default": "",
+     "comment": "checkpoint whose weights start every policy (fresh optimizer, update 0)",
+     "section": "network (agents/ppo/core/network.py: build_model)",
+     "line": 46
+    },
+    {
+     "key": "run.allow_engine_mismatch",
+     "type": "bool",
+     "default": false,
+     "comment": "load checkpoints / ghost pools saved by a different engine (sap/version.py) with a warning instead of refusing them (--resume, init_from, selfplay.ghosts_from)",
+     "section": "network (agents/ppo/core/network.py: build_model)",
+     "line": 49
+    },
+    {
+     "key": "run.checkpoint_every",
+     "type": "int",
+     "default": 50,
+     "comment": "updates between numbered checkpoints (latest.pt: each eval + at the end)",
+     "section": "output (agents/ppo/train.py)",
+     "line": 51
+    },
+    {
+     "key": "run.keep_checkpoints",
+     "type": "int",
+     "default": 3,
+     "comment": "numbered update_XXXX.pt kept per policy (0 = keep all)",
+     "section": "output (agents/ppo/train.py)",
+     "line": 52
+    },
+    {
+     "key": "run.runs_dir",
+     "type": "str",
+     "default": "runs",
+     "comment": "runs/<run name>/{checkpoints,replays,ghosts,rollouts,tb,metrics.jsonl}",
+     "section": "output (agents/ppo/train.py)",
+     "line": 53
+    },
+    {
+     "key": "run.log_rollouts_every",
+     "type": "int",
+     "default": 0,
+     "comment": "data kept for later training (agents/ppo/analysis/datasets.py) every k-th update's rollout -> rollouts/update_XXXX.npz (0 = never)",
+     "section": "output (agents/ppo/train.py)",
+     "line": 55
+    }
+   ]
+  },
+  {
+   "group": "ppo",
+   "class": "PPOParams",
+   "doc": "",
+   "line": 59,
+   "fields": [
+    {
+     "key": "ppo.n_steps",
+     "type": "int",
+     "default": 128,
+     "comment": "T: steps collected per env per update -> batch = N * T",
+     "section": "",
+     "line": 60
+    },
+    {
+     "key": "ppo.gamma",
+     "type": "float",
+     "default": 0.99,
+     "comment": "",
+     "section": "returns / advantages",
+     "line": 62
+    },
+    {
+     "key": "ppo.gae_lambda",
+     "type": "float",
+     "default": 0.95,
+     "comment": "",
+     "section": "returns / advantages",
+     "line": 63
+    },
+    {
+     "key": "ppo.lr",
+     "type": "float",
+     "default": 0.00025,
+     "comment": "",
+     "section": "optimisation",
+     "line": 65
+    },
+    {
+     "key": "ppo.n_epochs",
+     "type": "int",
+     "default": 4,
+     "comment": "K: passes over the collected batch",
+     "section": "optimisation",
+     "line": 66
+    },
+    {
+     "key": "ppo.minibatch_size",
+     "type": "int",
+     "default": 256,
+     "comment": "M <= N * T",
+     "section": "optimisation",
+     "line": 67
+    },
+    {
+     "key": "ppo.clip_eps",
+     "type": "float",
+     "default": 0.2,
+     "comment": "",
+     "section": "optimisation",
+     "line": 68
+    },
+    {
+     "key": "ppo.max_grad_norm",
+     "type": "float",
+     "default": 0.5,
+     "comment": "",
+     "section": "optimisation",
+     "line": 69
+    },
+    {
+     "key": "ppo.value_coef",
+     "type": "float",
+     "default": 0.5,
+     "comment": "c1",
+     "section": "loss weights (paper: L = L_clip - c1 * L_vf + c2 * S)",
+     "line": 71
+    },
+    {
+     "key": "ppo.entropy_coef",
+     "type": "float",
+     "default": 0.01,
+     "comment": "c2",
+     "section": "loss weights (paper: L = L_clip - c1 * L_vf + c2 * S)",
+     "line": 72
+    },
+    {
+     "key": "ppo.normalize_advantage",
+     "type": "bool",
+     "default": true,
+     "comment": "per-minibatch (adv - mean) / std, before the clipped loss",
+     "section": "loss weights (paper: L = L_clip - c1 * L_vf + c2 * S)",
+     "line": 73
+    }
+   ]
+  },
+  {
+   "group": "selfplay",
+   "class": "SelfPlayConfig",
+   "doc": "Opponents (agents/ppo/selfplay/pool.py, sap/ghosts.py).",
+   "line": 77,
+   "fields": [
+    {
+     "key": "selfplay.opponent",
+     "type": "str",
+     "default": "ghosts",
+     "comment": "\"ghosts\": fight teams the policies built (self-play); \"random\": random teams",
+     "section": "",
+     "line": 79
+    },
+    {
+     "key": "selfplay.n_policies",
+     "type": "int",
+     "default": 1,
+     "comment": "1: shared-policy self-play; P > 1: P agents, env i played by policy i % P",
+     "section": "",
+     "line": 80
+    },
+    {
+     "key": "selfplay.opponents",
+     "type": "str",
+     "default": "others",
+     "comment": "P > 1: \"others\" = only other policies' ghosts, \"all\" = anyone's",
+     "section": "",
+     "line": 81
+    },
+    {
+     "key": "selfplay.ghost_recent",
+     "type": "int",
+     "default": 32,
+     "comment": "newest ghosts kept per round",
+     "section": "",
+     "line": 82
+    },
+    {
+     "key": "selfplay.ghost_history",
+     "type": "int",
+     "default": 64,
+     "comment": "older ghosts kept per round (reservoir: a league of past policies)",
+     "section": "",
+     "line": 83
+    },
+    {
+     "key": "selfplay.ghost_history_prob",
+     "type": "float",
+     "default": 0.2,
+     "comment": "chance an opponent comes from the older reservoir",
+     "section": "",
+     "line": 84
+    },
+    {
+     "key": "selfplay.random_opponent_prob",
+     "type": "float",
+     "default": 0.05,
+     "comment": "chance of a random team anyway (a fixed reference point)",
+     "section": "",
+     "line": 85
+    },
+    {
+     "key": "selfplay.ghosts_from",
+     "type": "tuple[str, ...]",
+     "default": [],
+     "comment": "saved ghost pools (run dirs or ghosts/*.jsonl) loaded as frozen, never-evicted opponents",
+     "section": "",
+     "line": 87
+    },
+    {
+     "key": "selfplay.ghost_frozen_prob",
+     "type": "float",
+     "default": 0.2,
+     "comment": "chance an opponent comes from those frozen imports (if any)",
+     "section": "",
+     "line": 88
+    },
+    {
+     "key": "selfplay.sampling",
+     "type": "str",
+     "default": "uniform",
+     "comment": "how a ghost is picked within the chosen group (agents/ppo/selfplay/pfsp.py): \"uniform\" = any matching ghost; \"pfsp\" = by source, weighted (1 - win rate vs it)^pfsp_power",
+     "section": "",
+     "line": 91
+    },
+    {
+     "key": "selfplay.pfsp_power",
+     "type": "float",
+     "default": 2.0,
+     "comment": "p: higher = focus harder on the sources the policy loses to (0 = uniform per source)",
+     "section": "",
+     "line": 92
+    },
+    {
+     "key": "selfplay.pfsp_ema",
+     "type": "float",
+     "default": 0.05,
+     "comment": "step of the running win rate per battle (per policy, source, round bucket)",
+     "section": "",
+     "line": 93
+    }
+   ]
+  },
+  {
+   "group": "eval",
+   "class": "EvalConfig",
+   "doc": "Evaluation and the run's objective (agents/ppo/train.py, evaluation/benchmark.py).",
+   "line": 97,
+   "fields": [
+    {
+     "key": "eval.every",
+     "type": "int",
+     "default": 25,
+     "comment": "updates between evaluations (0 = never); also saves replays",
+     "section": "",
+     "line": 99
+    },
+    {
+     "key": "eval.episodes",
+     "type": "int",
+     "default": 200,
+     "comment": "games per evaluation, for each kind (vs random teams, vs the benchmark, with ghosts vs the pool). 200: a game win rate over fewer games is too noisy to rank trials by.",
+     "section": "",
+     "line": 102
+    },
+    {
+     "key": "eval.benchmark",
+     "type": "str",
+     "default": "",
+     "comment": "benchmark file (agents/ppo/evaluation/benchmark.py, e.g. benchmarks/bench-v1.jsonl). Set: the objective is eval/bench/win_rate (games won against it). Empty: the old eval/battle_win_rate vs random teams.",
+     "section": "",
+     "line": 105
+    },
+    {
+     "key": "eval.greedy",
+     "type": "bool",
+     "default": false,
+     "comment": "evaluate with argmax actions instead of sampling",
+     "section": "",
+     "line": 106
+    }
+   ]
+  },
+  {
+   "group": "env",
+   "class": "EnvConfig",
+   "doc": "SapEnv keyword arguments (sap/env/sap_env.py), used for training and every evaluation.",
+   "line": 110,
+   "fields": [
+    {
+     "key": "env.win_reward",
+     "type": "float",
+     "default": 1.0,
+     "comment": "",
+     "section": "",
+     "line": 112
+    },
+    {
+     "key": "env.loss_reward",
+     "type": "float",
+     "default": -1.0,
+     "comment": "",
+     "section": "",
+     "line": 113
+    },
+    {
+     "key": "env.draw_reward",
+     "type": "float",
+     "default": 0.0,
+     "comment": "",
+     "section": "",
+     "line": 114
+    },
+    {
+     "key": "env.invalid_action_penalty",
+     "type": "float",
+     "default": -0.05,
+     "comment": "",
+     "section": "",
+     "line": 115
+    },
+    {
+     "key": "env.max_shop_actions",
+     "type": "int",
+     "default": 50,
+     "comment": "the round ends automatically after this many shop actions",
+     "section": "",
+     "line": 116
+    },
+    {
+     "key": "env.max_rounds",
+     "type": "int",
+     "default": 40,
+     "comment": "",
+     "section": "",
+     "line": 117
+    }
+   ]
+  }
+ ],
+ "metrics": [
+  {
+   "section": "`train/*`: games finished during the update",
+   "metrics": [
+    {
+     "keys": [
+      "train/episodes"
+     ],
+     "definition": "number of games that ended this update (`tracking.py:35`)"
+    },
+    {
+     "keys": [
+      "train/ret"
+     ],
+     "definition": "undiscounted sum of rewards over the whole game, including invalid-action penalties (`tracking.py:55`, `:66`)"
+    },
+    {
+     "keys": [
+      "train/length"
+     ],
+     "definition": "env steps in the game (shop actions plus end turns) (`tracking.py:56`, `:66`)"
+    },
+    {
+     "keys": [
+      "train/win_rate"
+     ],
+     "definition": "share of games that reached `WIN_TARGET` wins (`tracking.py:34`, `:68`)"
+    },
+    {
+     "keys": [
+      "train/wins"
+     ],
+     "definition": "battles won in the game (`tracking.py:69`)"
+    },
+    {
+     "keys": [
+      "train/losses"
+     ],
+     "definition": "battles lost in the game (`tracking.py:69`)"
+    },
+    {
+     "keys": [
+      "train/lives"
+     ],
+     "definition": "lives left when the game ended (`tracking.py:70`)"
+    },
+    {
+     "keys": [
+      "train/rounds"
+     ],
+     "definition": "store round the game ended in (`tracking.py:72`)"
+    }
+   ]
+  },
+  {
+   "section": "`loss/*`: PPO update diagnostics",
+   "metrics": [
+    {
+     "keys": [
+      "loss/policy"
+     ],
+     "definition": "−L^CLIP: negated clipped surrogate, `-mean(min(r·A, clip(r, 1±ε)·A))` with normalised advantages when `normalize_advantage`"
+    },
+    {
+     "keys": [
+      "loss/value"
+     ],
+     "definition": "`mean((V(s) − R)²)`, R = GAE returns (no value clipping)"
+    },
+    {
+     "keys": [
+      "loss/entropy"
+     ],
+     "definition": "mean entropy of the masked action distribution"
+    },
+    {
+     "keys": [
+      "loss/approx_kl"
+     ],
+     "definition": "k3 estimator `mean((r − 1) − log r)` of KL(old ‖ new), measured after the optimizer step"
+    },
+    {
+     "keys": [
+      "loss/clip_frac"
+     ],
+     "definition": "share of samples with `"
+    },
+    {
+     "keys": [
+      "loss/explained_var"
+     ],
+     "definition": "`1 − Var(R − V) / Var(R)` over the **whole rollout buffer** (this policy's columns), using the values stored during the rollout, not the updated network. NaN if `Var(R) = 0`"
+    }
+   ]
+  },
+  {
+   "section": "`ghosts/*`: the self-play pool",
+   "metrics": [
+    {
+     "keys": [
+      "ghosts/pool_size"
+     ],
+     "definition": "ghosts in the pool after this update's harvest: recent + history + frozen, every round (`GhostPool.__len__`, `sap/ghosts.py:210`)"
+    },
+    {
+     "keys": [
+      "ghosts/random_frac"
+     ],
+     "definition": "share of this update's battles fought against a random team instead of a ghost (`opponent_source == RANDOM_SOURCE`)"
+    },
+    {
+     "keys": [
+      "ghosts/pfsp_entropy"
+     ],
+     "definition": "how spread out opponent sampling is over ghost sources: the Shannon entropy of the chance of meeting each **live** source (recent + history ghosts of that round bucket that the policy may fight). With `sampling=\"uniform\"` the chances follow each source's ghost count; with `\"pfsp\"` they are the PFSP weights `(1 − win rate)^pfsp_power`, normalised (`source_probs`, `agents/ppo/selfplay/pfsp.py:90`). 0 = one source only; `log n` = n sources met equally. Frozen imports (a single source, drawn by `ghost_frozen_prob`) and the round fallback are left out. With `n_policies = 1` every live ghost is source 0, so it is 0"
+    }
+   ]
+  },
+  {
+   "section": "`perf/sps`",
+   "metrics": [
+    {
+     "keys": [
+      "perf/sps"
+     ],
+     "definition": "`batch_size / wall time` from the start of the rollout to the end of the PPO update(s). The time includes rollout saving, the harvest and GAE, but not the evaluation that follows"
+    }
+   ]
+  },
+  {
+   "section": "`eval/*`: policy 0 vs random teams (the sanity floor)",
+   "metrics": [
+    {
+     "keys": [
+      "eval/battle_win_rate"
+     ],
+     "definition": "Σ wins / Σ (wins + losses + draws). **The objective only when no benchmark is set** (`LEGACY_OBJECTIVE`, `agents/ppo/train.py:83`; `objective_for`, `agents/ppo/train.py:86`); otherwise a sanity floor"
+    },
+    {
+     "keys": [
+      "eval/win_rate"
+     ],
+     "definition": "share of games that reached `WIN_TARGET` wins"
+    },
+    {
+     "keys": [
+      "eval/wins"
+     ],
+     "definition": "battles won per game"
+    },
+    {
+     "keys": [
+      "eval/losses"
+     ],
+     "definition": "battles lost per game"
+    },
+    {
+     "keys": [
+      "eval/rounds"
+     ],
+     "definition": "`game.round` when the game ended"
+    },
+    {
+     "keys": [
+      "eval/ret"
+     ],
+     "definition": "sum of rewards over the game"
+    },
+    {
+     "keys": [
+      "eval/steps_per_round"
+     ],
+     "definition": "Σ steps / Σ rounds"
+    },
+    {
+     "keys": [
+      "eval/invalid_rate"
+     ],
+     "definition": "share of steps whose action raised `ActionError` (should be ~0: the mask mirrors the rules)"
+    }
+   ]
+  },
+  {
+   "section": "`eval/bench/*`: policy 0 vs the benchmark (the objective)",
+   "metrics": [
+    {
+     "keys": [
+      "eval/bench/win_rate"
+     ],
+     "definition": "share of benchmark games that reached `WIN_TARGET` wins. **The objective** (`BENCH_OBJECTIVE`, `agents/ppo/train.py:80`): reported to Optuna and used to pick `best.pt` (`agents/ppo/train.py:339`)"
+    },
+    {
+     "keys": [
+      "eval/bench/battle_win_rate/r1-4",
+      "eval/bench/battle_win_rate/r5-8",
+      "eval/bench/battle_win_rate/r9+"
+     ],
+     "definition": "Σ wins / Σ (wins + losses + draws) over the battles fought in rounds 1–4, 5–8 and 9 or later. Left out when no battle fell in the bucket"
+    }
+   ]
+  },
+  {
+   "section": "Self-play evaluations",
+   "metrics": [
+    {
+     "keys": [
+      "eval/vs_ghosts/*"
+     ],
+     "definition": "the live pool, restricted to the ghosts policy 0 may train against (`opponent_sources`). Sampled as `GhostOpponent` defaults: uniform even when training uses `sampling=\"pfsp\"`, no forced history, frozen or random draws, so recent ghosts first, then history, then frozen, from the battle's round or the nearest earlier one. Random team only if nothing matches"
+    },
+    {
+     "keys": [
+      "eval/vs_imported/*"
+     ],
+     "definition": "only the frozen ghosts imported with `ghosts_from` (`IMPORTED_SOURCE`, `frozen_prob=1.0`). A fixed opponent set, comparable across runs that import the same pool"
+    },
+    {
+     "keys": [
+      "eval/h2h_p0_vs_p1/*"
+     ],
+     "definition": "policy 1's ghosts: policy 1 first plays `eval.episodes` games vs random teams on seeds `seed + 15000 + i`, and every team it fought with becomes a ghost. Policy 0 then plays its eval games against that pool"
+    }
+   ]
+  }
+ ],
+ "packages": [
+  {
+   "path": "agents/baselines/__init__.py",
+   "doc": "Scripted (non-learning) players: fixed reference opponents for evaluation."
+  },
+  {
+   "path": "agents/baselines/base.py",
+   "doc": "Shared pieces of the scripted bots."
+  },
+  {
+   "path": "agents/baselines/bots.py",
+   "doc": "The scripted bots. Each one lists the moves it wants, best first; Bot.act plays the first legal"
+  },
+  {
+   "path": "agents/baselines/play.py",
+   "doc": "Play a scripted bot against random teams and report its win rates; optionally save its teams."
+  },
+  {
+   "path": "agents/ppo/__init__.py",
+   "doc": "PPO, one concept per module, grouped by role:"
+  },
+  {
+   "path": "agents/ppo/analysis/__init__.py",
+   "doc": "Looking at what was collected: replays and ghost pools as DataFrames (tables), HTML reports"
+  },
+  {
+   "path": "agents/ppo/analysis/datasets.py",
+   "doc": "Data kept for training later models: logged PPO rollouts and a battle-outcome table."
+  },
+  {
+   "path": "agents/ppo/analysis/distill.py",
+   "doc": "Policy distillation: move what a trained policy knows into a new network (another size or"
+  },
+  {
+   "path": "agents/ppo/analysis/report.py",
+   "doc": "One self-contained HTML page per run (or a comparison of runs): what the agents learned, what"
+  },
+  {
+   "path": "agents/ppo/analysis/tables.py",
+   "doc": "What the agents built and how it played out, as pandas DataFrames."
+  },
+  {
+   "path": "agents/ppo/benchmark.py",
+   "doc": "`python -m agents.ppo.benchmark`: the code lives in agents/ppo/evaluation/benchmark.py."
+  },
+  {
+   "path": "agents/ppo/cli/__init__.py",
+   "doc": "Terminal entry points: one long run (run), hyperparameter search (tune), watching a policy play"
+  },
+  {
+   "path": "agents/ppo/cli/replay.py",
+   "doc": "Look back at recorded games (runs/<run>/replays/update_XXXX.jsonl, written during training)."
+  },
+  {
+   "path": "agents/ppo/cli/run.py",
+   "doc": "Launch one long PPO training run from a terminal, not a notebook, so it can run for hours"
+  },
+  {
+   "path": "agents/ppo/cli/tune.py",
+   "doc": "Hyperparameter search with Optuna. Every trial is a full tracked training run (see train.py)."
+  },
+  {
+   "path": "agents/ppo/cli/watch.py",
+   "doc": "Watch a trained policy play, live, as text: state, its top actions with probabilities, V(s)."
+  },
+  {
+   "path": "agents/ppo/config.py",
+   "doc": "Experiment configuration and device selection, in one place so the notebook and the scripts share them."
+  },
+  {
+   "path": "agents/ppo/core/__init__.py",
+   "doc": "PPO building blocks: network, vector env, rollout, buffer, GAE, losses, policy sets, episode"
+  },
+  {
+   "path": "agents/ppo/core/advantages.py",
+   "doc": "Generalized Advantage Estimation, as a pure function of the rollout tensors."
+  },
+  {
+   "path": "agents/ppo/core/buffer.py",
+   "doc": "Rollout storage for N parallel envs x T steps, laid out as (T, N, ...) tensors."
+  },
+  {
+   "path": "agents/ppo/core/checkpoints.py",
+   "doc": "Save / load training checkpoints: model + optimizer + config + where training was."
+  },
+  {
+   "path": "agents/ppo/core/envs.py",
+   "doc": "Parallel actors: N copies of the game in a gymnasium vector env."
+  },
+  {
+   "path": "agents/ppo/core/losses.py",
+   "doc": "PPO surrogate losses."
+  },
+  {
+   "path": "agents/ppo/core/network.py",
+   "doc": "Actor-critic network: one shared trunk, a policy head (logits) and a value head V(s)."
+  },
+  {
+   "path": "agents/ppo/core/policies.py",
+   "doc": "Several policies sharing one vector env: seat (env column) i is played by policy seat_policy[i]."
+  },
+  {
+   "path": "agents/ppo/core/rollout.py",
+   "doc": "The \"run pi_old in N envs for T steps\" part of PPO."
+  },
+  {
+   "path": "agents/ppo/core/tracking.py",
+   "doc": "Episode statistics for logging: running per-env return and length, plus the game result."
+  },
+  {
+   "path": "agents/ppo/datasets.py",
+   "doc": "`python -m agents.ppo.datasets`: the code lives in agents/ppo/analysis/datasets.py."
+  },
+  {
+   "path": "agents/ppo/distill.py",
+   "doc": "`python -m agents.ppo.distill`: the code lives in agents/ppo/analysis/distill.py."
+  },
+  {
+   "path": "agents/ppo/evaluation/__init__.py",
+   "doc": "Measuring policies: full evaluation games and head-to-heads (evaluate), fixed benchmarks"
+  },
+  {
+   "path": "agents/ppo/evaluation/benchmark.py",
+   "doc": "A fixed benchmark: a frozen ghost pool every run is measured against (the training objective)."
+  },
+  {
+   "path": "agents/ppo/evaluation/evaluate.py",
+   "doc": "Play full games with a policy and record every decision: evaluation, replays and live watching."
+  },
+  {
+   "path": "agents/ppo/evaluation/league.py",
+   "doc": "A ratings league: checkpoints and scripted bots play each other, then get Elo-scale ratings."
+  },
+  {
+   "path": "agents/ppo/evaluation/ratings.py",
+   "doc": "Skill ratings from game results: Bradley-Terry (Elo scale) and online TrueSkill."
+  },
+  {
+   "path": "agents/ppo/evaluation/validate.py",
+   "doc": "Re-check the best tuning trials with longer, multi-seed runs before choosing one for the long run."
+  },
+  {
+   "path": "agents/ppo/experiments.py",
+   "doc": "Run tracking: one Optuna trial per training run, plus TensorBoard curves and a metrics file."
+  },
+  {
+   "path": "agents/ppo/league.py",
+   "doc": "`python -m agents.ppo.league`: the code lives in agents/ppo/evaluation/league.py."
+  },
+  {
+   "path": "agents/ppo/replay.py",
+   "doc": "`python -m agents.ppo.replay`: the code lives in agents/ppo/cli/replay.py."
+  },
+  {
+   "path": "agents/ppo/report.py",
+   "doc": "`python -m agents.ppo.report`: the code lives in agents/ppo/analysis/report.py."
+  },
+  {
+   "path": "agents/ppo/run.py",
+   "doc": "`python -m agents.ppo.run`: the code lives in agents/ppo/cli/run.py."
+  },
+  {
+   "path": "agents/ppo/selfplay/__init__.py",
+   "doc": "Self-play: teams that fought -> ghost pool -> every seat's opponents (pool.py), and"
+  },
+  {
+   "path": "agents/ppo/selfplay/pfsp.py",
+   "doc": "Prioritised fictitious self-play (PFSP): who each policy struggles against, and how spread out"
+  },
+  {
+   "path": "agents/ppo/selfplay/pool.py",
+   "doc": "Self-play glue between the vector env and the ghost pool (sap/ghosts.py)."
+  },
+  {
+   "path": "agents/ppo/train.py",
+   "doc": "The PPO training loop (formerly inline in notebooks/PPO.ipynb), with tracking."
+  },
+  {
+   "path": "agents/ppo/tune.py",
+   "doc": "`python -m agents.ppo.tune`: the code lives in agents/ppo/cli/tune.py."
+  },
+  {
+   "path": "agents/ppo/validate.py",
+   "doc": "`python -m agents.ppo.validate`: the code lives in agents/ppo/evaluation/validate.py."
+  },
+  {
+   "path": "agents/ppo/watch.py",
+   "doc": "`python -m agents.ppo.watch`: the code lives in agents/ppo/cli/watch.py."
+  },
+  {
+   "path": "sap/__init__.py",
+   "doc": "Super Auto Strat: a small Super Auto Pets-style auto-battler engine."
+  },
+  {
+   "path": "sap/abilities.py",
+   "doc": "Pet and perk abilities. One decorated function per (pet, trigger)."
+  },
+  {
+   "path": "sap/battle.py",
+   "doc": ""
+  },
+  {
+   "path": "sap/cli.py",
+   "doc": "Terminal interface. All input()/print() lives here; the engine stays I/O-free."
+  },
+  {
+   "path": "sap/config.py",
+   "doc": "Game constants. Tune balance here."
+  },
+  {
+   "path": "sap/env/__init__.py",
+   "doc": "Gymnasium environment for SuperAutoStrat."
+  },
+  {
+   "path": "sap/env/actions.py",
+   "doc": "The action table: every shop action as (kind, a, b), its label, and how to apply it to a Game."
+  },
+  {
+   "path": "sap/env/masking.py",
+   "doc": "Which actions are legal: a mirror of the store rules that never touches the game (kept in sync"
+  },
+  {
+   "path": "sap/env/observation.py",
+   "doc": "Game state -> flat float32 vector."
+  },
+  {
+   "path": "sap/env/render.py",
+   "doc": "Plain-text frames of the environment, for `render_mode=\"ansi\"/\"human\"`, live watching and replays."
+  },
+  {
+   "path": "sap/env/sap_env.py",
+   "doc": "SapEnv: an agent plays the shop phase; battles resolve automatically."
+  },
+  {
+   "path": "sap/errors.py",
+   "doc": ""
+  },
+  {
+   "path": "sap/events.py",
+   "doc": "Triggers, the ability registry and the event dispatcher."
+  },
+  {
+   "path": "sap/game.py",
+   "doc": ""
+  },
+  {
+   "path": "sap/ghosts.py",
+   "doc": "Ghost opponents: snapshots of teams other players built, fought asynchronously."
+  },
+  {
+   "path": "sap/items.py",
+   "doc": "Shop items (Super Auto Pets food)."
+  },
+  {
+   "path": "sap/perks.py",
+   "doc": "Perks: the one thing a pet can hold. Most come from food (Honey, Garlic, Melon...); a few are"
+  },
+  {
+   "path": "sap/pets.py",
+   "doc": ""
+  },
+  {
+   "path": "sap/serialize.py",
+   "doc": "Pets and teams as plain JSON-able dicts, and back."
+  },
+  {
+   "path": "sap/store.py",
+   "doc": ""
+  },
+  {
+   "path": "sap/team.py",
+   "doc": ""
+  },
+  {
+   "path": "sap/version.py",
+   "doc": "Engine version: which rule set a checkpoint or ghost pool was made under."
+  }
+ ],
+ "decisions": [
+  {
+   "file": "docs/decisions/0001-ghost-self-play.md",
+   "title": "0001. Self-play through asynchronous ghost opponents",
+   "status": "Accepted",
+   "summary": "Opponents are ghosts drawn from a `GhostPool` keyed by round (`sap/ghosts.py:130`)."
+  },
+  {
+   "file": "docs/decisions/0002-objective.md",
+   "title": "0002. The objective is the game win rate against a fixed benchmark",
+   "status": "Accepted.",
+   "summary": "A benchmark is a frozen ghost pool, built once and never edited (`agents/ppo/evaluation/benchmark.py`, benchmarks/README.md)."
+  },
+  {
+   "file": "docs/decisions/0003-flat-mlp.md",
+   "title": "0003. A flat observation vector and a shared-trunk MLP actor-critic",
+   "status": "Accepted",
+   "summary": "Observation: one flat `float32` vector (`sap/env/observation.py:1`–`11`): globals, then a fixed-size block per team slot, shop pet slot and shop item slot."
+  }
+ ],
+ "docs": [
+  {
+   "file": "docs/analysis.md",
+   "title": "Looking at the collected data, and reusing it"
+  },
+  {
+   "file": "docs/architecture.md",
+   "title": "How the code fits together"
+  },
+  {
+   "file": "docs/commands.md",
+   "title": "Command cheat sheet"
+  },
+  {
+   "file": "docs/engine.md",
+   "title": "The game, the engine and the environment"
+  },
+  {
+   "file": "docs/fidelity.md",
+   "title": "Fidelity to the real game"
+  },
+  {
+   "file": "docs/game-rules.md",
+   "title": "Game rules"
+  },
+  {
+   "file": "docs/glossary.md",
+   "title": "Glossary"
+  },
+  {
+   "file": "docs/metrics.md",
+   "title": "Metrics reference"
+  },
+  {
+   "file": "docs/monitoring.md",
+   "title": "Monitoring training"
+  },
+  {
+   "file": "docs/remote-access.md",
+   "title": "Remote access: SSH from the laptop to the server"
+  },
+  {
+   "file": "docs/roadmap.md",
+   "title": "Roadmap"
+  },
+  {
+   "file": "docs/training.md",
+   "title": "Training the PPO agent"
+  },
+  {
+   "file": "docs/tuning.md",
+   "title": "Hyperparameter tuning"
+  }
+ ]
+}
