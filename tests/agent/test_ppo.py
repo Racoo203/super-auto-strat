@@ -123,6 +123,32 @@ def test_compute_gae():
     assert ret.squeeze(-1).tolist() == pytest.approx([1.09, 0.0, 2.8])
 
 
+def test_compute_gae_gamma_tensor_of_equal_entries_matches_scalar():
+    g = torch.Generator().manual_seed(0)
+    rewards, values = torch.randn(16, 3, generator=g), torch.randn(16, 3, generator=g)
+    dones = (torch.rand(16, 3, generator=g) < 0.2).float()
+    last_value = torch.randn(3, generator=g)
+    adv_s, ret_s = compute_gae(rewards, values, dones, last_value, 0.97, 0.9)
+    adv_t, ret_t = compute_gae(rewards, values, dones, last_value, torch.full((16, 3), 0.97), 0.9)
+    assert torch.allclose(adv_s, adv_t) and torch.allclose(ret_s, ret_t)
+
+
+def test_compute_gae_discounts_only_at_round_ends():
+    """Hand-computed: T=3, N=1, lambda=0.5; step 1 ends a round (gamma 0.9), the others are shop
+    actions (gamma 1.0), no episode end:
+        t=2: delta = 0 + 1.0*1.0 - 0.6 = 0.4                A = 0.4
+        t=1: delta = -1 + 0.9*0.6 - 0.4 = -0.86             A = -0.86 + 0.9*0.5*0.4 = -0.68
+        t=0: delta = 0 + 1.0*0.4 - 0.2 = 0.2                A = 0.2 + 1.0*0.5*(-0.68) = -0.14
+    """
+    rewards = torch.tensor([[0.0], [-1.0], [0.0]])
+    values = torch.tensor([[0.2], [0.4], [0.6]])
+    dones = torch.zeros(3, 1)
+    gammas = torch.tensor([[1.0], [0.9], [1.0]])
+    adv, ret = compute_gae(rewards, values, dones, torch.tensor([1.0]), gammas, 0.5)
+    assert adv.squeeze(-1).tolist() == pytest.approx([-0.14, -0.68, 0.4])
+    assert ret.squeeze(-1).tolist() == pytest.approx([0.06, -0.28, 1.0])
+
+
 # --- several policies --------------------------------------------------------------------
 def biased_model(action: int):
     """A model that strongly prefers `action` (and has value = action)."""
