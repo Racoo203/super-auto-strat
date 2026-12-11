@@ -4,8 +4,6 @@ Source: the audit "Super Auto Strat: pipeline audit and next steps" (2026-12-09,
 Doc: https://claude.ai/artifact/XAYQ7fh9ULsCEz4weKYv5S
 
 PRs 1–12 come from the audit; PRs 13–20 come from the architecture and baselines research (2026-12-11, see the section at the end). One branch each, in dependency order. Branch each one from an up-to-date `main`.
-PR 1 can start now. PRs 2–4 fix the engine and must merge before any new training run.
-PRs 9 and 10 can run alongside 6–8 if you want two streams.
 
 | # | Branch | Depends on | Breaks old checkpoints / ghosts? |
 |---|---|---|---|
@@ -42,18 +40,29 @@ PRs 9 and 10 can run alongside 6–8 if you want two streams.
 
 ## Checklist
 
-- [x] 1. `docs/state-pages`
-- [x] 2. `engine/version-stamp`
-- [x] 3. `engine/parity-reference`
-- [x] 4. `engine/turtle-fidelity`
-- [x] 5. `engine/level-up-choice` (optional)
-- [x] 6. `eval/scripted-bots`
-- [x] 7. `eval/benchmark-objective`
-- [x] 8. `eval/ratings-league`
-- [x] 9. `config/omegaconf-yaml`
-- [x] 10. `refactor/package-layout`
-- [x] 11. `selfplay/pfsp`
-- [ ] 12. `train/pbt`
+Status checked 2026-12-11 against local `main` at `cde349b` (merge commits #1 to #11).
+
+- [x] 1. `docs/state-pages` (merged, #1)
+- [x] 2. `engine/version-stamp` (merged, #2)
+- [x] 3. `engine/parity-reference` (merged, #3)
+- [x] 4. `engine/turtle-fidelity` (merged, #4)
+- [x] 5. `engine/level-up-choice` (merged, #5)
+- [x] 6. `eval/scripted-bots` (merged, #6)
+- [x] 7. `eval/benchmark-objective` (merged, #7)
+- [x] 8. `eval/ratings-league` (merged, #8)
+- [x] 9. `config/omegaconf-yaml` (merged, #9)
+- [x] 10. `refactor/package-layout` (merged, #10)
+- [x] 11. `selfplay/pfsp` (merged, #11)
+- [x] 12. `train/pbt` (pending)
+- [x] 13. `env/round-discount` (pending, do this before any new long training run)
+- [ ] 14. `eval/turn-search-bot` (pending)
+- [ ] 15. `train/vanilla-pg-baseline` (pending)
+- [ ] 16. `analysis/capacity-diagnostics` (pending)
+- [ ] 17. `arch/entity-encoder` (pending)
+- [ ] 18. `train/bc-pretrain` (pending)
+- [ ] 19. `train/masked-dqn-baseline` (optional, pending)
+- [ ] 20. `train/expert-iteration` (later, pending)
+- [ ] 21. `docs/system-explorer` (pending, can start now)
 
 ## Definition of done (every PR)
 
