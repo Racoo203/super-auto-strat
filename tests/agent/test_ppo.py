@@ -107,6 +107,36 @@ def test_collect_rollout_fills_buffer_from_parallel_envs():
     assert buf.full and last_value.shape == (2,)
     taken = buf.masks.gather(-1, buf.actions.unsqueeze(-1)).squeeze(-1)
     assert taken.all()  # every stored action was legal under its stored mask
+    assert (buf.gammas == 0.99).all()  # gamma_mode="step": the same discount on every step
+
+
+def test_step_gammas_round_mode_discounts_only_round_ends():
+    import numpy as np
+    from agents.ppo.core.rollout import step_gammas
+
+    # env 0 ended a round, env 1 took a shop action, env 2's round ended the game (final_info)
+    info = {
+        "round_end": np.array([True, False, False]), "_round_end": np.array([True, False, False]),
+        "final_info": {"round_end": np.array([False, False, True]), "_round_end": np.array([False, False, True])},
+    }
+    assert step_gammas(info, 3, 0.9, "round").tolist() == pytest.approx([0.9, 1.0, 0.9])
+    assert step_gammas(info, 3, 0.9, "step").tolist() == pytest.approx([0.9, 0.9, 0.9])
+    assert step_gammas({}, 2, 0.9, "round").tolist() == [1.0, 1.0]
+    with pytest.raises(ValueError):
+        step_gammas(info, 3, 0.9, "turn")
+
+
+def test_collect_rollout_round_mode_marks_round_ends():
+    envs, obs, mask = make_vec_env(2, async_envs=False, seed=0)
+    n_states, n_actions = envs.single_observation_space.shape[0], int(envs.single_action_space.n)
+    buf = RolloutBuffer(64, 2, n_states, n_actions, "cpu")
+    collect_rollout(envs, ActorCritic(n_states, n_actions, hidden=(16,)), buf, obs, mask, "cpu",
+                    gamma=0.9, gamma_mode="round")
+    envs.close()
+    discounted = buf.gammas < 1.0
+    assert torch.isclose(buf.gammas, torch.tensor(0.9)).logical_or(buf.gammas == 1.0).all()
+    assert discounted.any()  # 64 steps: some round ended
+    assert (buf.rewards[~discounted & (buf.dones == 0)] <= 0).all()  # battle rewards only at round ends
 
 
 def test_compute_gae():
