@@ -51,7 +51,7 @@ class RunConfig:
     checkpoint_every: int = 50  # updates between numbered checkpoints (latest.pt: each eval + at the end)
     keep_checkpoints: int = 3  # numbered update_XXXX.pt kept per policy (0 = keep all)
     runs_dir: str = "runs"      # runs/<run name>/{checkpoints,replays,ghosts,rollouts,tb,metrics.jsonl}
-    # data kept for later training (agents/ppo/datasets.py)
+    # data kept for later training (agents/ppo/analysis/datasets.py)
     log_rollouts_every: int = 0  # every k-th update's rollout -> rollouts/update_XXXX.npz (0 = never)
 
 

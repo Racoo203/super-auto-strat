@@ -40,7 +40,7 @@ from sap.config import TEAM_SIZE
 from sap.ghosts import GhostPool
 from sap.serialize import team_to_dict
 
-from .experiments import _git_commit
+from ..experiments import _git_commit
 
 ROLLOUT_KEYS = ("obs", "masks", "actions", "log_probs", "values", "rewards", "dones")
 PET_KEYS = ("name", "attack", "health", "level", "perk", "tier")
@@ -113,7 +113,7 @@ def battle_row(team: list[dict], opp: list[dict], **base) -> dict:
 
 def replay_battles(run_dir: str | Path) -> pd.DataFrame:
     """Every battle in a run's replays as flat rows."""
-    from .analysis import load_run
+    from .tables import load_run
 
     b = load_run(run_dir).battles
     rows = [battle_row(r.team, r.opponent, run=r.run, kind=r.kind, update=r.update, round=r.round,

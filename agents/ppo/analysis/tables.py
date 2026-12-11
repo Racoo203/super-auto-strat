@@ -32,7 +32,7 @@ from sap.ghosts import GhostPool
 from sap.pets import PET_POOL
 from sap.serialize import team_to_dict
 
-from .replay import action_kind
+from ..replay import action_kind
 
 RANDOM_KIND = "random"
 KINDS = (RANDOM_KIND, "bench", "vs_ghosts", "vs_imported", "h2h_p0_vs_p1")

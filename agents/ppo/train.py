@@ -33,7 +33,7 @@ imports alone when cfg.selfplay.ghosts_from loaded some (eval/vs_imported/*) and
 policy 1's own ghosts (eval/h2h_p0_vs_p1/*); those games go to replays/<kind>/update_XXXX.jsonl.
 The ghost pool is saved at each eval and on exit (ghosts/latest.jsonl, plus ghosts/update_XXXX.jsonl
 at each eval) and restored on resume. cfg.run.log_rollouts_every > 0 keeps every k-th rollout as
-rollouts/update_XXXX.npz (agents/ppo/datasets.py). cfg.run.init_from warm-starts every policy.
+rollouts/update_XXXX.npz (agents/ppo/analysis/datasets.py). cfg.run.init_from warm-starts every policy.
 Checkpoints: latest.pt / best.pt are policy 0; other policies get latest_p1.pt, best_p1.pt, ...
 cfg.run.keep_checkpoints caps how many numbered update_XXXX.pt checkpoints are kept per policy.
 If training crashes or is interrupted, latest.pt is still written and the trial is marked FAIL.
@@ -277,7 +277,7 @@ def train(
                 t0 = time.time()
                 obs, mask, last_value = collect_rollout(envs, policies, buffer, obs, mask, device, tracker)
                 if cfg.run.log_rollouts_every and update % cfg.run.log_rollouts_every == 0:
-                    from .datasets import save_rollout  # lazy: keeps `python -m agents.ppo.datasets` clean
+                    from .analysis.datasets import save_rollout  # lazy: keeps `python -m agents.ppo.datasets` clean
                     save_rollout(buffer, policies.seat_policy, run.dir / "rollouts" / f"update_{update:04d}.npz",
                                  update=update, run=run.name)
                 if selfplay:  # this rollout's teams become the next rollout's opponents

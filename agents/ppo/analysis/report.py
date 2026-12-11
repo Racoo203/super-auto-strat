@@ -9,7 +9,7 @@ Sections: overview, learning curves, win rate by round, the meta (pet pick rates
 over training, team strength), action mix, most common compositions, the ghost pool (by round,
 source and pet), and per-policy curves when a run trains several policies. Charts are matplotlib
 PNGs embedded in the page (no extra dependencies); each has its numbers in a table underneath.
-Data comes from agents/ppo/analysis.py.
+Data comes from agents/ppo/analysis/tables.py.
 """
 
 import argparse
@@ -27,8 +27,8 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 
-from .analysis import RANDOM_KIND, RunData, action_shares, ghost_teams, load_ghosts, load_run  # noqa: E402
-from .experiments import load_metrics, load_run_config  # noqa: E402
+from .tables import RANDOM_KIND, RunData, action_shares, ghost_teams, load_ghosts, load_run  # noqa: E402
+from ..experiments import load_metrics, load_run_config  # noqa: E402
 
 # --- look (dataviz reference palette, light mode) ---------------------------------------
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
