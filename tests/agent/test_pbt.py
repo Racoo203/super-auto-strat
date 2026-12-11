@@ -2,6 +2,7 @@
 PBT runs of train() with resume (agents/ppo/selfplay/pbt.py, agents/ppo/train.py)."""
 
 import dataclasses
+import random
 
 import numpy as np
 import pytest
@@ -10,6 +11,9 @@ torch = pytest.importorskip("torch")
 
 from agents.ppo.config import ExperimentConfig, PPOParams, SelfPlayConfig  # noqa: E402
 from agents.ppo.core.advantages import compute_gae  # noqa: E402
+from agents.ppo.core.network import ActorCritic  # noqa: E402
+from agents.ppo.selfplay import pbt as pbt_mod  # noqa: E402
+from agents.ppo.selfplay.pbt import Member  # noqa: E402
 from agents.ppo.selfplay.pool import push_opponents  # noqa: E402
 from agents.ppo.train import seat_gae_lambda  # noqa: E402
 from sap.ghosts import IMPORTED_SOURCE, GhostPool  # noqa: E402
@@ -61,3 +65,102 @@ def test_ppo_params_replace_keeps_the_rest():  # how members build their PPOPara
     p = dataclasses.replace(PPOParams(), lr=1e-3, clip_eps=0.1)
     assert (p.lr, p.clip_eps, p.n_epochs) == (1e-3, 0.1, PPOParams().n_epochs)
     assert ExperimentConfig().ppo == PPOParams()
+
+
+# --- members: init, perturb, truncation, exploit ----------------------------------------
+def pbt_cfg(**kw):
+    return ExperimentConfig.from_flat({"pbt_enabled": True, "n_envs": 4, **kw})
+
+
+def tiny_members(cfg, n_states=6, n_actions=3):
+    torch.manual_seed(0)
+    members = pbt_mod.init_members(cfg)
+    models = [ActorCritic(n_states, n_actions, hidden=(8,)) for _ in members]
+    opts = [torch.optim.Adam(m.parameters(), lr=1e-3) for m in models]
+    for m, opt in zip(members, opts):
+        pbt_mod.apply_genes(m, opt)
+    for model, opt in zip(models, opts):  # give each optimizer some state
+        loss = model(torch.randn(4, n_states))[1].sum()
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+    return members, models, opts
+
+
+def test_validate_refuses_bad_configs():
+    pbt_mod.validate(pbt_cfg())
+    pbt_mod.validate(pbt_cfg(n_policies=4))
+    for bad in (dict(opponent="random"), dict(n_policies=3), dict(pbt_population=1), dict(pbt_truncation=0.6),
+                dict(pbt_genes=("gamma",)), dict(pbt_perturb_factors=(0.0, 1.2)), dict(pbt_interval=0)):
+        with pytest.raises(ValueError):
+            pbt_mod.validate(pbt_cfg(**bad))
+
+
+def test_init_members_starts_member_0_at_the_config_and_perturbs_the_rest():
+    cfg = pbt_cfg(pbt_exploiter=True)
+    members = pbt_mod.init_members(cfg)
+    assert len(members) == 5 and [m.exploiter for m in members] == [False] * 4 + [True]
+    assert members[0].genes == pbt_mod.config_genes(cfg)
+    assert members[0].genes["lr"] == cfg.ppo.lr and members[0].genes["ghost_history_prob"] == 0.2
+    assert all(m.lineage[0]["event"] == "init" and m.parent == -1 for m in members)
+    assert pbt_mod.init_members(cfg) == members  # seeded
+
+
+def test_perturb_uses_only_the_factors_and_stays_in_bounds():
+    pbt = pbt_cfg().pbt
+    rng = random.Random(0)
+    genes = {"lr": 1e-4, "clip_eps": 0.39, "gae_lambda": 0.81}
+    for _ in range(50):
+        out = pbt_mod.perturb(genes, pbt, rng)
+        for g, v in out.items():
+            lo, hi = pbt.bounds[g]
+            assert lo <= v <= hi
+            assert v in (pytest.approx(genes[g] * 0.8), pytest.approx(genes[g] * 1.2), lo, hi)
+
+
+def test_truncation_picks_the_bottom_and_top_quarter_with_at_least_one():
+    assert pbt_mod.truncation({0: 0.5, 1: 0.1, 2: 0.9, 3: 0.3}, 0.25) == ([1], [2])
+    assert pbt_mod.truncation({i: float(i) for i in range(8)}, 0.25) == ([0, 1], [7, 6])
+    assert pbt_mod.truncation({0: 0.2, 1: 0.2}, 0.25) == ([1], [0])  # ties: lower id ranks higher
+    assert pbt_mod.truncation({0: float("nan"), 1: 0.0, 2: 1.0}, 0.25) == ([0], [2])
+
+
+def test_exploit_copies_weights_optimizer_and_genes_then_perturbs():
+    cfg = pbt_cfg()
+    members, models, opts = tiny_members(cfg)
+    src, dst = members[2], members[1]
+    donor_state = {k: v.clone() for k, v in models[2].state_dict().items()}
+    donor_genes = dict(src.genes)
+    ev = pbt_mod.exploit(dst, src, models, opts, 7, cfg.pbt, random.Random(1))
+    for k, v in models[1].state_dict().items():
+        torch.testing.assert_close(v, donor_state[k])
+    s1, s2 = opts[1].state_dict()["state"][0], opts[2].state_dict()["state"][0]
+    assert s1["step"] == s2["step"]
+    torch.testing.assert_close(s1["exp_avg"], s2["exp_avg"])
+    assert opts[1].param_groups[0]["lr"] == dst.genes["lr"]
+    assert opts[2].param_groups[0]["lr"] == src.genes["lr"]
+    assert ev["from"] == 2 and ev["member"] == 1 and ev["genes"] == dst.genes
+    assert dst.lineage[:-1] == src.lineage and dst.lineage[-1]["event"] == "exploit" and dst.parent == 2
+    assert src.genes == donor_genes  # donor untouched
+    models[1].trunk[0].weight.data += 1  # a copy, not shared tensors
+    for k, v in models[2].state_dict().items():
+        torch.testing.assert_close(v, donor_state[k])
+
+
+def test_pbt_step_replaces_the_worst_and_never_truncates_the_exploiter():
+    cfg = pbt_cfg(pbt_exploiter=True)
+    members, models, opts = tiny_members(cfg)
+    fitness = {0: 0.9, 1: 0.1, 2: 0.5, 3: 0.4, 4: -5.0}  # the exploiter scores lowest
+    events = pbt_mod.pbt_step(members, fitness, models, opts, 49, cfg)
+    assert [(e["event"], e["member"], e["from"]) for e in events] == [("exploit", 1, 0)]
+    assert members[4].fitness == -5.0 and members[4].parent == -1
+    events = pbt_mod.pbt_step(members, {**fitness, 4: -6.0}, models, opts, 99, cfg)  # exploiter got worse
+    assert ("explore", 4) in [(e["event"], e["member"]) for e in events]
+    assert members[4].lineage[-1]["event"] == "explore"
+
+
+def test_member_round_trips_through_a_dict():
+    m = pbt_mod.init_members(pbt_cfg())[1]
+    m.fitness = 0.3
+    assert Member.from_dict(m.to_dict()) == m
+    assert m.ppo_params(PPOParams()).lr == m.genes["lr"]
