@@ -247,7 +247,7 @@ def test_env_fights_the_ghost_and_reports_its_source():
     env.reset(seed=0)
     env.step(BUY_0)
     *_, info = env.step(END_TURN)
-    assert info["opponent_source"] == 2 and info["battle"] == "loss"
+    assert info["opponent_source"] == 2 and info["battle"] == "loss" and info["battle_round"] == 1
     assert "Wall" in info["battle_record"]["opponent"] and info["battle_record"]["opponent_source"] == 2
 
 
@@ -284,6 +284,23 @@ def test_vector_env_harvest_and_push_opponents():
     assert list(info["opponent_source"]) == [1, 0]  # each seat fought the other policy's ghost
     envs.close()
     assert opponent_sources(0, 1, "others") is None and opponent_sources(1, 3, "all") is None
+
+
+def test_episode_tracker_records_each_battles_source_round_and_outcome():
+    from agents.ppo.core.envs import make_vec_env
+    from agents.ppo.core.tracking import Battle, EpisodeTracker
+
+    envs, *_ = make_vec_env(2, async_envs=False, seed=0)
+    tracker = EpisodeTracker(2)
+    for _ in range(2):
+        _, reward, term, trunc, info = envs.step(np.array([END_TURN, END_TURN]))
+        tracker.update(reward, term | trunc, info)
+    battles = tracker.pop_battles()
+    assert [(b.env, b.round) for b in battles] == [(0, 1), (1, 1), (0, 2), (1, 2)]
+    assert all(isinstance(b, Battle) and b.source == RANDOM_SOURCE and b.outcome in ("win", "loss", "draw")
+               for b in battles)
+    assert tracker.pop_battles() == []
+    envs.close()
 
 
 # --- engine version stamp ---------------------------------------------------------

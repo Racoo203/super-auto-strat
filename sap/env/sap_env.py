@@ -147,6 +147,7 @@ class SapEnv(gym.Env):
         info["battle"] = result.outcome.value
         info["battle_log"] = result.log
         info["opponent_source"] = source
+        info["battle_round"] = round_  # info["round"] is overwritten with the next round's
         info["battle_record"] = {
             "outcome": result.outcome.value, "opponent": opponent_str, "log": result.log,
             "opponent_source": source, "round": round_,

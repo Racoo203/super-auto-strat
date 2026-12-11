@@ -5,6 +5,7 @@ last info is in `info["final_info"]` (a dict of arrays, `final_info["_wins"][i]`
 """
 
 from dataclasses import asdict, dataclass
+from typing import NamedTuple
 
 import numpy as np
 
@@ -35,12 +36,20 @@ def summarize_episodes(episodes: list[EpisodeStats], prefix: str = "") -> dict[s
     return out
 
 
+class Battle(NamedTuple):
+    """One battle fought in a training env."""
+    env: int     # env column (-> which policy)
+    source: int  # opponent source: a policy id, IMPORTED_SOURCE, or RANDOM_SOURCE (-1) for a random team
+    round: int   # the round it was fought in (0 if the env didn't report it)
+    outcome: str  # "win" / "loss" / "draw" ("" if not reported)
+
+
 class EpisodeTracker:
     def __init__(self, n_envs: int):
         self.ret = np.zeros(n_envs)
         self.len = np.zeros(n_envs, dtype=int)
         self.finished: list[EpisodeStats] = []
-        self.opponents: list[tuple[int, int]] = []  # (env, opponent source) per battle
+        self.battles: list[Battle] = []
 
     def update(self, reward: np.ndarray, done: np.ndarray, info: dict | None = None) -> None:
         self.ret += reward
@@ -50,7 +59,9 @@ class EpisodeTracker:
         for src in (info or {}, final or {}):
             if "opponent_source" in src:
                 for i in np.flatnonzero(src["_opponent_source"]):
-                    self.opponents.append((int(i), int(src["opponent_source"][i])))
+                    rnd = int(src["battle_round"][i]) if "battle_round" in src else 0
+                    outcome = str(src["battle"][i]) if "battle" in src else ""
+                    self.battles.append(Battle(int(i), int(src["opponent_source"][i]), rnd, outcome))
         for i in np.flatnonzero(done):
             stats = EpisodeStats(float(self.ret[i]), int(self.len[i]), env=int(i))
             if final and final.get("_wins", np.zeros(len(done), bool))[i]:
@@ -67,7 +78,7 @@ class EpisodeTracker:
         out, self.finished = self.finished, []
         return out
 
-    def pop_opponents(self) -> list[tuple[int, int]]:
-        """(env, opponent source) of every battle since the last call (-1 = random team)."""
-        out, self.opponents = self.opponents, []
+    def pop_battles(self) -> list[Battle]:
+        """Every battle since the last call: env, opponent source (-1 = random team), round, outcome."""
+        out, self.battles = self.battles, []
         return out

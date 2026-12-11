@@ -288,7 +288,7 @@ def train(
                 )
 
                 metrics: dict[str, float] = {}
-                episodes, battles = tracker.pop(), tracker.pop_opponents()
+                episodes, battles = tracker.pop(), tracker.pop_battles()
                 for p in range(n_policies):
                     pre = "" if p == 0 else f"p{p}/"
                     seats = None if n_policies == 1 else policies.seats(p)
@@ -301,7 +301,7 @@ def train(
                 if selfplay:
                     metrics["ghosts/pool_size"] = float(len(pool))
                     if battles:
-                        metrics["ghosts/random_frac"] = random_opponent_fraction([s for _, s in battles])
+                        metrics["ghosts/random_frac"] = random_opponent_fraction([b.source for b in battles])
 
                 last = update == cfg.run.n_updates - 1
                 if cfg.eval.every and ((update + 1) % cfg.eval.every == 0 or last):
