@@ -189,6 +189,66 @@ def test_population_fitness_scores_mains_and_the_exploiter_vs_the_leader():
     assert no_bench["parts"][0]["bench_win_rate"] is None
 
 
+# --- train() with PBT -------------------------------------------------------------------
+def _pbt_run_cfg(tmp_path, **kw):
+    base = dict(
+        n_envs=3, n_steps=16, n_updates=2, minibatch_size=16, hidden=(16,), async_envs=False, eval_every=0,
+        checkpoint_every=0, runs_dir=str(tmp_path), max_rounds=3, pbt_enabled=True, pbt_population=2,
+        pbt_exploiter=True, pbt_interval=1, pbt_h2h_episodes=2, pbt_bench_episodes=2,
+    )
+    return ExperimentConfig.from_flat({**base, **kw})
+
+
+def _rows(path):
+    import json
+
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+@pytest.mark.filterwarnings("ignore:no benchmark set")
+def test_pbt_run_logs_each_step_and_resume_restores_every_member(tmp_path):
+    from agents.ppo import train
+
+    cfg = _pbt_run_cfg(tmp_path)
+    result = train(cfg, "pbt", log_fn=None)
+    assert len(result.models) == 3  # two members + the exploiter
+    rows = _rows(result.run_dir / "pbt.jsonl")
+    assert [r["update"] for r in rows] == [0, 1]
+    assert all(r["leader"] in (0, 1) and len(r["members"]) == 3 for r in rows)
+    assert rows[-1]["members"][2]["exploiter"] and "vs_leader_win_rate" in rows[-1]["fitness"]["2"]
+    metrics = _rows(result.run_dir / "metrics.jsonl")
+    assert {"pbt/leader", "pbt/exploits", "pbt/p0/fitness", "pbt/p0/lr", "pbt/p1/ts_conservative",
+            "pbt/p2/vs_leader_win_rate", "pbt/p1/parent"} <= set(metrics[-1])
+
+    ckpts = [torch.load(result.run_dir / "checkpoints" / name, weights_only=False)
+             for name in ("latest.pt", "latest_p1.pt", "latest_p2.pt")]
+    saved = rows[-1]["members"]
+    for p, ckpt in enumerate(ckpts):
+        assert ckpt["pbt"] == saved[p] and ckpt["pbt_leader"] == rows[-1]["leader"]
+        assert ckpt["optimizer"]["param_groups"][0]["lr"] == saved[p]["genes"]["lr"]
+
+    train(cfg.with_flat(n_updates=3), "pbt", log_fn=None, resume=True)
+    rows = _rows(result.run_dir / "pbt.jsonl")
+    assert [r["update"] for r in rows] == [0, 1, 2]
+    events = rows[-1]["events"]
+    for p, m in enumerate(rows[-1]["members"]):
+        mine = [e for e in events if e["member"] == p]
+        if not mine:  # untouched by the step: exactly what was saved
+            assert m["genes"] == saved[p]["genes"] and m["lineage"] == saved[p]["lineage"]
+        elif mine[-1]["event"] == "exploit":  # took the donor's saved lineage
+            assert m["lineage"][:-1] == saved[mine[-1]["from"]]["lineage"]
+        else:  # the exploiter re-perturbed its own genes
+            assert m["lineage"][:-1] == saved[p]["lineage"]
+
+
+def test_pbt_refuses_a_config_it_cannot_run(tmp_path):
+    from agents.ppo import train
+
+    with pytest.raises(ValueError, match="n_policies"):
+        train(_pbt_run_cfg(tmp_path, n_policies=2), "bad", log_fn=None)
+    assert not (tmp_path / "bad").exists()  # refused before the run dir opens
+
+
 def test_member_round_trips_through_a_dict():
     m = pbt_mod.init_members(pbt_cfg())[1]
     m.fitness = 0.3
