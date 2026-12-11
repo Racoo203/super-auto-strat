@@ -6,7 +6,7 @@
     python -m agents.ppo.watch runs/duel --vs runs/duel/checkpoints/latest_p1.pt  # vs another policy's ghosts
 
 In a notebook:
-    from agents.ppo.watch import watch_in_notebook
+    from agents.ppo.cli.watch import watch_in_notebook
     watch_in_notebook("runs/baseline", delay=0.3)      # or pass a model object
 """
 
@@ -17,12 +17,12 @@ from pathlib import Path
 
 from sap.env import OBS_SIZE, ACTIONS, SapEnv
 
-from .core.checkpoints import load_checkpoint
-from .config import get_device
+from ..core.checkpoints import load_checkpoint
+from ..config import get_device
 from sap.ghosts import GhostOpponent
 
-from .evaluation.evaluate import EpisodeRecord, ghosts_from, play_episode
-from .core.network import ActorCritic
+from ..evaluation.evaluate import EpisodeRecord, ghosts_from, play_episode
+from ..core.network import ActorCritic
 from .replay import summarize
 
 

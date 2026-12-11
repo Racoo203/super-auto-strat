@@ -33,9 +33,9 @@ from pathlib import Path
 
 import optuna
 
-from .config import PATH_TO_FLAT, SEARCH_KEY, ConfigError, ExperimentConfig, file_sections, load_config
-from .experiments import default_storage
-from .train import train
+from ..config import PATH_TO_FLAT, SEARCH_KEY, ConfigError, ExperimentConfig, file_sections, load_config
+from ..experiments import default_storage
+from ..train import train
 
 DEFAULT_CONFIG = "configs/tune/ppo-core.yaml"
 # What trials from before the search space moved to YAML tuned (they have no "tuned_params" attr).

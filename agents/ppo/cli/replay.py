@@ -4,7 +4,7 @@
     python -m agents.ppo.replay runs/baseline/replays/update_0099.jsonl -e 0 --play  # step through game 0
     python -m agents.ppo.replay runs/baseline                                         # latest replay file of a run
 
-In a notebook:  `from agents.ppo.replay import load_replays, summarize, show_episode`.
+In a notebook:  `from agents.ppo.cli.replay import load_replays, summarize, show_episode`.
 """
 
 import argparse
@@ -14,7 +14,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from .evaluation.evaluate import EpisodeRecord, load_replays
+from ..evaluation.evaluate import EpisodeRecord, load_replays
 
 
 def latest_replay(run_dir: str | Path) -> Path:

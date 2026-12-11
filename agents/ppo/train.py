@@ -38,7 +38,7 @@ Checkpoints: latest.pt / best.pt are policy 0; other policies get latest_p1.pt, 
 cfg.run.keep_checkpoints caps how many numbered update_XXXX.pt checkpoints are kept per policy.
 If training crashes or is interrupted, latest.pt is still written and the trial is marked FAIL.
 train(cfg, run_name, resume=True) continues runs/<run_name>/checkpoints/latest*.pt instead of
-starting over (see agents/ppo/run.py for a script that can relaunch with --resume after a crash).
+starting over (see agents/ppo/cli/run.py for a script that can relaunch with --resume after a crash).
 A non-finite loss (training diverged) raises instead of quietly burning the rest of n_updates.
 """
 

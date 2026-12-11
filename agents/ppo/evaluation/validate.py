@@ -31,7 +31,7 @@ import optuna
 from ..config import ConfigError, ExperimentConfig, load_config
 from ..experiments import default_storage, load_run_config
 from ..train import LEGACY_OBJECTIVE, objective_for, train
-from ..tune import DEFAULT_CONFIG, tuned_param_names
+from ..cli.tune import DEFAULT_CONFIG, tuned_param_names
 
 VALIDATE_STUDY = "ppo-validate"
 log = logging.getLogger(__name__)
@@ -98,7 +98,7 @@ def summarize(runs, runs_dir: str, last_k: int = 3) -> list[dict]:
 
 def validate(study_name: str, storage: str, top: int, seeds: list[int], base: ExperimentConfig, *,
              baseline: bool = False, dry_run: bool = False, log_fn=print) -> list[dict]:
-    from ..run import _completed_update
+    from ..cli.run import _completed_update
 
     runs = plan(study_name, storage, top, seeds, base, baseline)
     if not runs:
@@ -147,13 +147,13 @@ def main(argv=None) -> None:
     except ConfigError as e:
         raise SystemExit(f"config: {e}") from None
     storage = args.storage or default_storage(base.run.runs_dir)
-    from ..run import _raise_keyboard_interrupt
+    from ..cli.run import _raise_keyboard_interrupt
 
     signal.signal(signal.SIGTERM, _raise_keyboard_interrupt)
     validate(args.study, storage, args.top, args.seeds, base, baseline=args.baseline, dry_run=args.dry_run)
 
 
-if __name__ == "__main__":  # required: async envs spawn subprocesses (see envs.py)
+if __name__ == "__main__":  # required: async envs spawn subprocesses (see core/envs.py)
     try:
         main()
     except KeyboardInterrupt:

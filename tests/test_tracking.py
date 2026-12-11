@@ -12,7 +12,7 @@ from agents.ppo import (  # noqa: E402
     ActorCritic, ExperimentConfig, Run, load_checkpoint, load_metrics, load_replays, load_runs,
     play_episode, prune_checkpoints, save_checkpoint, save_replays, train,
 )
-from agents.ppo.replay import summarize  # noqa: E402
+from agents.ppo.cli.replay import summarize  # noqa: E402
 from sap.env import ACTIONS, OBS_SIZE, SapEnv, describe_action  # noqa: E402
 
 
@@ -178,7 +178,7 @@ def test_prune_checkpoints_keeps_everything_when_keep_is_zero(tmp_path):
 
 
 def test_watch_against_another_policys_ghosts():
-    from agents.ppo.watch import watch
+    from agents.ppo.cli.watch import watch
 
     frames = []
     (rec,) = watch(tiny_model(), vs=tiny_model(), vs_games=2, seed=0, delay=0, printer=frames.append)

@@ -34,9 +34,9 @@ from pathlib import Path
 
 import torch
 
-from .config import ConfigError, ExperimentConfig, config_layers, layers_set, merge_layers, to_yaml
-from .experiments import ConfigMismatchError, check_resume_config
-from .train import objective_for, train
+from ..config import ConfigError, ExperimentConfig, config_layers, layers_set, merge_layers, to_yaml
+from ..experiments import ConfigMismatchError, check_resume_config
+from ..train import objective_for, train
 
 # The per-field flags run.py had before YAML configs, and the key that replaces each one.
 OLD_FLAGS = {
@@ -116,7 +116,7 @@ def checkpoint_network(path: str) -> dict:
 
 def build_config(args: argparse.Namespace) -> ExperimentConfig:
     """Defaults < the run.init_from checkpoint's network < --config's defaults < --config < --from-trial < overrides."""
-    from .experiments import default_storage
+    from ..experiments import default_storage
 
     overrides = list(args.overrides)
     if args.allow_engine_mismatch:
@@ -174,7 +174,7 @@ def _raise_keyboard_interrupt(signum, frame) -> None:
     raise KeyboardInterrupt(f"received signal {signum}")
 
 
-if __name__ == "__main__":  # required: async envs spawn subprocesses (see envs.py)
+if __name__ == "__main__":  # required: async envs spawn subprocesses (see core/envs.py)
     try:
         main()
     except KeyboardInterrupt:

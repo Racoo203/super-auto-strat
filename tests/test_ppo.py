@@ -275,7 +275,7 @@ def _tamper(path):
 
 
 def test_run_flag_sets_allow_engine_mismatch():
-    from agents.ppo.run import build_config, parse_args
+    from agents.ppo.cli.run import build_config, parse_args
 
     assert build_config(parse_args([])).run.allow_engine_mismatch is False
     assert build_config(parse_args(["--allow-engine-mismatch"])).run.allow_engine_mismatch is True
