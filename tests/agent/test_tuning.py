@@ -8,7 +8,7 @@ optuna = pytest.importorskip("optuna")
 
 from agents.ppo import ExperimentConfig, Run, load_checkpoint, load_metrics, load_runs, train  # noqa: E402
 from agents.ppo.experiments import load_run_config  # noqa: E402
-from tests.test_tracking import tiny_cfg  # noqa: E402
+from tests.agent.test_tracking import tiny_cfg  # noqa: E402
 
 
 def sqlite(tmp_path, name="optuna.db"):

@@ -80,7 +80,7 @@ PETS_BY_LEVEL = {(r.pet, r.level): r for r in PETS}
 PET_NAMES = sorted({r.pet for r in PETS})
 
 
-# --- scenario helpers (same shapes as tests/test_abilities.py) -------------------------------------
+# --- scenario helpers (same shapes as tests/engine/test_abilities.py) ------------------------------
 def P(name: str, a: int, h: int, level: int = 1, perk: str | None = None) -> Pet:
     """A pet with `name`'s ability (if it has one), at `level`, with explicit stats."""
     pet = make_pet(name, level) if name in PET_POOL else Pet(name, a, h)

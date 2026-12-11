@@ -10,9 +10,9 @@ torch = pytest.importorskip("torch")
 
 from agents.ppo import ExperimentConfig, load_checkpoint, save_checkpoint, train  # noqa: E402
 from agents.ppo.config import FLAT_KEYS, GROUPS, ConfigError, load_config, to_yaml  # noqa: E402
-from tests.test_tracking import tiny_cfg, tiny_model  # noqa: E402
+from tests.agent.test_tracking import tiny_cfg, tiny_model  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 # --- groups and the flat format ------------------------------------------------------
