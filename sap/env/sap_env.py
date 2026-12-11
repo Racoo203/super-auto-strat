@@ -138,7 +138,7 @@ class SapEnv(gym.Env):
         # discount per round (agents/ppo gamma_mode="round") apply gamma on exactly these steps
         info["round_end"] = True
         info["round_shop_actions"] = self.shop_actions  # shop actions taken before the battle
-        opponent =self.opponent_fn(self.game) if self.opponent_fn else self.game.make_opponent()
+        opponent = self.opponent_fn(self.game) if self.opponent_fn else self.game.make_opponent()
         source = getattr(self.opponent_fn, "last_source", RANDOM_SOURCE)
         opponent_str = str(opponent)
         opponent_team = team_to_dict(opponent)
