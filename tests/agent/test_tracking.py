@@ -126,6 +126,38 @@ def test_two_policy_self_play_trains_both_and_tracks_each(tmp_path):
     assert {"eval/vs_ghosts/battle_win_rate", "eval/h2h_p0_vs_p1/battle_win_rate"} <= set(m.columns)
 
 
+def test_pfsp_self_play_logs_entropy_saves_the_table_and_resumes_it(tmp_path, monkeypatch):
+    from agents.ppo.selfplay.pfsp import WinRateTable
+
+    cfg = tiny_cfg(tmp_path, n_envs=4, n_policies=2, n_updates=2, eval_every=0, checkpoint_every=0,
+                   sampling="pfsp", pfsp_power=3.0, random_opponent_prob=0.0)
+    r1 = train(cfg, "pfsp", log_fn=None)
+    m = load_metrics(r1.run_dir)
+    assert "ghosts/pfsp_entropy" in m.columns and (m["ghosts/pfsp_entropy"].dropna() >= 0).all()
+    saved = WinRateTable.load(r1.run_dir / "ghosts" / "pfsp.json")
+    assert saved.rates and {p for p, _, _ in saved.rates} == {0, 1}
+    assert all(s != p for p, s, _ in saved.rates)  # "others": each policy only met the other's ghosts
+
+    loaded = []
+    real_load = WinRateTable.load.__func__
+    monkeypatch.setattr(WinRateTable, "load",  # the class train.py uses
+                        classmethod(lambda cls, *a, **kw: loaded.append(a) or real_load(cls, *a, **kw)))
+    train(cfg.with_flat(n_updates=3), "pfsp", log_fn=None, resume=True)
+    assert loaded and loaded[0][0] == r1.run_dir / "ghosts" / "pfsp.json"
+
+
+def test_train_refuses_an_unknown_sampling_mode(tmp_path):
+    with pytest.raises(ValueError, match="sampling"):
+        train(tiny_cfg(tmp_path, sampling="prioritised", n_updates=1), "bad", log_fn=None)
+
+
+def test_uniform_self_play_logs_entropy_too(tmp_path):
+    result = train(tiny_cfg(tmp_path, n_updates=2, eval_every=0, checkpoint_every=0), "uni", log_fn=None)
+    m = load_metrics(result.run_dir)
+    assert (m["ghosts/pfsp_entropy"].dropna() == 0).all()  # one policy: every live ghost is source 0
+    assert (result.run_dir / "ghosts" / "pfsp.json").exists()
+
+
 def test_random_opponent_mode_has_no_ghosts(tmp_path):
     result = train(tiny_cfg(tmp_path, opponent="random", n_updates=1, eval_every=0), "rand", log_fn=None)
     assert "ghosts/pool_size" not in load_metrics(result.run_dir).columns

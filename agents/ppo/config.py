@@ -86,6 +86,11 @@ class SelfPlayConfig:
     # saved ghost pools (run dirs or ghosts/*.jsonl) loaded as frozen, never-evicted opponents
     ghosts_from: tuple[str, ...] = ()
     ghost_frozen_prob: float = 0.2     # chance an opponent comes from those frozen imports (if any)
+    # how a ghost is picked within the chosen group (agents/ppo/selfplay/pfsp.py):
+    # "uniform" = any matching ghost; "pfsp" = by source, weighted (1 - win rate vs it)^pfsp_power
+    sampling: str = "uniform"
+    pfsp_power: float = 2.0  # p: higher = focus harder on the sources the policy loses to (0 = uniform per source)
+    pfsp_ema: float = 0.05   # step of the running win rate per battle (per policy, source, round bucket)
 
 
 @dataclass

@@ -34,7 +34,7 @@ PRs 9 and 10 can run alongside 6–8 if you want two streams.
 - [x] 8. `eval/ratings-league`
 - [x] 9. `config/omegaconf-yaml`
 - [x] 10. `refactor/package-layout`
-- [ ] 11. `selfplay/pfsp`
+- [x] 11. `selfplay/pfsp`
 - [ ] 12. `train/pbt`
 
 ## Definition of done (every PR)

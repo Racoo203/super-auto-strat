@@ -21,7 +21,6 @@ league and the YAML configs are done (see "Already done").
 
 | Branch | What it does | Depends on |
 |---|---|---|
-| [`selfplay/pfsp`](plans/selfplay-pfsp.md) | prioritised fictitious self-play: meet opponents you lose to more often | package layout |
 | [`train/pbt`](plans/train-pbt.md) | population-based training over the multi-policy setup | ratings league, OmegaConf configs, PFSP |
 
 ## Already done
@@ -88,3 +87,10 @@ thin entry point, and `agents.ppo` keeps its exports. The notebook is `notebooks
 the tests sit in `tests/engine/`, `tests/env/`, `tests/agent/` and `tests/parity/`
 ([architecture.md](architecture.md#layer-3-the-ppo-agent-agentsppo)): branch
 [`refactor/package-layout`](plans/refactor-package-layout.md).
+
+Prioritised fictitious self-play: `selfplay.sampling: pfsp` draws each policy's ghosts by source,
+weighted by `(1 − win rate)^pfsp_power`, from a running win rate per (policy, source, round bucket)
+that is updated after every rollout and saved as `ghosts/pfsp.json`. `uniform` stays the default
+and draws exactly as before. `ghosts/pfsp_entropy` logs how spread out the sampling is
+([architecture.md](architecture.md#self-play-with-ghosts)): branch
+[`selfplay/pfsp`](plans/selfplay-pfsp.md).

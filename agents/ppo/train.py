@@ -17,7 +17,7 @@ Opponents (cfg.selfplay.opponent):
 Per update it logs (TensorBoard + metrics.jsonl, see experiments.py):
     train/*   episodes finished this update: ret, length, win_rate, wins, losses, lives, rounds
     loss/*    policy, value, entropy, approx_kl, clip_frac, explained_var
-    ghosts/*  self-play: pool size, share of battles fought against random teams
+    ghosts/*  self-play: pool size, share of battles fought against random teams, PFSP sampling entropy
     perf/sps  environment steps per second
 With several policies, policy 0 keeps the plain names and policy p logs train/p{p}/*, loss/p{p}/*.
 
@@ -32,7 +32,8 @@ With ghosts it also plays policy 0 against the live pool (eval/vs_ghosts/*), aga
 imports alone when cfg.selfplay.ghosts_from loaded some (eval/vs_imported/*) and, with 2+ policies, against
 policy 1's own ghosts (eval/h2h_p0_vs_p1/*); those games go to replays/<kind>/update_XXXX.jsonl.
 The ghost pool is saved at each eval and on exit (ghosts/latest.jsonl, plus ghosts/update_XXXX.jsonl
-at each eval) and restored on resume. cfg.run.log_rollouts_every > 0 keeps every k-th rollout as
+at each eval) and restored on resume, with the PFSP win-rate table (ghosts/pfsp.json;
+cfg.selfplay.sampling="pfsp" draws opponents by it, selfplay/pfsp.py). cfg.run.log_rollouts_every > 0 keeps every k-th rollout as
 rollouts/update_XXXX.npz (agents/ppo/analysis/datasets.py). cfg.run.init_from warm-starts every policy.
 Checkpoints: latest.pt / best.pt are policy 0; other policies get latest_p1.pt, best_p1.pt, ...
 cfg.run.keep_checkpoints caps how many numbered update_XXXX.pt checkpoints are kept per policy.
@@ -53,7 +54,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from sap.ghosts import IMPORTED_SOURCE, GhostOpponent, GhostPool
+from sap.ghosts import IMPORTED_SOURCE, SAMPLING_MODES, GhostOpponent, GhostPool
 from sap.version import check_engine
 
 from .core.advantages import compute_gae
@@ -67,6 +68,7 @@ from .core.losses import entropy_bonus, ppo_clip_loss, value_loss
 from .core.network import ActorCritic, build_model
 from .core.policies import PolicySet, seat_policies
 from .core.rollout import collect_rollout
+from .selfplay.pfsp import PFSP_FILE, WinRateTable, pfsp_entropy
 from .selfplay.pool import (
     harvest, import_ghosts, make_pool, opponent_sources, push_opponents, random_opponent_fraction,
 )
@@ -197,6 +199,10 @@ def train(
     """
     if cfg.selfplay.opponent not in ("ghosts", "random"):
         raise ValueError(f"cfg.selfplay.opponent must be 'ghosts' or 'random', not {cfg.selfplay.opponent!r}")
+    if cfg.selfplay.sampling not in SAMPLING_MODES:
+        raise ValueError(f"cfg.selfplay.sampling must be one of {SAMPLING_MODES}, not {cfg.selfplay.sampling!r}")
+    if cfg.selfplay.pfsp_power < 0:
+        raise ValueError(f"cfg.selfplay.pfsp_power must be >= 0, not {cfg.selfplay.pfsp_power}")
     device = get_device()
     torch.manual_seed(cfg.run.seed)
     env_kwargs = {**cfg.env_kwargs(), **(env_kwargs or {})}
@@ -233,6 +239,7 @@ def train(
         optimizers = [torch.optim.Adam(m.parameters(), lr=cfg.ppo.lr, eps=1e-5) for m in models]
         policies = PolicySet(models, seat_policies(cfg.run.n_envs, n_policies), optimizers)
         pool, pool_rng = make_pool(cfg.selfplay), random.Random(cfg.run.seed)
+        win_rates = WinRateTable(cfg.selfplay.pfsp_ema)  # PFSP: per (policy, source, round bucket)
         buffer = RolloutBuffer(cfg.ppo.n_steps, cfg.run.n_envs, n_states, n_actions, device)
         tracker = EpisodeTracker(cfg.run.n_envs)
         ckpt_dir = run.dir / "checkpoints"
@@ -250,14 +257,17 @@ def train(
             restored = _restore_pool(pool, ghost_dir / "latest.jsonl", cfg, pool_rng, resumed=bool(start_update))
             if log_fn and restored:
                 log_fn(restored)
+            if start_update and (ghost_dir / PFSP_FILE).exists():
+                win_rates = WinRateTable.load(ghost_dir / PFSP_FILE, ema=cfg.selfplay.pfsp_ema)
             if len(pool):
-                push_opponents(envs, policies.seat_policy, pool, cfg.selfplay)
+                push_opponents(envs, policies.seat_policy, pool, cfg.selfplay, win_rates)
 
         def save_pool(update: int | None = None) -> None:
             if not selfplay or not len(pool):
                 return
             meta = {"run": run.name, "update": done}
             pool.save(ghost_dir / "latest.jsonl", **meta)
+            win_rates.save(ghost_dir / PFSP_FILE)
             if update is not None:
                 pool.save(ghost_dir / f"update_{update:04d}.jsonl", **meta)
         # Last update whose PPO step finished, i.e. what the weights reflect. Checkpoints record
@@ -280,15 +290,16 @@ def train(
                     from .analysis.datasets import save_rollout  # lazy: keeps `python -m agents.ppo.datasets` clean
                     save_rollout(buffer, policies.seat_policy, run.dir / "rollouts" / f"update_{update:04d}.npz",
                                  update=update, run=run.name)
+                episodes, battles = tracker.pop(), tracker.pop_battles()
                 if selfplay:  # this rollout's teams become the next rollout's opponents
+                    win_rates.update_battles(battles, policies.seat_policy)  # before the push: PFSP uses them
                     harvest(envs, policies.seat_policy, pool, pool_rng)
-                    push_opponents(envs, policies.seat_policy, pool, cfg.selfplay)
+                    push_opponents(envs, policies.seat_policy, pool, cfg.selfplay, win_rates)
                 buffer.advantages, buffer.returns = compute_gae(
                     buffer.rewards, buffer.values, buffer.dones, last_value, cfg.ppo.gamma, cfg.ppo.gae_lambda
                 )
 
                 metrics: dict[str, float] = {}
-                episodes, battles = tracker.pop(), tracker.pop_opponents()
                 for p in range(n_policies):
                     pre = "" if p == 0 else f"p{p}/"
                     seats = None if n_policies == 1 else policies.seats(p)
@@ -301,7 +312,10 @@ def train(
                 if selfplay:
                     metrics["ghosts/pool_size"] = float(len(pool))
                     if battles:
-                        metrics["ghosts/random_frac"] = random_opponent_fraction([s for _, s in battles])
+                        metrics["ghosts/random_frac"] = random_opponent_fraction([b.source for b in battles])
+                    entropy = pfsp_entropy(pool, win_rates, n_policies, cfg.selfplay)
+                    if np.isfinite(entropy):
+                        metrics["ghosts/pfsp_entropy"] = entropy
 
                 last = update == cfg.run.n_updates - 1
                 if cfg.eval.every and ((update + 1) % cfg.eval.every == 0 or last):

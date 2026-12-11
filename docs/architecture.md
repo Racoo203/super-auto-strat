@@ -163,6 +163,7 @@ re-export their modules' names.
 | `core/tracking.py` | per-episode stats for logging |
 | `core/checkpoints.py` | save / load / prune checkpoints |
 | `selfplay/pool.py` | glue between the envs and the ghost pool |
+| `selfplay/pfsp.py` | PFSP: per-policy win rates by opponent source and round bucket, sampling entropy |
 
 ### What happens in one update
 
@@ -170,7 +171,7 @@ re-export their modules' names.
 
 ```
  1. rollout     every env plays 128 steps (8 envs × 128 = 1024 transitions)   core/rollout.py
- 2. harvest     teams that fought this rollout → ghost pool                    selfplay/pool.py
+ 2. harvest     battles → PFSP win rates; teams that fought → ghost pool       selfplay/pfsp.py, pool.py
  3. push        every env gets a fresh GhostOpponent over the updated pool     selfplay/pool.py
  4. GAE         advantages and returns from rewards + values                   core/advantages.py
  5. PPO step    4 epochs of minibatch gradient steps, per policy               train.py: ppo_update
@@ -210,6 +211,20 @@ so self-play needs no lobby or lockstep.
   gives a league of past selves at no extra cost.
 - When the pool has nothing for a round (at the start), or 5% of the time anyway
   (`random_opponent_prob`), the opponent is a random team.
+- **Which ghost (`selfplay.sampling`).** The group is chosen first (frozen with
+  `ghost_frozen_prob`, else history with `ghost_history_prob`, else recent). Within it,
+  `uniform` (the default) takes any matching ghost. `pfsp` (prioritised fictitious self-play)
+  picks a *source* first, weighted by `(1 − w)^pfsp_power`, where `w` is the seat's policy's
+  running win rate against that source in the battle's round bucket (1–4, 5–8, 9+), then a ghost
+  of that source. A policy meets the opponents it struggles against more often; ones it always
+  beats fade out (a weight of 0) unless every source has weight 0, which falls back to uniform.
+  The win rates (`WinRateTable`, `selfplay/pfsp.py`) are exponential moving averages
+  (`pfsp_ema`) over battles, start at 0.5, ignore random teams, live in the main process and are
+  updated after each rollout, before `push_opponents` hands each seat its policy's rates. They are
+  saved as `ghosts/pfsp.json` with the pool and restored on `--resume`. A source is a policy id,
+  or all frozen imports together, so PFSP only matters with `n_policies > 1`: with one policy
+  every live ghost is its own. `ghosts/pfsp_entropy` shows how spread out the sampling is
+  ([metrics.md](metrics.md#ghosts-the-self-play-pool)). Evaluations against the pool stay uniform.
 - With `n_policies = P > 1`, env *i* is played by policy *i mod P*, and with `opponents="others"`
   each policy only fights the other policies' ghosts. Each policy gets its own PPO update on its
   own columns of the buffer.
