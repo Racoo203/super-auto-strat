@@ -159,6 +159,36 @@ def test_pbt_step_replaces_the_worst_and_never_truncates_the_exploiter():
     assert members[4].lineage[-1]["event"] == "explore"
 
 
+# --- fitness -------------------------------------------------------------------------------
+def test_combine_fitness_adds_the_scaled_trueskill_to_the_benchmark():
+    assert pbt_mod.combine_fitness(0.4, 10.0, 1.0) == pytest.approx(0.4 + 10 / pbt_mod.TS_SCALE)
+    assert pbt_mod.combine_fitness(0.4, 10.0, 0.0) == 0.4
+    assert pbt_mod.combine_fitness(None, 10.0, 2.0) == pytest.approx(20 / pbt_mod.TS_SCALE)  # no benchmark
+
+
+def test_population_fitness_scores_mains_and_the_exploiter_vs_the_leader():
+    from agents.ppo.evaluation.evaluate import h2h_ghosts
+
+    cfg = pbt_cfg(pbt_exploiter=True, pbt_population=3, pbt_h2h_episodes=2, pbt_bench_episodes=2)
+    env_kwargs = {"max_rounds": 3}
+    from sap.env import SapEnv
+
+    env = SapEnv()
+    n_states, n_actions = env.observation_space.shape[0], int(env.action_space.n)
+    members, models, _ = tiny_members(cfg, n_states, n_actions)
+    bench = h2h_ghosts(models[0], 2, seed=99, env_kwargs=env_kwargs)
+    out = pbt_mod.population_fitness(models, members, cfg, bench, env_kwargs)
+    assert set(out["fitness"]) == {0, 1, 2, 3} and out["leader"] in (0, 1, 2)
+    for i in (0, 1, 2):
+        p = out["parts"][i]
+        assert 0 <= p["bench_win_rate"] <= 1 and p["ts_sigma"] < 25 / 3  # every main member was rated
+        assert p["fitness"] == pytest.approx(pbt_mod.combine_fitness(p["bench_win_rate"], p["ts_conservative"], 1.0))
+    assert out["fitness"][out["leader"]] == max(out["fitness"][i] for i in (0, 1, 2))
+    assert out["parts"][3]["fitness"] == out["parts"][3]["vs_leader_win_rate"]
+    no_bench = pbt_mod.population_fitness(models, members, cfg, None, env_kwargs)
+    assert no_bench["parts"][0]["bench_win_rate"] is None
+
+
 def test_member_round_trips_through_a_dict():
     m = pbt_mod.init_members(pbt_cfg())[1]
     m.fitness = 0.3

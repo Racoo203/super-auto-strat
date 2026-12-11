@@ -166,6 +166,66 @@ def explore(member: Member, optimizer, update: int, pbt: PBTConfig, rng: random.
     return event
 
 
+# --- fitness -------------------------------------------------------------------------------------
+# TrueSkill's conservative skill mu - 3 sigma starts at 0 (25 - 3 * 25/3) and a strong player sits
+# around 25..40; dividing by 50 puts it on roughly the 0..1 scale of a win rate.
+TS_SCALE = 50.0
+
+
+def combine_fitness(bench_win_rate: float | None, ts_conservative: float, weight: float) -> float:
+    """Benchmark game win rate (0 without a benchmark) + weight * (mu - 3 sigma) / TS_SCALE."""
+    return (0.0 if bench_win_rate is None else bench_win_rate) + weight * ts_conservative / TS_SCALE
+
+
+def player_id(index: int) -> str:
+    return f"p{index}"
+
+
+def population_fitness(models: list, members: list[Member], cfg: ExperimentConfig, bench_pool=None,
+                       env_kwargs: dict | None = None) -> dict:
+    """Score every member. Returns {"fitness": {i: f}, "parts": {i: {...}}, "leader": i}.
+
+    Main members: the benchmark game win rate (cfg.pbt.bench_episodes games, if bench_pool) plus
+    the TrueSkill of a round robin among them: each member's ghosts (h2h_ghosts, cfg.pbt.h2h_episodes
+    games), then every ordered pair (a against b's ghosts, scored 1 / 0.5 / 0 per game as in the
+    league). A fresh TrueSkill each step: ratings describe the current weights only.
+    The exploiter: its game win rate against the leader's ghosts (the best main member)."""
+    from ..evaluation.benchmark import evaluate_benchmark  # lazy, as in train.py
+    from ..evaluation.evaluate import h2h_ghosts, head_to_head
+    from ..evaluation.league import game_outcome
+    from ..evaluation.ratings import MatchResult, TrueSkill
+
+    pbt, env_kwargs = cfg.pbt, env_kwargs or {}
+    kw = dict(seed=cfg.run.seed, greedy=cfg.eval.greedy, env_kwargs=env_kwargs)
+    mains = [m.index for m in members if not m.exploiter]
+    pools = {b: h2h_ghosts(models[b], pbt.h2h_episodes, **kw) for b in mains}
+    results = []
+    for a in mains:
+        for b in mains:
+            if a != b:
+                recs = head_to_head(models[a], None, pbt.h2h_episodes, pool=pools[b], **kw)
+                results += [MatchResult(player_id(a), player_id(b), game_outcome(r.won, r.truncated)) for r in recs]
+    ts = TrueSkill().rate_all(results)
+
+    parts: dict[int, dict] = {}
+    for i in mains:
+        bench = None
+        if bench_pool is not None:
+            metrics, _ = evaluate_benchmark(models[i], bench_pool, pbt.bench_episodes, greedy=cfg.eval.greedy,
+                                            env_kwargs=env_kwargs)
+            bench = metrics["eval/bench/win_rate"]
+        mu, sigma = ts.get(player_id(i))
+        parts[i] = {"bench_win_rate": bench, "ts_mu": mu, "ts_sigma": sigma, "ts_conservative": mu - 3 * sigma}
+        parts[i]["fitness"] = combine_fitness(bench, mu - 3 * sigma, pbt.trueskill_weight)
+    leader = max(mains, key=lambda i: (parts[i]["fitness"], -i))
+    for m in members:
+        if m.exploiter:
+            recs = head_to_head(models[m.index], None, pbt.h2h_episodes, pool=pools[leader], **kw)
+            win = sum(r.won for r in recs) / len(recs) if recs else math.nan
+            parts[m.index] = {"vs_leader_win_rate": win, "fitness": win}
+    return {"fitness": {i: p["fitness"] for i, p in parts.items()}, "parts": parts, "leader": leader}
+
+
 def pbt_step(members: list[Member], fitness: dict[int, float], models: list, optimizers: list, update: int,
              cfg: ExperimentConfig) -> list[dict]:
     """One exploit/explore step given every member's fitness. Returns the events (also in lineages)."""
