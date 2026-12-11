@@ -14,7 +14,7 @@ import random
 import sys
 from pathlib import Path
 
-from agents.ppo.evaluate import EpisodeRecord, play_episode, summarize_records
+from agents.ppo.evaluation.evaluate import EpisodeRecord, play_episode, summarize_records
 from sap.env import SapEnv
 from sap.ghosts import Ghost, GhostPool
 

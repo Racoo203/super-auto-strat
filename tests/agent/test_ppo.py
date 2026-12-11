@@ -275,7 +275,7 @@ def _tamper(path):
 
 
 def test_run_flag_sets_allow_engine_mismatch():
-    from agents.ppo.run import build_config, parse_args
+    from agents.ppo.cli.run import build_config, parse_args
 
     assert build_config(parse_args([])).run.allow_engine_mismatch is False
     assert build_config(parse_args(["--allow-engine-mismatch"])).run.allow_engine_mismatch is True
@@ -301,7 +301,7 @@ def test_resume_and_init_from_refuse_a_checkpoint_from_another_engine(tmp_path):
 def test_saved_and_imported_ghost_pools_are_checked(tmp_path):
     import random
 
-    from agents.ppo.selfplay import import_ghosts, make_pool
+    from agents.ppo.selfplay.pool import import_ghosts, make_pool
     from agents.ppo.train import _restore_pool
     from sap.ghosts import Ghost
     from sap.pets import make_pet

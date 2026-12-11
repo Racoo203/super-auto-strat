@@ -23,7 +23,7 @@ One number has to rank checkpoints (`best.pt`) and Optuna trials. Candidates:
 ## Decision
 
 A **benchmark** is a frozen ghost pool, built once and never edited
-(`agents/ppo/benchmark.py`, [benchmarks/README.md](../../benchmarks/README.md)). `bench-v1` holds
+(`agents/ppo/evaluation/benchmark.py`, [benchmarks/README.md](../../benchmarks/README.md)). `bench-v1` holds
 every team that the scripted bots `greedy`, `stacker` and `buy_one` fought with over 500 games
 each.
 

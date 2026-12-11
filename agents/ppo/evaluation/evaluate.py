@@ -2,7 +2,7 @@
 
 One code path (`play_episode`) is shared by
   * evaluation during training (`evaluate` -> runs/<run>/replays/update_XXXX.jsonl),
-  * live watching (agents/ppo/watch.py passes an `on_step` callback that prints the frame),
+  * live watching (agents/ppo/cli/watch.py passes an `on_step` callback that prints the frame),
 so what you watch live and what you replay later look the same.
 
 A frame is shown *before* each decision: the state the agent sees, the result of its previous
@@ -24,7 +24,7 @@ from sap.env import SapEnv, describe_action
 from sap.env.render import render_policy
 from sap.ghosts import Ghost, GhostOpponent, GhostPool
 
-from .network import ActorCritic
+from ..core.network import ActorCritic
 
 
 @dataclass

@@ -42,7 +42,7 @@ def strength(pet: Pet) -> int:
 
 
 class Bot:
-    """Base class of the scripted bots (implements agents.ppo.evaluate.Policy)."""
+    """Base class of the scripted bots (implements agents.ppo.evaluation.evaluate.Policy)."""
 
     name = "bot"
 

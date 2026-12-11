@@ -28,7 +28,7 @@ def compute_gae(
     Note: this treats truncation (max_rounds hit) like termination. Strictly you'd bootstrap
     V(final_obs) on truncation; with max_rounds=40 it's rare, so it's fine to start with.
 
-    tests/test_ppo.py::test_compute_gae checks a hand-computed case once you implement this.
+    tests/agent/test_ppo.py::test_compute_gae checks a hand-computed case once you implement this.
     """
     T, N = rewards.shape
     advantages = torch.zeros_like(rewards)

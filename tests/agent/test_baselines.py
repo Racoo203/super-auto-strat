@@ -4,11 +4,11 @@ import json
 
 import pytest
 
-pytest.importorskip("torch")  # agents.baselines.play uses agents.ppo.evaluate
+pytest.importorskip("torch")  # agents.baselines.play uses agents.ppo.evaluation.evaluate
 
 from agents.baselines import BOT_SOURCE, BOTS, make_bot  # noqa: E402
 from agents.baselines.play import main, play  # noqa: E402
-from agents.ppo.evaluate import Policy  # noqa: E402
+from agents.ppo.evaluation.evaluate import Policy  # noqa: E402
 from sap.env import SapEnv  # noqa: E402
 from sap.ghosts import GhostPool  # noqa: E402
 from sap.version import ENGINE_VERSION  # noqa: E402
@@ -71,7 +71,7 @@ def test_cli_prints_win_rates_and_saves_every_team_as_ghosts(tmp_path, capsys):
 
 
 def test_head_to_head_between_bots_reuses_a_prebuilt_pool():
-    from agents.ppo.evaluate import h2h_ghosts, head_to_head
+    from agents.ppo.evaluation.evaluate import h2h_ghosts, head_to_head
 
     def key(records):
         return [(r.seed, r.won, r.wins, r.losses, r.draws, [s.action for s in r.steps]) for r in records]

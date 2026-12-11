@@ -2,7 +2,7 @@
 
 [← Documentation home](../README.md#documentation)
 
-`agents/ppo/` is a from-scratch PPO; [PPO.ipynb](../PPO.ipynb) walks through the code. This page
+`agents/ppo/` is a from-scratch PPO; [notebooks/PPO.ipynb](../notebooks/PPO.ipynb) walks through the code. This page
 covers running it: from Python, from the `run.py` CLI, what a run writes, resuming, and inspecting
 how the agent plays. For the server see [deploy/README.md](../deploy/README.md). For hyperparameter
 search see [tuning.md](tuning.md).
@@ -154,7 +154,7 @@ runs/
     replays/h2h_p0_vs_p1/       ... policy 0 vs policy 1's ghosts, with n_policies > 1
     ghosts/latest.jsonl         the self-play ghost pool (each eval + on exit; restored by --resume)
     ghosts/update_XXXX.jsonl    a snapshot of the pool at each eval
-    rollouts/update_XXXX.npz    with run.log_rollouts_every: raw PPO rollouts (agents/ppo/datasets.py)
+    rollouts/update_XXXX.npz    with run.log_rollouts_every: raw PPO rollouts (agents/ppo/analysis/datasets.py)
     report.html                 written by `python -m agents.ppo.report runs/<run>`
     checkpoints/
       latest.pt                 newest weights + optimizer (each eval and on exit)
@@ -220,8 +220,8 @@ same seed always gives the same game, so their results don't drift over time.
 
 Each bot lists the actions it wants in order of preference. It plays the first one that
 `info["action_mask"]` allows, and ends the turn when none is allowed, so it never takes an illegal
-action. The bots implement the `Policy` protocol (`agents/ppo/evaluate.py:67`), and
-`play_episode` accepts either a network or a `Policy` (`agents/ppo/evaluate.py:92`). Anything built
+action. The bots implement the `Policy` protocol (`agents/ppo/evaluation/evaluate.py:67`), and
+`play_episode` accepts either a network or a `Policy` (`agents/ppo/evaluation/evaluate.py:92`). Anything built
 on it (`evaluate`, `ghosts_from`, `watch`) can therefore take a bot. A bot's step records show its
 action with probability 1 and value 0.
 
@@ -249,7 +249,7 @@ from sap.env import SapEnv
 rec = play_episode(make_bot("greedy"), SapEnv(), seed=0, record_frames=False)
 ```
 
-## Analysing runs in `PPO.ipynb` or a notebook
+## Analysing runs in `notebooks/PPO.ipynb` or a notebook
 
 ```python
 from agents.ppo import load_runs, load_metrics, load_checkpoint

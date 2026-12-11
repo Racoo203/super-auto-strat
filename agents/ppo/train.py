@@ -1,4 +1,4 @@
-"""The PPO training loop (formerly inline in PPO.ipynb), with tracking.
+"""The PPO training loop (formerly inline in notebooks/PPO.ipynb), with tracking.
 
     from agents.ppo import ExperimentConfig, train
     cfg = ExperimentConfig.from_flat
@@ -10,7 +10,7 @@
 
 Opponents (cfg.selfplay.opponent):
     "random"  every seat fights random teams.
-    "ghosts"  self-play: seats fight teams the policies built (sap/ghosts.py, selfplay.py).
+    "ghosts"  self-play: seats fight teams the policies built (sap/ghosts.py, selfplay/pool.py).
               cfg.selfplay.n_policies > 1 trains that many agents at once, env i played by policy i % P.
               The first update fights random teams while the pool fills up.
 
@@ -24,7 +24,7 @@ With several policies, policy 0 keeps the plain names and policy p logs train/p{
 Every cfg.eval.every updates it plays cfg.eval.episodes games on fixed seeds against random teams
 (eval/*: a sanity floor; self-play win rates drift toward 50% and say little) and saves them as
 runs/<run>/replays/update_XXXX.jsonl. With cfg.eval.benchmark set it also plays policy 0 against that
-fixed benchmark (agents/ppo/benchmark.py; eval/bench/*, replays/bench/update_XXXX.jsonl). It reports
+fixed benchmark (agents/ppo/evaluation/benchmark.py; eval/bench/*, replays/bench/update_XXXX.jsonl). It reports
 objective_for(cfg) to Optuna and saves checkpoints; best.pt follows the same metric:
     benchmark set   eval/bench/win_rate   games won against the benchmark ghosts
     no benchmark    eval/battle_win_rate  battles won vs random teams (the old objective, with a warning)
@@ -33,12 +33,12 @@ imports alone when cfg.selfplay.ghosts_from loaded some (eval/vs_imported/*) and
 policy 1's own ghosts (eval/h2h_p0_vs_p1/*); those games go to replays/<kind>/update_XXXX.jsonl.
 The ghost pool is saved at each eval and on exit (ghosts/latest.jsonl, plus ghosts/update_XXXX.jsonl
 at each eval) and restored on resume. cfg.run.log_rollouts_every > 0 keeps every k-th rollout as
-rollouts/update_XXXX.npz (agents/ppo/datasets.py). cfg.run.init_from warm-starts every policy.
+rollouts/update_XXXX.npz (agents/ppo/analysis/datasets.py). cfg.run.init_from warm-starts every policy.
 Checkpoints: latest.pt / best.pt are policy 0; other policies get latest_p1.pt, best_p1.pt, ...
 cfg.run.keep_checkpoints caps how many numbered update_XXXX.pt checkpoints are kept per policy.
 If training crashes or is interrupted, latest.pt is still written and the trial is marked FAIL.
 train(cfg, run_name, resume=True) continues runs/<run_name>/checkpoints/latest*.pt instead of
-starting over (see agents/ppo/run.py for a script that can relaunch with --resume after a crash).
+starting over (see agents/ppo/cli/run.py for a script that can relaunch with --resume after a crash).
 A non-finite loss (training diverged) raises instead of quietly burning the rest of n_updates.
 """
 
@@ -56,21 +56,21 @@ from torch import nn
 from sap.ghosts import IMPORTED_SOURCE, GhostOpponent, GhostPool
 from sap.version import check_engine
 
-from .advantages import compute_gae
-from .buffer import RolloutBuffer
-from .checkpoints import load_weights, prune_checkpoints, save_checkpoint
+from .core.advantages import compute_gae
+from .core.buffer import RolloutBuffer
+from .core.checkpoints import load_weights, prune_checkpoints, save_checkpoint
 from .config import ExperimentConfig, PPOParams, get_device
-from .envs import make_vec_env
-from .evaluate import evaluate, head_to_head, save_replays, summarize_records
+from .core.envs import make_vec_env
+from .evaluation.evaluate import evaluate, head_to_head, save_replays, summarize_records
 from .experiments import Run
-from .losses import entropy_bonus, ppo_clip_loss, value_loss
-from .network import ActorCritic, build_model
-from .policies import PolicySet, seat_policies
-from .rollout import collect_rollout
-from .selfplay import (
+from .core.losses import entropy_bonus, ppo_clip_loss, value_loss
+from .core.network import ActorCritic, build_model
+from .core.policies import PolicySet, seat_policies
+from .core.rollout import collect_rollout
+from .selfplay.pool import (
     harvest, import_ghosts, make_pool, opponent_sources, push_opponents, random_opponent_fraction,
 )
-from .tracking import EpisodeTracker, summarize_episodes
+from .core.tracking import EpisodeTracker, summarize_episodes
 
 
 # The eval metric reported to Optuna (the trial value) and used to pick best.pt: objective_for(cfg).
@@ -204,7 +204,7 @@ def train(
     n_policies = cfg.selfplay.n_policies if selfplay else 1
 
     # lazy: keeps `python -m agents.ppo.benchmark` from being imported twice (agents/ppo/__init__ imports train)
-    from .benchmark import evaluate_benchmark, load_benchmark
+    from .evaluation.benchmark import evaluate_benchmark, load_benchmark
 
     objective = objective_for(cfg)
     bench_pool = bench_header = None
@@ -277,7 +277,7 @@ def train(
                 t0 = time.time()
                 obs, mask, last_value = collect_rollout(envs, policies, buffer, obs, mask, device, tracker)
                 if cfg.run.log_rollouts_every and update % cfg.run.log_rollouts_every == 0:
-                    from .datasets import save_rollout  # lazy: keeps `python -m agents.ppo.datasets` clean
+                    from .analysis.datasets import save_rollout  # lazy: keeps `python -m agents.ppo.datasets` clean
                     save_rollout(buffer, policies.seat_policy, run.dir / "rollouts" / f"update_{update:04d}.npz",
                                  update=update, run=run.name)
                 if selfplay:  # this rollout's teams become the next rollout's opponents

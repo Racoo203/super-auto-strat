@@ -17,7 +17,7 @@ import numpy as np
 
 from sap.ghosts import IMPORTED_SOURCE, RANDOM_SOURCE, Ghost, GhostOpponent, GhostPool
 
-from .config import SelfPlayConfig
+from ..config import SelfPlayConfig
 
 
 def make_pool(sp: SelfPlayConfig) -> GhostPool:

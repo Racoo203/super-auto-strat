@@ -88,7 +88,7 @@ Read these in order the first time. After that, jump to whatever you need.
 | [Monitoring](docs/monitoring.md) | the dashboards, and which metrics actually matter |
 | [Tuning](docs/tuning.md) | hyperparameter search → validation → launching the final run |
 | [Analysis and data reuse](docs/analysis.md) | the HTML report, DataFrames, ghost pools, distillation, datasets |
-| [`PPO.ipynb`](PPO.ipynb) | a notebook walkthrough of the PPO code, and plotting runs |
+| [`notebooks/PPO.ipynb`](notebooks/PPO.ipynb) | a notebook walkthrough of the PPO code, and plotting runs |
 
 ### Run it on the server
 
@@ -116,11 +116,12 @@ Read these in order the first time. After that, jump to whatever you need.
 | `main.py` | starts the terminal game |
 | `sap/` | the game engine: rules, shop, team, battle, pets, abilities, food, ghosts. Pet data in `sap/data/pets.csv`; the pinned wiki reference for parity tests in `sap/data/reference/` |
 | `sap/env/` | the Gymnasium environment `SuperAutoStrat-v0` |
-| `agents/ppo/` | the PPO agent and its tools (train, run, tune, validate, replay, watch, report, distill…). Its `__init__.py` lists every module |
+| `agents/ppo/` | the PPO agent: `config.py`, `train.py`, `experiments.py`, and the subpackages `core/` (network, rollout, losses…), `selfplay/`, `evaluation/` (evaluate, benchmark, ratings, league, validate), `analysis/` (report, datasets, distill), `cli/` (run, tune, watch, replay). `python -m agents.ppo.<name>` works for every command. Its `__init__.py` lists every module |
 | `configs/` | YAML experiment configs: `base.yaml`, `experiments/*.yaml` (`CONFIG` in `.env`), `tune/*.yaml` (fixed settings + search space) |
 | `benchmarks/` | frozen benchmark ghost pools that runs are ranked against (`eval.benchmark`), with their engine version and contents ([benchmarks/README.md](benchmarks/README.md)) |
 | `agents/baselines/` | scripted reference players (`greedy`, `stacker`, `buy_one`) and their CLI, `python -m agents.baselines.play` ([docs/training.md](docs/training.md#scripted-baseline-bots)) |
-| `tests/` | the pytest suite, run by CI on every push (`.github/workflows/ci.yml`). `tests/parity/` checks the engine against the real game's Turtle Pack ([docs/fidelity.md](docs/fidelity.md#parity-tests)) |
+| `notebooks/` | `PPO.ipynb`, the walkthrough of the PPO code and plotting runs |
+| `tests/` | the pytest suite, run by CI on every push (`.github/workflows/ci.yml`): `tests/engine/`, `tests/env/`, `tests/agent/`, and `tests/parity/`, which checks the engine against the real game's Turtle Pack ([docs/fidelity.md](docs/fidelity.md#parity-tests)) |
 | `docs/` | the guides listed above |
 | `deploy/` | server setup guide and the `check-host.sh` preflight script |
 | `Dockerfile`, `compose.yaml`, `Makefile`, `.env.example` | the server stack |

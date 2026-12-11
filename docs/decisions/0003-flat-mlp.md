@@ -16,12 +16,12 @@ slots, and fixed numbers of shop pet and item slots.
   one-hot, stats, level, xp, tier, a perk one-hot, frozen and linked. Its size is `OBS_SIZE`
   (`sap/env/observation.py:32`).
 - **Network:** `ActorCritic`, a ReLU MLP trunk (default `(2048, 1024, 512)`) shared by a policy
-  head (logits) and a value head V(s) (`agents/ppo/network.py:1`, `:21`–`30`).
+  head (logits) and a value head V(s) (`agents/ppo/core/network.py:1`, `:21`–`30`).
 - **Masking:** illegal actions get logit `-1e9` before the softmax, not `-inf`, which would give
   NaN entropy. The masked `Categorical(logits=...)` gives stable log-probs, and the same
-  distribution is rebuilt during the update (`agents/ppo/network.py:3`–`11`, `:18`).
+  distribution is rebuilt during the update (`agents/ppo/core/network.py:3`–`11`, `:18`).
 - **Extensibility:** architectures are chosen by `run.arch` (`RunConfig.arch`) through the `ARCHS` registry,
-  which has only `"mlp"` (`agents/ppo/network.py:57`–`70`).
+  which has only `"mlp"` (`agents/ppo/core/network.py:57`–`70`).
 
 ## Consequences
 

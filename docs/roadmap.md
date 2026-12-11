@@ -21,7 +21,6 @@ league and the YAML configs are done (see "Already done").
 
 | Branch | What it does | Depends on |
 |---|---|---|
-| [`refactor/package-layout`](plans/refactor-package-layout.md) | split `agents/ppo/` into core / selfplay / evaluation / analysis / cli; moves files only, no behaviour change | OmegaConf configs, and no other branch open |
 | [`selfplay/pfsp`](plans/selfplay-pfsp.md) | prioritised fictitious self-play: meet opponents you lose to more often | package layout |
 | [`train/pbt`](plans/train-pbt.md) | population-based training over the multi-policy setup | ratings league, OmegaConf configs, PFSP |
 
@@ -81,3 +80,11 @@ search space is `configs/tune/ppo-core.yaml`; a run saves `config.yaml` and `--r
 changed config unless `--force`. Old checkpoints and run dirs still load through the flat field
 names ([training.md](training.md#configuration)): branch
 [`config/omegaconf-yaml`](plans/config-omegaconf-yaml.md).
+
+The package layout: `agents/ppo/` is split into `core/`, `selfplay/`, `evaluation/`, `analysis/`
+and `cli/`, with `config.py`, `train.py` and `experiments.py` at the top. Files moved with their
+history and nothing else changed: every `python -m agents.ppo.<name>` command still runs through a
+thin entry point, and `agents.ppo` keeps its exports. The notebook is `notebooks/PPO.ipynb`, and
+the tests sit in `tests/engine/`, `tests/env/`, `tests/agent/` and `tests/parity/`
+([architecture.md](architecture.md#layer-3-the-ppo-agent-agentsppo)): branch
+[`refactor/package-layout`](plans/refactor-package-layout.md).

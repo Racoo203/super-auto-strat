@@ -40,7 +40,7 @@ class RunConfig:
     # --- parallel actors (the "for actor = 1..N" loop in the paper) ---
     n_envs: int = 8          # N: number of environments stepped in lockstep
     async_envs: bool = True  # True: one process per env (real parallelism). False: in-process.
-    # --- network (agents/ppo/network.py: build_model) ---
+    # --- network (agents/ppo/core/network.py: build_model) ---
     arch: str = "mlp"           # network.ARCHS key; "mlp" = ActorCritic
     hidden: tuple[int, ...] = (2048, 1024, 512)  # trunk layer sizes of ActorCritic
     init_from: str = ""         # checkpoint whose weights start every policy (fresh optimizer, update 0)
@@ -51,7 +51,7 @@ class RunConfig:
     checkpoint_every: int = 50  # updates between numbered checkpoints (latest.pt: each eval + at the end)
     keep_checkpoints: int = 3  # numbered update_XXXX.pt kept per policy (0 = keep all)
     runs_dir: str = "runs"      # runs/<run name>/{checkpoints,replays,ghosts,rollouts,tb,metrics.jsonl}
-    # data kept for later training (agents/ppo/datasets.py)
+    # data kept for later training (agents/ppo/analysis/datasets.py)
     log_rollouts_every: int = 0  # every k-th update's rollout -> rollouts/update_XXXX.npz (0 = never)
 
 
@@ -75,7 +75,7 @@ class PPOParams:
 
 @dataclass
 class SelfPlayConfig:
-    """Opponents (agents/ppo/selfplay.py, sap/ghosts.py)."""
+    """Opponents (agents/ppo/selfplay/pool.py, sap/ghosts.py)."""
     opponent: str = "ghosts"     # "ghosts": fight teams the policies built (self-play); "random": random teams
     n_policies: int = 1          # 1: shared-policy self-play; P > 1: P agents, env i played by policy i % P
     opponents: str = "others"    # P > 1: "others" = only other policies' ghosts, "all" = anyone's
@@ -90,12 +90,12 @@ class SelfPlayConfig:
 
 @dataclass
 class EvalConfig:
-    """Evaluation and the run's objective (agents/ppo/train.py, benchmark.py)."""
+    """Evaluation and the run's objective (agents/ppo/train.py, evaluation/benchmark.py)."""
     every: int = 25        # updates between evaluations (0 = never); also saves replays
     # games per evaluation, for each kind (vs random teams, vs the benchmark, with ghosts vs the
     # pool). 200: a game win rate over fewer games is too noisy to rank trials by.
     episodes: int = 200
-    # benchmark file (agents/ppo/benchmark.py, e.g. benchmarks/bench-v1.jsonl). Set: the objective
+    # benchmark file (agents/ppo/evaluation/benchmark.py, e.g. benchmarks/bench-v1.jsonl). Set: the objective
     # is eval/bench/win_rate (games won against it). Empty: the old eval/battle_win_rate vs random teams.
     benchmark: str = ""
     greedy: bool = False   # evaluate with argmax actions instead of sampling

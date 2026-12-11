@@ -1,6 +1,6 @@
 """Scripted (non-learning) players: fixed reference opponents for evaluation.
 
-  base.py   Bot base class + action helpers (every bot implements agents.ppo.evaluate.Policy)
+  base.py   Bot base class + action helpers (every bot implements agents.ppo.evaluation.evaluate.Policy)
   bots.py   greedy, stacker, buy_one
   play.py   python -m agents.baselines.play --bot greedy --games 300 --seed 0 [--save-ghosts p.jsonl]
 """

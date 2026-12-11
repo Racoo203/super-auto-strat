@@ -8,7 +8,7 @@ optuna = pytest.importorskip("optuna")
 
 from agents.ppo import ExperimentConfig, Run, load_checkpoint, load_metrics, load_runs, train  # noqa: E402
 from agents.ppo.experiments import load_run_config  # noqa: E402
-from tests.test_tracking import tiny_cfg  # noqa: E402
+from tests.agent.test_tracking import tiny_cfg  # noqa: E402
 
 
 def sqlite(tmp_path, name="optuna.db"):
@@ -18,7 +18,7 @@ def sqlite(tmp_path, name="optuna.db"):
 def tune_study(tmp_path, values=(0.6, 0.8)):
     """A ppo-tune study in tmp_path/optuna.db with COMPLETE trials carrying the tuned params, plus a
     fixed n_updates like record_config adds (which --from-trial must not copy)."""
-    from agents.ppo.tune import TUNED_PARAMS
+    from agents.ppo.cli.tune import TUNED_PARAMS
 
     storage = sqlite(tmp_path)
     study = optuna.create_study(study_name="ppo-tune", storage=storage, direction="maximize")
@@ -122,13 +122,13 @@ def test_interrupted_update_is_redone_on_resume(tmp_path, monkeypatch):
 # --- run.py: --config, overrides, --from-trial ------------------------------------------------
 
 def _args(*argv):
-    from agents.ppo.run import parse_args
+    from agents.ppo.cli.run import parse_args
 
     return parse_args(list(argv))
 
 
 def test_run_overrides_reach_the_config(tmp_path):
-    from agents.ppo.run import build_config
+    from agents.ppo.cli.run import build_config
 
     cfg = build_config(_args(
         "ppo.lr=3e-4", "ppo.entropy_coef=0.03", "--name", "x", "ppo.clip_eps=0.25", "ppo.gae_lambda=0.9",
@@ -146,7 +146,7 @@ def test_run_overrides_reach_the_config(tmp_path):
 
 
 def test_from_trial_beats_the_config_file_and_overrides_beat_both(tmp_path):
-    from agents.ppo.run import build_config
+    from agents.ppo.cli.run import build_config
 
     tune_study(tmp_path)
     exp = tmp_path / "exp.yaml"
@@ -164,7 +164,7 @@ def test_from_trial_beats_the_config_file_and_overrides_beat_both(tmp_path):
 
 
 def test_from_trial_copies_the_params_the_trial_recorded_as_tuned(tmp_path):
-    from agents.ppo.run import build_config
+    from agents.ppo.cli.run import build_config
 
     study = optuna.create_study(study_name="yaml-tune", storage=sqlite(tmp_path), direction="maximize")
     study.add_trial(optuna.trial.create_trial(
@@ -179,7 +179,7 @@ def test_from_trial_copies_the_params_the_trial_recorded_as_tuned(tmp_path):
 
 
 def test_run_main_end_to_end_with_tuned_params(tmp_path, monkeypatch, capsys):
-    import agents.ppo.run as run_mod
+    import agents.ppo.cli.run as run_mod
 
     monkeypatch.setattr(run_mod.signal, "signal", lambda *a: None)  # leave pytest's SIGTERM alone
     tune_study(tmp_path)
@@ -209,7 +209,7 @@ def test_run_main_end_to_end_with_tuned_params(tmp_path, monkeypatch, capsys):
 
 
 def test_print_config_shows_the_resolved_yaml(capsys):
-    import agents.ppo.run as run_mod
+    import agents.ppo.cli.run as run_mod
 
     run_mod.main(["--config", "configs/experiments/baseline-selfplay.yaml", "--print-config", "ppo.lr=1e-4"])
     out = capsys.readouterr().out
@@ -219,7 +219,7 @@ def test_print_config_shows_the_resolved_yaml(capsys):
 # --- tune.py ---------------------------------------------------------------------------------
 
 def test_tune_keeps_going_after_a_crashed_trial():
-    from agents.ppo.tune import run_trials
+    from agents.ppo.cli.tune import run_trials
 
     study = optuna.create_study(direction="maximize")
 
@@ -234,7 +234,7 @@ def test_tune_keeps_going_after_a_crashed_trial():
 
 
 def test_tune_keeps_going_when_optuna_itself_fails():
-    from agents.ppo.tune import run_trials
+    from agents.ppo.cli.tune import run_trials
 
     study = optuna.create_study(direction="maximize")
     real_optimize, calls = study.optimize, []
@@ -251,7 +251,7 @@ def test_tune_keeps_going_when_optuna_itself_fails():
 
 
 def test_tune_config_and_overrides_reach_the_trials(tmp_path, monkeypatch):
-    import agents.ppo.tune as tune_mod
+    import agents.ppo.cli.tune as tune_mod
 
     class Result:
         best_objective = 0.5
@@ -276,7 +276,7 @@ def test_tune_config_and_overrides_reach_the_trials(tmp_path, monkeypatch):
 
 def test_search_space_yaml(tmp_path):
     from agents.ppo.config import ConfigError
-    from agents.ppo.tune import load_search_space
+    from agents.ppo.cli.tune import load_search_space
 
     (tmp_path / "base.yaml").write_text("search:\n  ppo:\n    lr: {type: float, low: 1.0e-4, high: 1.0e-3}\n"
                                         "    n_epochs: {type: int, low: 2, high: 4}\n")
@@ -298,7 +298,7 @@ def test_search_space_yaml(tmp_path):
 # --- validate.py -----------------------------------------------------------------------------
 
 def test_validate_reruns_top_trials_with_seeds_and_resumes(tmp_path):
-    from agents.ppo.validate import validate
+    from agents.ppo.evaluation.validate import validate
 
     storage = tune_study(tmp_path, values=(0.6, 0.8, 0.7))
     base = tiny_cfg(tmp_path, n_updates=2, eval_every=1, checkpoint_every=0)
@@ -317,7 +317,7 @@ def test_validate_reruns_top_trials_with_seeds_and_resumes(tmp_path):
 
 
 def test_validate_main_takes_the_tune_config_updates_and_overrides(tmp_path, monkeypatch, capsys):
-    import agents.ppo.validate as val_mod
+    import agents.ppo.evaluation.validate as val_mod
 
     storage = tune_study(tmp_path, values=(0.6, 0.8))
     seen = []

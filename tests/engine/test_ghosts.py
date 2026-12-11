@@ -169,8 +169,8 @@ def test_env_keeps_one_snapshot_per_battle_across_resets():
 
 def test_vector_env_harvest_and_push_opponents():
     from agents.ppo.config import SelfPlayConfig
-    from agents.ppo.envs import make_vec_env
-    from agents.ppo.selfplay import harvest, make_pool, opponent_sources, push_opponents
+    from agents.ppo.core.envs import make_vec_env
+    from agents.ppo.selfplay.pool import harvest, make_pool, opponent_sources, push_opponents
 
     envs, obs, mask = make_vec_env(2, async_envs=False, seed=0)
     seats = np.array([0, 1])

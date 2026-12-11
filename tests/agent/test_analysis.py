@@ -12,10 +12,10 @@ pytest.importorskip("optuna")
 pd = pytest.importorskip("pandas")
 
 from agents.ppo import ExperimentConfig, load_checkpoint, train  # noqa: E402
-from agents.ppo.analysis import load_ghosts, load_run, parse_team_text  # noqa: E402
-from agents.ppo.datasets import export_battles, load_rollouts, simulate_battles  # noqa: E402
-from agents.ppo.distill import distill  # noqa: E402
-from agents.ppo.report import build  # noqa: E402
+from agents.ppo.analysis.tables import load_ghosts, load_run, parse_team_text  # noqa: E402
+from agents.ppo.analysis.datasets import export_battles, load_rollouts, simulate_battles  # noqa: E402
+from agents.ppo.analysis.distill import distill  # noqa: E402
+from agents.ppo.analysis.report import build  # noqa: E402
 from sap.env import ACTIONS, SapEnv  # noqa: E402
 from sap.ghosts import IMPORTED_SOURCE, Ghost, GhostOpponent, GhostPool  # noqa: E402
 from sap.game import Game  # noqa: E402
