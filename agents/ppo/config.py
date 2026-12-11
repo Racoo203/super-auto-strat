@@ -117,7 +117,7 @@ class EnvConfig:
     loss_reward: float = -1.0
     draw_reward: float = 0.0
     invalid_action_penalty: float = -0.05
-    max_shop_actions: int = 50  # the round ends automatically after this many shop actions
+    max_shop_actions: int = 30  # the round ends automatically after this many shop actions (was 50)
     max_rounds: int = 40
 
 

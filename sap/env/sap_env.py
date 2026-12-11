@@ -49,7 +49,7 @@ class SapEnv(gym.Env):
         loss_reward: float = -1.0,
         draw_reward: float = 0.0,
         invalid_action_penalty: float = -0.05,
-        max_shop_actions: int = 50,
+        max_shop_actions: int = 30,
         max_rounds: int = 40,
         opponent_fn: Callable[[Game], Team] | None = None,
     ):
