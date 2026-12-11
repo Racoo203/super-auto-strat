@@ -99,7 +99,7 @@ Guide: [analysis.md](analysis.md)
 | `scp -r sas:<repo-dir>/runs/<run> runs/` | laptop | copy one run to the laptop (or `rsync -avz` on macOS/Linux) |
 | `scp sas:<repo-dir>/runs/optuna.db runs/` | laptop | copy the Optuna database (all studies) |
 | `python -m agents.ppo.replay runs/<run>` / `python -m agents.ppo.watch runs/<run>` | laptop or server shell | inspect how it plays |
-| `PPO.ipynb`: `load_runs()`, `load_metrics("runs/<run>")` | laptop | compare runs and plot curves as DataFrames |
+| `notebooks/PPO.ipynb`: `load_runs()`, `load_metrics("runs/<run>")` | laptop | compare runs and plot curves as DataFrames |
 | `make report NAME=<run>` | server | `runs/<run>/report.html`; then `scp sas:<repo-dir>/runs/<run>/report.html .` |
 
 ## 8. Reuse data for training

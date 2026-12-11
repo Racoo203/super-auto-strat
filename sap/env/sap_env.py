@@ -118,7 +118,7 @@ class SapEnv(gym.Env):
 
     def render(self, policy: str | None = None) -> str | None:
         """Text frame of the current state (see render.py). `policy` adds an overlay of the agent's
-        action probabilities (agents/ppo/watch.py passes one)."""
+        action probabilities (agents/ppo/cli/watch.py passes one)."""
         if self.game is None:
             return None
         return render_frame(

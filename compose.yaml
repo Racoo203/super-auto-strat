@@ -21,7 +21,7 @@ services:
   train:
     <<: *app
     # --resume always: fresh start if there's no checkpoint, continue after a crash/reboot,
-    # no-op once the run is finished (agents/ppo/run.py); it refuses to continue if the config
+    # no-op once the run is finished (agents/ppo/cli/run.py); it refuses to continue if the config
     # changed (--force in EXTRA_ARGS to override). The experiment's settings live in the CONFIG
     # YAML file; N_ENVS is the machine's, so it is an override. EXTRA_ARGS: more run.py
     # arguments, e.g. tuned hyperparameters (--from-trial ppo-tune:7) or group.key=value

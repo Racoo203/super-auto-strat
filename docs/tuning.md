@@ -13,8 +13,8 @@ All studies live in `runs/optuna.db`:
 | Study | Written by | One trial is |
 |---|---|---|
 | `ppo` | `run.py` / `train()` / `make up` | one launch of a run (each restart opens a new trial) |
-| `ppo-tune` | `make tune` (`agents/ppo/tune.py`) | one tuning trial, run name `ppo-tune-NNN` |
-| `ppo-validate` | `make validate` (`agents/ppo/validate.py`) | one seeded rerun, run name `val-ppo-tune-tNNN-sS` |
+| `ppo-tune` | `make tune` (`agents/ppo/cli/tune.py`) | one tuning trial, run name `ppo-tune-NNN` |
+| `ppo-validate` | `make validate` (`agents/ppo/evaluation/validate.py`) | one seeded rerun, run name `val-ppo-tune-tNNN-sS` |
 
 They are kept separate so that the pruner only compares tuning trials with each other.
 

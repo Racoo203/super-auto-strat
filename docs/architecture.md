@@ -125,38 +125,59 @@ env runs the battle and returns the reward.
 
 ## Layer 3: the PPO agent (`agents/ppo/`)
 
-PPO written from scratch in PyTorch, one concept per module. `PPO.ipynb` walks through it
+PPO written from scratch in PyTorch, one concept per module. `notebooks/PPO.ipynb` walks through it
 step by step.
+
+The modules are grouped by role. `config.py`, `train.py` and `experiments.py` sit at the top of
+`agents/ppo/`; the rest live in subpackages:
+
+```
+agents/ppo/
+  config.py  train.py  experiments.py
+  core/         the algorithm's building blocks (below)
+  selfplay/     ghost-pool glue (pool.py)
+  evaluation/   evaluate, benchmark, ratings, league, validate
+  analysis/     tables (DataFrames), report, datasets, distill
+  cli/          run, tune, watch, replay
+  run.py, tune.py, ...   thin entry points, so `python -m agents.ppo.<name>` keeps working
+```
+
+Each documented command (`run`, `tune`, `validate`, `watch`, `replay`, `report`, `datasets`,
+`distill`, `benchmark`, `league`) has a thin `agents/ppo/<name>.py` that runs the real module and,
+when imported, is that module. `agents.ppo` re-exports the main names (`train`,
+`ExperimentConfig`, `ActorCritic`, ...), and `agents.ppo.analysis` / `agents.ppo.selfplay`
+re-export their modules' names.
 
 ### Core algorithm
 
 | Module | Responsibility |
 |---|---|
 | `config.py` | `ExperimentConfig`: the groups `run`, `ppo` (`PPOParams`), `selfplay`, `eval`, `env`, every field with comments; `load_config` layers YAML files from `configs/` ([training.md](training.md#configuration)). `get_device()` |
-| `network.py` | `ActorCritic`: shared MLP trunk → action logits + value V(s). Illegal actions get logit −1e9 *before* the softmax. `ARCHS` registry for other networks |
-| `envs.py` | N `SapEnv`s in parallel (one process each by default) |
-| `rollout.py` | play T steps in every env with the current policy, filling the buffer |
-| `buffer.py` | the (T, N) rollout storage and minibatching |
-| `advantages.py` | GAE (a pure function) |
-| `losses.py` | clipped policy loss, value loss, entropy bonus |
-| `policies.py` | `PolicySet`: which policy plays which env (seat) |
-| `selfplay.py` | glue between the envs and the ghost pool |
-| `tracking.py` | per-episode stats for logging |
+| `core/network.py` | `ActorCritic`: shared MLP trunk → action logits + value V(s). Illegal actions get logit −1e9 *before* the softmax. `ARCHS` registry for other networks |
+| `core/envs.py` | N `SapEnv`s in parallel (one process each by default) |
+| `core/rollout.py` | play T steps in every env with the current policy, filling the buffer |
+| `core/buffer.py` | the (T, N) rollout storage and minibatching |
+| `core/advantages.py` | GAE (a pure function) |
+| `core/losses.py` | clipped policy loss, value loss, entropy bonus |
+| `core/policies.py` | `PolicySet`: which policy plays which env (seat) |
+| `core/tracking.py` | per-episode stats for logging |
+| `core/checkpoints.py` | save / load / prune checkpoints |
+| `selfplay/pool.py` | glue between the envs and the ghost pool |
 
 ### What happens in one update
 
 `train()` in `train.py` repeats this `n_updates` times:
 
 ```
- 1. rollout     every env plays 128 steps (8 envs × 128 = 1024 transitions)   rollout.py
- 2. harvest     teams that fought this rollout → ghost pool                    selfplay.py
- 3. push        every env gets a fresh GhostOpponent over the updated pool     selfplay.py
- 4. GAE         advantages and returns from rewards + values                   advantages.py
+ 1. rollout     every env plays 128 steps (8 envs × 128 = 1024 transitions)   core/rollout.py
+ 2. harvest     teams that fought this rollout → ghost pool                    selfplay/pool.py
+ 3. push        every env gets a fresh GhostOpponent over the updated pool     selfplay/pool.py
+ 4. GAE         advantages and returns from rewards + values                   core/advantages.py
  5. PPO step    4 epochs of minibatch gradient steps, per policy               train.py: ppo_update
  6. log         train/*, loss/*, ghosts/*, perf/sps → TensorBoard + metrics    experiments.py
  7. every 25 updates (eval.every):
-      evaluate  200 games vs random teams (fixed seeds) → eval/*, replays/     evaluate.py
-                + 200 vs the eval.benchmark ghosts → eval/bench/*              benchmark.py
+      evaluate  200 games vs random teams (fixed seeds) → eval/*, replays/     evaluation/evaluate.py
+                + 200 vs the eval.benchmark ghosts → eval/bench/*              evaluation/benchmark.py
                 + 200 vs the live ghost pool (+ vs imported ghosts, + head-to-head)
       save      latest.pt, best.pt (if the objective improved), ghosts/latest.jsonl
       report    the objective to Optuna (the trial's value; may prune in tuning)
@@ -194,7 +215,7 @@ so self-play needs no lobby or lockstep.
   own columns of the buffer.
 - **Why evaluation is against fixed opponents.** In self-play the agent is playing itself, so its
   win rate drifts toward 50% whatever its strength. A benchmark is a frozen ghost pool built once
-  from the scripted bots' teams (`agents/ppo/benchmark.py`, [benchmarks/](../benchmarks/README.md)).
+  from the scripted bots' teams (`agents/ppo/evaluation/benchmark.py`, [benchmarks/](../benchmarks/README.md)).
   Played on fixed seeds, it is a yardstick that doesn't move, so `eval/bench/win_rate` against it is
   the objective ([ADR 0002](decisions/0002-objective.md)). Random teams on fixed seeds (`eval/*`)
   remain a sanity floor, and the objective when no benchmark is set.
@@ -234,20 +255,23 @@ ability behaves in `sap/abilities.py` needs a bump too.
 
 | Module | Responsibility | Command |
 |---|---|---|
-| `run.py` | one long, resumable run from the terminal | `python -m agents.ppo.run` |
 | `experiments.py` | `Run`: one Optuna trial + TensorBoard + `metrics.jsonl`; `load_runs()`, `load_metrics()` | |
-| `checkpoints.py` | save / load / prune checkpoints | |
-| `evaluate.py` | full games with every decision recorded (replays); head-to-head between policies | |
-| `ratings.py` | Bradley–Terry (Elo scale, anchored) with bootstrap intervals; online TrueSkill | |
-| `league.py` | ratings league: registry, Swiss scheduling, `matches.jsonl`, `ratings.csv`, win-rate matrix | `python -m agents.ppo.league` |
-| `tune.py` | Optuna hyperparameter search | `python -m agents.ppo.tune` |
-| `validate.py` | rerun the top tuning trials with more seeds | `python -m agents.ppo.validate` |
-| `replay.py` | summarise or step through recorded eval games | `python -m agents.ppo.replay` |
-| `watch.py` | watch a policy play a new game live | `python -m agents.ppo.watch` |
-| `analysis.py` | replays and ghost pools as pandas DataFrames | |
-| `report.py` | one self-contained HTML report per run | `python -m agents.ppo.report` |
-| `datasets.py` | logged rollouts and a battle table for other models | `python -m agents.ppo.datasets` |
-| `distill.py` | train a new network to imitate a trained one | `python -m agents.ppo.distill` |
+| `cli/run.py` | one long, resumable run from the terminal | `python -m agents.ppo.run` |
+| `cli/tune.py` | Optuna hyperparameter search | `python -m agents.ppo.tune` |
+| `cli/replay.py` | summarise or step through recorded eval games | `python -m agents.ppo.replay` |
+| `cli/watch.py` | watch a policy play a new game live | `python -m agents.ppo.watch` |
+| `evaluation/evaluate.py` | full games with every decision recorded (replays); head-to-head between policies | |
+| `evaluation/benchmark.py` | fixed benchmark ghost pools: build, inspect, score | `python -m agents.ppo.benchmark` |
+| `evaluation/ratings.py` | Bradley–Terry (Elo scale, anchored) with bootstrap intervals; online TrueSkill | |
+| `evaluation/league.py` | ratings league: registry, Swiss scheduling, `matches.jsonl`, `ratings.csv`, win-rate matrix | `python -m agents.ppo.league` |
+| `evaluation/validate.py` | rerun the top tuning trials with more seeds | `python -m agents.ppo.validate` |
+| `analysis/tables.py` | replays and ghost pools as pandas DataFrames (`from agents.ppo.analysis import load_run`) | |
+| `analysis/report.py` | one self-contained HTML report per run | `python -m agents.ppo.report` |
+| `analysis/datasets.py` | logged rollouts and a battle table for other models | `python -m agents.ppo.datasets` |
+| `analysis/distill.py` | train a new network to imitate a trained one | `python -m agents.ppo.distill` |
+
+The notebook walkthrough is `notebooks/PPO.ipynb`; it changes to the repo root in its first cell.
+Tests mirror the layers: `tests/engine/`, `tests/env/`, `tests/agent/` and `tests/parity/`.
 
 ## Layer 4: operations
 
@@ -301,7 +325,7 @@ Details of each file: [training.md](training.md#what-a-run-writes) and
 | add food or a perk | food: `ITEM_POOL` in `sap/items.py`. Perk: its data in `PERKS` (`sap/perks.py`); damage-changing perks are applied by the engine, other behaviour goes in an `@perk_ability` function in `sap/abilities.py` |
 | change what the agent sees | `sap/env/observation.py` (the observation size changes, so old checkpoints won't load) |
 | add an action | `sap/env/actions.py` and its legality in `sap/env/masking.py` (the action count changes, too) |
-| try a new network | add a constructor to `ARCHS` in `agents/ppo/network.py`, then `run.arch=<name>` |
+| try a new network | add a constructor to `ARCHS` in `agents/ppo/core/network.py`, then `run.arch=<name>` |
 | add a hyperparameter | a field in its group in `agents/ppo/config.py` (e.g. `PPOParams`), and its old flat name in `FLAT_KEYS` comes for free; it is then settable from YAML and as `group.key=value` |
 | set up an experiment | a YAML file in `configs/experiments/` with `defaults: [../base.yaml]` and the keys that differ; `python -m agents.ppo.run --config <file>` |
 | log a new metric | add it to the `metrics` dict in `train.py`; it goes to TensorBoard and `metrics.jsonl` |

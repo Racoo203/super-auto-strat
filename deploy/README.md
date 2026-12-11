@@ -120,7 +120,7 @@ ssh -N -L 6006:localhost:6006 -L 8080:localhost:8080 <user>@<pc-ip>
 Then go to http://localhost:6006 (TensorBoard) and http://localhost:8080 (Optuna). Which metrics
 to read: [docs/monitoring.md](../docs/monitoring.md).
 
-**Copy a run to the laptop** to analyse it in `PPO.ipynb` (run these on the laptop):
+**Copy a run to the laptop** to analyse it in `notebooks/PPO.ipynb` (run these on the laptop):
 
 ```bash
 scp -r sas:<repo-dir>/runs/<run> runs/                       # Windows: scp ships with OpenSSH, rsync doesn't

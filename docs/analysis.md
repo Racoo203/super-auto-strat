@@ -99,7 +99,7 @@ python -m agents.ppo.run --config configs/experiments/baseline-selfplay.yaml --n
 - Watch `distill/kl` falling and `distill/agree` (student argmax = teacher argmax) rising. The
   student's `eval/battle_win_rate` approaches the teacher's (`eval/teacher_battle_win_rate`, logged
   at the first iteration). Runs are trials in the Optuna study `distill`.
-- New architectures go in `agents/ppo/network.py`: add a constructor to `ARCHS` and pass `--arch`
+- New architectures go in `agents/ppo/core/network.py`: add a constructor to `ARCHS` and pass `--arch`
   to distill (`run.arch=` to `run.py`).
 
 ### Warm start
@@ -113,7 +113,7 @@ or to restart training with different hyperparameters without losing what was le
 ### Logged rollouts: offline RL and sequence models
 
 ```python
-from agents.ppo.datasets import load_rollouts
+from agents.ppo.analysis.datasets import load_rollouts
 r = load_rollouts("runs/logged")   # obs (R, T, N, S) float16, masks bool, actions, log_probs, values, rewards, dones
 ```
 

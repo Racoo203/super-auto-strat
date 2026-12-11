@@ -33,7 +33,7 @@ PRs 9 and 10 can run alongside 6–8 if you want two streams.
 - [x] 7. `eval/benchmark-objective`
 - [x] 8. `eval/ratings-league`
 - [x] 9. `config/omegaconf-yaml`
-- [ ] 10. `refactor/package-layout`
+- [x] 10. `refactor/package-layout`
 - [ ] 11. `selfplay/pfsp`
 - [ ] 12. `train/pbt`
 

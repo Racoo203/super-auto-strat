@@ -26,11 +26,11 @@ holds three groups (`sap/ghosts.py:11`–`14`):
 
 Once per update, after the rollout, every team that fought is harvested into the pool, tagged
 with the policy that built it. Then every seat gets a new `GhostOpponent` over the updated pool
-(`agents/ppo/selfplay.py:1`–`10`, `agents/ppo/train.py:278`–`280`). Opponents are therefore
+(`agents/ppo/selfplay/pool.py:1`–`10`, `agents/ppo/train.py:278`–`280`). Opponents are therefore
 at most one update old. When no ghost exists for a round, or with probability
 `random_opponent_prob`, a seat fights a random team (`sap/ghosts.py:249`). With `n_policies > 1`
 and `opponents="others"`, a policy only meets other policies' ghosts and the imports
-(`agents/ppo/selfplay.py:50`). The pool is pure data and pickles, so vector-env workers get a copy
+(`agents/ppo/selfplay/pool.py:50`). The pool is pure data and pickles, so vector-env workers get a copy
 (`sap/ghosts.py:21`). It is saved to `ghosts/*.jsonl` and restored on resume.
 
 ## Consequences

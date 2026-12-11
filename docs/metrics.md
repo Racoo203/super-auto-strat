@@ -18,12 +18,12 @@ Terms used below:
 
 ## `train/*`: games finished during the update
 
-Computed by `summarize_episodes` (`agents/ppo/tracking.py:27`) and called once per policy at
+Computed by `summarize_episodes` (`agents/ppo/core/tracking.py:27`) and called once per policy at
 `agents/ppo/train.py:293`. Policy 0 logs `train/<key>`. With `n_policies > 1`, policy *p* logs
 `train/p{p}/<key>` and counts only the games played in its own seats (`agents/ppo/train.py:292`).
 
 > **Caveat:** `train/*` only counts games that **ended inside this update**: the episodes the
-> tracker pops at `agents/ppo/train.py:286` (`EpisodeTracker.pop`, `agents/ppo/tracking.py:65`).
+> tracker pops at `agents/ppo/train.py:286` (`EpisodeTracker.pop`, `agents/ppo/core/tracking.py:65`).
 > Games still running when the rollout stops count toward a later update. If no game ended, the
 > keys are missing for that update. Long games are therefore under-represented in short rollouts,
 > and the sample size is `train/episodes`, not `n_envs`.
@@ -40,10 +40,10 @@ Computed by `summarize_episodes` (`agents/ppo/tracking.py:27`) and called once p
 | `train/rounds` | store round the game ended in (`tracking.py:61`) | rounds | " | " |
 
 Training opponents: with `opponent="random"` every battle is against a random team. With
-`opponent="ghosts"` a seat fights a `GhostOpponent` over the live pool (`agents/ppo/selfplay.py:60`).
+`opponent="ghosts"` a seat fights a `GhostOpponent` over the live pool (`agents/ppo/selfplay/pool.py:60`).
 It mixes `ghost_history_prob`, `random_opponent_prob` and `ghost_frozen_prob`, falls back to a
 random team when the pool has nothing for that round (`sap/ghosts.py:249`), and with
-`opponents="others"` only fights other policies' ghosts and imports (`agents/ppo/selfplay.py:50`).
+`opponents="others"` only fights other policies' ghosts and imports (`agents/ppo/selfplay/pool.py:50`).
 Draws are not tracked in training (no `train/draws`).
 
 Related: when no eval has run, the Optuna value falls back to `train/wins / (train/wins + train/losses)`
@@ -59,9 +59,9 @@ columns (`agents/ppo/train.py:291`).
 
 | Key | Definition | Unit | `file:line` |
 |---|---|---|---|
-| `loss/policy` | −L^CLIP: negated clipped surrogate, `-mean(min(r·A, clip(r, 1±ε)·A))` with normalised advantages when `normalize_advantage` | dimensionless | `agents/ppo/train.py:111`, `agents/ppo/losses.py:21` |
-| `loss/value` | `mean((V(s) − R)²)`, R = GAE returns (no value clipping) | reward² | `agents/ppo/train.py:112`, `agents/ppo/losses.py:48` |
-| `loss/entropy` | mean entropy of the masked action distribution | nats | `agents/ppo/train.py:113`, `agents/ppo/losses.py:52` |
+| `loss/policy` | −L^CLIP: negated clipped surrogate, `-mean(min(r·A, clip(r, 1±ε)·A))` with normalised advantages when `normalize_advantage` | dimensionless | `agents/ppo/train.py:111`, `agents/ppo/core/losses.py:21` |
+| `loss/value` | `mean((V(s) − R)²)`, R = GAE returns (no value clipping) | reward² | `agents/ppo/train.py:112`, `agents/ppo/core/losses.py:48` |
+| `loss/entropy` | mean entropy of the masked action distribution | nats | `agents/ppo/train.py:113`, `agents/ppo/core/losses.py:52` |
 | `loss/approx_kl` | k3 estimator `mean((r − 1) − log r)` of KL(old ‖ new), measured after the optimizer step | nats | `agents/ppo/train.py:130` |
 | `loss/clip_frac` | share of samples with `|r − 1| > clip_eps` | fraction 0–1 | `agents/ppo/train.py:131` |
 | `loss/explained_var` | `1 − Var(R − V) / Var(R)` over the **whole rollout buffer** (this policy's columns), using the values stored during the rollout, not the updated network. NaN if `Var(R) = 0` | dimensionless (≤ 1) | `agents/ppo/train.py:142`–`144` |
@@ -73,7 +73,7 @@ Logged only when `opponent="ghosts"` (`agents/ppo/train.py:296`).
 | Key | Definition | Unit | Averaged over | `file:line` |
 |---|---|---|---|---|
 | `ghosts/pool_size` | ghosts in the pool after this update's harvest: recent + history + frozen, every round (`GhostPool.__len__`, `sap/ghosts.py:152`) | ghosts | (a count) | `agents/ppo/train.py:297` |
-| `ghosts/random_frac` | share of this update's battles fought against a random team instead of a ghost (`opponent_source == RANDOM_SOURCE`) | fraction 0–1 | every battle in the rollout, all seats and policies pooled. Missing if there were no battles | `agents/ppo/train.py:299`, `agents/ppo/selfplay.py:75` |
+| `ghosts/random_frac` | share of this update's battles fought against a random team instead of a ghost (`opponent_source == RANDOM_SOURCE`) | fraction 0–1 | every battle in the rollout, all seats and policies pooled. Missing if there were no battles | `agents/ppo/train.py:299`, `agents/ppo/selfplay/pool.py:75` |
 
 ## `perf/sps`
 
@@ -84,24 +84,24 @@ Logged only when `opponent="ghosts"` (`agents/ppo/train.py:296`).
 ## `eval/*`: policy 0 vs random teams (the sanity floor)
 
 Every `eval.every` updates and at the last update, `evaluate` plays `eval.episodes` (default 200)
-games with **policy 0** on fixed seeds `seed + 10000 + i` (`agents/ppo/evaluate.py:164`). It samples
+games with **policy 0** on fixed seeds `seed + 10000 + i` (`agents/ppo/evaluation/evaluate.py:164`). It samples
 actions, or takes the argmax when `eval_greedy`. The opponent is a **random team** in every battle
-(`agents/ppo/train.py:303`). The keys come from `summarize_records` (`agents/ppo/evaluate.py:242`).
+(`agents/ppo/train.py:303`). The keys come from `summarize_records` (`agents/ppo/evaluation/evaluate.py:242`).
 
 > **Caveat:** `eval/battle_win_rate` **pools battles across all eval games**: total battles won
-> divided by total battles (wins + losses + **draws**) (`agents/ppo/evaluate.py:246`, `:232`).
+> divided by total battles (wins + losses + **draws**) (`agents/ppo/evaluation/evaluate.py:246`, `:232`).
 > It is not a mean of per-game rates, so long games weigh more, and draws count against it.
 
 | Key | Definition | Unit | Averaged over | `file:line` |
 |---|---|---|---|---|
-| `eval/battle_win_rate` | Σ wins / Σ (wins + losses + draws). **The objective only when no benchmark is set** (`LEGACY_OBJECTIVE`, `agents/ppo/train.py:78`; `objective_for`, `agents/ppo/train.py:81`); otherwise a sanity floor | fraction 0–1 | battles pooled across eval games | `agents/ppo/evaluate.py:251` |
-| `eval/win_rate` | share of games that reached `WIN_TARGET` wins | fraction 0–1 | eval games | `agents/ppo/evaluate.py:248` |
-| `eval/wins` | battles won per game | battles | eval games | `agents/ppo/evaluate.py:252` |
-| `eval/losses` | battles lost per game | battles | eval games | `agents/ppo/evaluate.py:253` |
-| `eval/rounds` | `game.round` when the game ended | rounds | eval games | `agents/ppo/evaluate.py:254` |
-| `eval/ret` | sum of rewards over the game | reward | eval games | `agents/ppo/evaluate.py:255` |
-| `eval/steps_per_round` | Σ steps / Σ rounds | steps / round | pooled across eval games | `agents/ppo/evaluate.py:256` |
-| `eval/invalid_rate` | share of steps whose action raised `ActionError` (should be ~0: the mask mirrors the rules) | fraction 0–1 | every step of every eval game, pooled | `agents/ppo/evaluate.py:257` |
+| `eval/battle_win_rate` | Σ wins / Σ (wins + losses + draws). **The objective only when no benchmark is set** (`LEGACY_OBJECTIVE`, `agents/ppo/train.py:78`; `objective_for`, `agents/ppo/train.py:81`); otherwise a sanity floor | fraction 0–1 | battles pooled across eval games | `agents/ppo/evaluation/evaluate.py:251` |
+| `eval/win_rate` | share of games that reached `WIN_TARGET` wins | fraction 0–1 | eval games | `agents/ppo/evaluation/evaluate.py:248` |
+| `eval/wins` | battles won per game | battles | eval games | `agents/ppo/evaluation/evaluate.py:252` |
+| `eval/losses` | battles lost per game | battles | eval games | `agents/ppo/evaluation/evaluate.py:253` |
+| `eval/rounds` | `game.round` when the game ended | rounds | eval games | `agents/ppo/evaluation/evaluate.py:254` |
+| `eval/ret` | sum of rewards over the game | reward | eval games | `agents/ppo/evaluation/evaluate.py:255` |
+| `eval/steps_per_round` | Σ steps / Σ rounds | steps / round | pooled across eval games | `agents/ppo/evaluation/evaluate.py:256` |
+| `eval/invalid_rate` | share of steps whose action raised `ActionError` (should be ~0: the mask mirrors the rules) | fraction 0–1 | every step of every eval game, pooled | `agents/ppo/evaluation/evaluate.py:257` |
 
 Draws are used in `battle_win_rate`'s denominator but are not logged on their own.
 
@@ -110,10 +110,10 @@ Draws are used in `battle_win_rate`'s denominator but are not logged on their ow
 Logged only when `cfg.eval.benchmark` names a benchmark file (`eval.benchmark`,
 [benchmarks/README.md](../benchmarks/README.md)). At each eval, right after `eval/*`,
 `evaluate_benchmark` plays `eval.episodes` games with policy 0
-(`agents/ppo/train.py:307`, `agents/ppo/benchmark.py:148`). The opponent in every battle is a ghost
-from the benchmark: `GhostOpponent(pool, frozen_prob=1.0)` (`agents/ppo/benchmark.py:159`), taken
+(`agents/ppo/train.py:307`, `agents/ppo/evaluation/benchmark.py:148`). The opponent in every battle is a ghost
+from the benchmark: `GhostOpponent(pool, frozen_prob=1.0)` (`agents/ppo/evaluation/benchmark.py:159`), taken
 from the battle's round or the nearest earlier round that has one. The seeds are
-`0 + 10000 + i` for every run, whatever its `seed` (`BENCH_SEED`, `agents/ppo/benchmark.py:36`), so
+`0 + 10000 + i` for every run, whatever its `seed` (`BENCH_SEED`, `agents/ppo/evaluation/benchmark.py:36`), so
 all runs on one benchmark play the same games. The replays go to `replays/bench/update_XXXX.jsonl`.
 
 The keys are the `summarize_records` keys with prefix `eval/bench/`, so `eval/bench/win_rate`,
@@ -122,11 +122,11 @@ above. Two keys need a note:
 
 | Key | Definition | Unit | Averaged over | `file:line` |
 |---|---|---|---|---|
-| `eval/bench/win_rate` | share of benchmark games that reached `WIN_TARGET` wins. **The objective** (`BENCH_OBJECTIVE`, `agents/ppo/train.py:75`): reported to Optuna and used to pick `best.pt` (`agents/ppo/train.py:320`) | fraction 0–1 | benchmark games | `agents/ppo/evaluate.py:248` |
-| `eval/bench/battle_win_rate/r1-4`, `/r5-8`, `/r9+` | Σ wins / Σ (wins + losses + draws) over the battles fought in rounds 1–4, 5–8 and 9 or later. Left out when no battle fell in the bucket | fraction 0–1 | battles in the bucket, pooled across benchmark games | `agents/ppo/benchmark.py:136` |
+| `eval/bench/win_rate` | share of benchmark games that reached `WIN_TARGET` wins. **The objective** (`BENCH_OBJECTIVE`, `agents/ppo/train.py:75`): reported to Optuna and used to pick `best.pt` (`agents/ppo/train.py:320`) | fraction 0–1 | benchmark games | `agents/ppo/evaluation/evaluate.py:248` |
+| `eval/bench/battle_win_rate/r1-4`, `/r5-8`, `/r9+` | Σ wins / Σ (wins + losses + draws) over the battles fought in rounds 1–4, 5–8 and 9 or later. Left out when no battle fell in the bucket | fraction 0–1 | battles in the bucket, pooled across benchmark games | `agents/ppo/evaluation/benchmark.py:136` |
 
 A benchmark is valid only for the engine it was built under. `load_benchmark` refuses any other
-engine version or fingerprint, even with `--allow-engine-mismatch` (`agents/ppo/benchmark.py:130`).
+engine version or fingerprint, even with `--allow-engine-mismatch` (`agents/ppo/evaluation/benchmark.py:130`).
 Reference scores of the scripted bots on each benchmark are in
 [benchmarks/README.md](../benchmarks/README.md#reference-scores). On `bench-v1`, `greedy` wins
 0.765 of games.
@@ -164,7 +164,7 @@ battle-pooling caveat holds for each `.../battle_win_rate`.
 |---|---|---|---|
 | `eval/vs_ghosts/*` | the live pool, restricted to the ghosts policy 0 may train against (`opponent_sources`). Sampled as `GhostOpponent` defaults: no forced history, frozen or random draws, so recent ghosts first, then history, then frozen, from the battle's round or the nearest earlier one. Random team only if nothing matches | every self-play eval | `agents/ppo/train.py:356`–`358` |
 | `eval/vs_imported/*` | only the frozen ghosts imported with `ghosts_from` (`IMPORTED_SOURCE`, `frozen_prob=1.0`). A fixed opponent set, comparable across runs that import the same pool | when the pool holds frozen ghosts | `agents/ppo/train.py:359`–`363` |
-| `eval/h2h_p0_vs_p1/*` | policy 1's ghosts: policy 1 first plays `eval.episodes` games vs random teams on seeds `seed + 15000 + i`, and every team it fought with becomes a ghost. Policy 0 then plays its eval games against that pool | `n_policies > 1` | `agents/ppo/train.py:364`–`365`, `agents/ppo/evaluate.py:220` |
+| `eval/h2h_p0_vs_p1/*` | policy 1's ghosts: policy 1 first plays `eval.episodes` games vs random teams on seeds `seed + 15000 + i`, and every team it fought with becomes a ghost. Policy 0 then plays its eval games against that pool | `n_policies > 1` | `agents/ppo/train.py:364`–`365`, `agents/ppo/evaluation/evaluate.py:220` |
 
 Against a pool of its own recent teams, `eval/vs_ghosts/battle_win_rate` drifts toward ~50% by
 design. Use `eval/bench/*` to compare strength over time and across runs.
@@ -176,20 +176,20 @@ training: it is written by `python -m agents.ppo.league` to `runs/league/` (or `
 [commands.md](commands.md#8-reuse-data-for-training).
 
 **A match is one game.** Player A plays B's ghosts through `head_to_head`
-(`agents/ppo/evaluate.py:220`):
+(`agents/ppo/evaluation/evaluate.py:220`):
 - B first plays `games` games of its own on seeds `15000 + i` (`h2h_ghosts`,
-  `agents/ppo/evaluate.py:207`).
+  `agents/ppo/evaluation/evaluate.py:207`).
 - A then plays `games` games on seeds `10000 + i` against those teams.
-- Every pairing is played in both directions (`League.play_pairing`, `agents/ppo/league.py:233`),
+- Every pairing is played in both directions (`League.play_pairing`, `agents/ppo/evaluation/league.py:233`),
   which cancels the advantage of whichever side plays rather than being ghosted.
 - A game scores 1 if A won it, 0.5 if it was cut off at the round limit, and 0 if A lost
-  (`game_outcome`, `agents/ppo/league.py:49`).
+  (`game_outcome`, `agents/ppo/evaluation/league.py:49`).
 - Each game is one row of `matches.jsonl`. The row holds the score, the wins, losses and draws, the
-  rounds, every battle's round and outcome, and the engine stamp (`agents/ppo/league.py:213`).
+  rounds, every battle's round and outcome, and the engine stamp (`agents/ppo/evaluation/league.py:213`).
 
-**Scheduling is Swiss-style** (`League.play`, `agents/ppo/league.py:250`):
+**Scheduling is Swiss-style** (`League.play`, `agents/ppo/evaluation/league.py:250`):
 - Each player not yet scheduled meets the anchors plus the `--neighbours` (default 6) players
-  nearest its current rating (`agents/ppo/league.py:243`). Players without games sit at the
+  nearest its current rating (`agents/ppo/evaluation/league.py:243`). Players without games sit at the
   anchors' mean.
 - A pairing that has already been played is not replayed.
 
@@ -197,14 +197,14 @@ training: it is written by `python -m agents.ppo.league` to `runs/league/` (or `
 
 | Column | Definition | Unit | `file:line` |
 |---|---|---|---|
-| `elo` | Bradley–Terry rating: P(A beats B) = 1 / (1 + 10^((r_B − r_A)/400)). Maximum likelihood over every game, a draw counted as half a win, anchors held fixed. The CLI adds a weak Gaussian prior (sd `--prior-sd` = 1000 Elo, centred on the anchors) so that perfect records stay finite; `--prior-sd 0` is pure MLE | Elo points | `agents/ppo/ratings.py:62`, `agents/ppo/league.py:45` |
-| `ci_low`, `ci_high` | 95% percentile bootstrap interval: resample the games with replacement (`--bootstrap` = 200 times) and refit. Empty if fewer than half of the resamples rated the player | Elo points | `agents/ppo/ratings.py:157` |
-| `games`, `score` | games played (either side) and the mean score over them | games, fraction 0–1 | `agents/ppo/league.py:272` |
-| `ts_mu`, `ts_sigma` | TrueSkill (two players, with draws; mu 25, sigma 25/3, draw probability 0.10), replayed over `matches.jsonl` in file order. It is online, so the order of the games matters | TrueSkill points | `agents/ppo/ratings.py:193` |
-| `ts_conservative` | `ts_mu − 3 ts_sigma`: a lower bound on skill, the value to rank by when sigma differs | TrueSkill points | `agents/ppo/ratings.py:211` |
+| `elo` | Bradley–Terry rating: P(A beats B) = 1 / (1 + 10^((r_B − r_A)/400)). Maximum likelihood over every game, a draw counted as half a win, anchors held fixed. The CLI adds a weak Gaussian prior (sd `--prior-sd` = 1000 Elo, centred on the anchors) so that perfect records stay finite; `--prior-sd 0` is pure MLE | Elo points | `agents/ppo/evaluation/ratings.py:62`, `agents/ppo/evaluation/league.py:45` |
+| `ci_low`, `ci_high` | 95% percentile bootstrap interval: resample the games with replacement (`--bootstrap` = 200 times) and refit. Empty if fewer than half of the resamples rated the player | Elo points | `agents/ppo/evaluation/ratings.py:157` |
+| `games`, `score` | games played (either side) and the mean score over them | games, fraction 0–1 | `agents/ppo/evaluation/league.py:272` |
+| `ts_mu`, `ts_sigma` | TrueSkill (two players, with draws; mu 25, sigma 25/3, draw probability 0.10), replayed over `matches.jsonl` in file order. It is online, so the order of the games matters | TrueSkill points | `agents/ppo/evaluation/ratings.py:193` |
+| `ts_conservative` | `ts_mu − 3 ts_sigma`: a lower bound on skill, the value to rank by when sigma differs | TrueSkill points | `agents/ppo/evaluation/ratings.py:211` |
 
 `winrate_matrix.csv` gives, for each pair, the row player's mean score against the column player,
-over both directions (`score_table`, `agents/ppo/ratings.py:251`). Cells for pairs that never met
+over both directions (`score_table`, `agents/ppo/evaluation/ratings.py:251`). Cells for pairs that never met
 are empty.
 
 How to read the ratings:
@@ -213,7 +213,7 @@ How to read the ratings:
   never moves.
 - **They are valid within one engine version.** `league.json` and every row of `matches.jsonl`
   carry the engine stamp, and the league refuses to load anything from another version or
-  fingerprint, with no override (`agents/ppo/league.py:85`). After an `ENGINE_VERSION` bump, start
+  fingerprint, with no override (`agents/ppo/evaluation/league.py:85`). After an `ENGINE_VERSION` bump, start
   a new `--dir`.
 - **Read them with the win-rate matrix.** Bradley–Terry assumes strength is transitive (A beats B
   and B beats C ⇒ A beats C). Teams in this game can counter each other (rock–paper–scissors), so
