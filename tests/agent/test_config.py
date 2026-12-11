@@ -50,6 +50,26 @@ def test_an_old_flat_cfg_dict_loads_and_ignores_removed_fields():
     assert cfg.env == ExperimentConfig().env  # not in old files: SapEnv's defaults
 
 
+def test_gamma_mode_defaults_to_round_and_old_saved_configs_load_as_step():
+    assert ExperimentConfig().ppo.gamma_mode == "round"
+    assert ExperimentConfig.from_flat(lr=1e-4).ppo.gamma_mode == "round"  # no saved gamma: defaults
+    # saved before gamma_mode existed: a stored gamma, no gamma_mode -> the per-step discount
+    assert ExperimentConfig.from_dict({"lr": 3e-4, "gamma": 0.99}).ppo.gamma_mode == "step"
+    old_nested = ExperimentConfig().to_dict()
+    del old_nested["ppo"]["gamma_mode"]
+    cfg = ExperimentConfig.from_dict(old_nested)
+    assert cfg.ppo.gamma_mode == "step" and cfg.ppo.gamma == ExperimentConfig().ppo.gamma
+    new = ExperimentConfig.from_flat(gamma_mode="round", gamma=0.9)
+    assert ExperimentConfig.from_dict(new.to_dict()) == new  # a saved gamma_mode is kept
+
+
+def test_gamma_mode_is_validated():
+    with pytest.raises(ConfigError, match="gamma_mode"):
+        load_config(None, ["ppo.gamma_mode=turn"])
+    with pytest.raises(ValueError, match="gamma_mode"):
+        ExperimentConfig.from_flat(gamma_mode="turn")
+
+
 def test_an_old_flat_checkpoint_loads(tmp_path):
     path = save_checkpoint(tmp_path / "c.pt", tiny_model(), None, ExperimentConfig.from_flat(hidden=(16,)), update=0)
     ckpt = torch.load(path, weights_only=False)

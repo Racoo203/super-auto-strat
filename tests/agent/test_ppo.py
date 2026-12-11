@@ -107,6 +107,36 @@ def test_collect_rollout_fills_buffer_from_parallel_envs():
     assert buf.full and last_value.shape == (2,)
     taken = buf.masks.gather(-1, buf.actions.unsqueeze(-1)).squeeze(-1)
     assert taken.all()  # every stored action was legal under its stored mask
+    assert (buf.gammas == 0.99).all()  # gamma_mode="step": the same discount on every step
+
+
+def test_step_gammas_round_mode_discounts_only_round_ends():
+    import numpy as np
+    from agents.ppo.core.rollout import step_gammas
+
+    # env 0 ended a round, env 1 took a shop action, env 2's round ended the game (final_info)
+    info = {
+        "round_end": np.array([True, False, False]), "_round_end": np.array([True, False, False]),
+        "final_info": {"round_end": np.array([False, False, True]), "_round_end": np.array([False, False, True])},
+    }
+    assert step_gammas(info, 3, 0.9, "round").tolist() == pytest.approx([0.9, 1.0, 0.9])
+    assert step_gammas(info, 3, 0.9, "step").tolist() == pytest.approx([0.9, 0.9, 0.9])
+    assert step_gammas({}, 2, 0.9, "round").tolist() == [1.0, 1.0]
+    with pytest.raises(ValueError):
+        step_gammas(info, 3, 0.9, "turn")
+
+
+def test_collect_rollout_round_mode_marks_round_ends():
+    envs, obs, mask = make_vec_env(2, async_envs=False, seed=0)
+    n_states, n_actions = envs.single_observation_space.shape[0], int(envs.single_action_space.n)
+    buf = RolloutBuffer(64, 2, n_states, n_actions, "cpu")
+    collect_rollout(envs, ActorCritic(n_states, n_actions, hidden=(16,)), buf, obs, mask, "cpu",
+                    gamma=0.9, gamma_mode="round")
+    envs.close()
+    discounted = buf.gammas < 1.0
+    assert torch.isclose(buf.gammas, torch.tensor(0.9)).logical_or(buf.gammas == 1.0).all()
+    assert discounted.any()  # 64 steps: some round ended
+    assert (buf.rewards[~discounted & (buf.dones == 0)] <= 0).all()  # battle rewards only at round ends
 
 
 def test_compute_gae():
@@ -121,6 +151,32 @@ def test_compute_gae():
         pytest.skip("compute_gae not implemented yet")
     assert adv.squeeze(-1).tolist() == pytest.approx([0.59, -0.5, 2.3])
     assert ret.squeeze(-1).tolist() == pytest.approx([1.09, 0.0, 2.8])
+
+
+def test_compute_gae_gamma_tensor_of_equal_entries_matches_scalar():
+    g = torch.Generator().manual_seed(0)
+    rewards, values = torch.randn(16, 3, generator=g), torch.randn(16, 3, generator=g)
+    dones = (torch.rand(16, 3, generator=g) < 0.2).float()
+    last_value = torch.randn(3, generator=g)
+    adv_s, ret_s = compute_gae(rewards, values, dones, last_value, 0.97, 0.9)
+    adv_t, ret_t = compute_gae(rewards, values, dones, last_value, torch.full((16, 3), 0.97), 0.9)
+    assert torch.allclose(adv_s, adv_t) and torch.allclose(ret_s, ret_t)
+
+
+def test_compute_gae_discounts_only_at_round_ends():
+    """Hand-computed: T=3, N=1, lambda=0.5; step 1 ends a round (gamma 0.9), the others are shop
+    actions (gamma 1.0), no episode end:
+        t=2: delta = 0 + 1.0*1.0 - 0.6 = 0.4                A = 0.4
+        t=1: delta = -1 + 0.9*0.6 - 0.4 = -0.86             A = -0.86 + 0.9*0.5*0.4 = -0.68
+        t=0: delta = 0 + 1.0*0.4 - 0.2 = 0.2                A = 0.2 + 1.0*0.5*(-0.68) = -0.14
+    """
+    rewards = torch.tensor([[0.0], [-1.0], [0.0]])
+    values = torch.tensor([[0.2], [0.4], [0.6]])
+    dones = torch.zeros(3, 1)
+    gammas = torch.tensor([[1.0], [0.9], [1.0]])
+    adv, ret = compute_gae(rewards, values, dones, torch.tensor([1.0]), gammas, 0.5)
+    assert adv.squeeze(-1).tolist() == pytest.approx([-0.14, -0.68, 0.4])
+    assert ret.squeeze(-1).tolist() == pytest.approx([0.06, -0.28, 1.0])
 
 
 # --- several policies --------------------------------------------------------------------

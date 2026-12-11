@@ -25,6 +25,7 @@ from sap.env.render import render_policy
 from sap.ghosts import Ghost, GhostOpponent, GhostPool
 
 from ..core.network import ActorCritic
+from ..core.tracking import summarize_rounds
 
 
 @dataclass
@@ -38,6 +39,9 @@ class StepRecord:
     invalid: bool = False
     battle: dict | None = None      # {"outcome", "opponent", "log"} if this action ended the turn
     frame: str = ""                 # text frame shown before acting (empty if not recorded)
+    # set on the step that ended a round (battle is not None); absent in replays saved before
+    round_shop_actions: int | None = None  # shop actions taken that round
+    forced_end_turn: bool = False          # the round was ended by max_shop_actions
 
 
 @dataclass
@@ -142,6 +146,8 @@ def play_episode(
         step.reward = float(reward)
         step.invalid = bool(info.get("invalid_action"))
         step.battle = info.get("battle_record")
+        step.round_shop_actions = info.get("round_shop_actions")
+        step.forced_end_turn = bool(info.get("forced_end_turn"))
         rec.steps.append(step)
         rec.ret += float(reward)
         done = terminated or truncated
@@ -244,6 +250,8 @@ def summarize_records(records: list[EpisodeRecord], prefix: str = "eval/") -> di
         return {}
     steps = [s for r in records for s in r.steps]
     battles = sum(r.wins + r.losses + r.draws for r in records)
+    ends = [s for s in steps if s.round_shop_actions is not None]  # one step per round that ended
+    round_stats = summarize_rounds([s.round_shop_actions for s in ends], [s.forced_end_turn for s in ends], prefix)
     return {
         f"{prefix}win_rate": float(np.mean([r.won for r in records])),  # games won (WIN_TARGET wins)
         # battles won: the informative number against an equal opponent (self-play), where whole
@@ -255,6 +263,7 @@ def summarize_records(records: list[EpisodeRecord], prefix: str = "eval/") -> di
         f"{prefix}ret": float(np.mean([r.ret for r in records])),
         f"{prefix}steps_per_round": len(steps) / max(1, sum(r.rounds for r in records)),
         f"{prefix}invalid_rate": float(np.mean([s.invalid for s in steps])) if steps else 0.0,
+        **round_stats,  # shop_actions_per_round{,_p90,_max}, forced_end_turn_rate
     }
 
 

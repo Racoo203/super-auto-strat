@@ -90,6 +90,56 @@ def test_train_tracks_the_run(tmp_path):
     assert row["params_lr"] == pytest.approx(cfg.ppo.lr) and row["user_attrs_cfg.hidden"] == [16]
 
 
+def test_summarize_rounds_mean_p90_max_and_forced_rate():
+    from agents.ppo.core.tracking import summarize_rounds
+
+    out = summarize_rounds(list(range(1, 11)), [False] * 9 + [True], prefix="train/")
+    assert out == pytest.approx({
+        "train/shop_actions_per_round": 5.5, "train/shop_actions_per_round_p90": 9.1,
+        "train/shop_actions_per_round_max": 10.0, "train/forced_end_turn_rate": 0.1,
+    })
+    assert summarize_rounds([], []) == {}
+
+
+def test_tracker_collects_rounds_from_info_and_final_info():
+    from agents.ppo import EpisodeTracker
+
+    t = EpisodeTracker(3)
+    # env 0: a voluntary end turn; env 1: forced after 30; env 2: a shop action
+    t.update(np.zeros(3), np.zeros(3, bool), {
+        "round_shop_actions": np.array([4, 30, 0]), "_round_shop_actions": np.array([True, True, False]),
+        "forced_end_turn": np.array([False, True, False]), "_forced_end_turn": np.array([False, True, False]),
+    })
+    # env 2's round ended the game: its info is in final_info
+    t.update(np.zeros(3), np.array([False, False, True]), {"final_info": {
+        "round_shop_actions": np.array([0, 0, 7]), "_round_shop_actions": np.array([False, False, True]),
+    }})
+    assert [tuple(r) for r in t.pop_rounds()] == [(0, 4, False), (1, 30, True), (2, 7, False)]
+    assert t.pop_rounds() == []
+
+
+def test_train_and_eval_log_shop_actions_per_round(tmp_path):
+    result = train(tiny_cfg(tmp_path, max_shop_actions=5, n_steps=32), "rounds", log_fn=None)
+    m = load_metrics(result.run_dir)
+    for pre in ("train/", "eval/"):
+        cols = [f"{pre}shop_actions_per_round{s}" for s in ("", "_p90", "_max")] + [f"{pre}forced_end_turn_rate"]
+        assert set(cols) <= set(m.columns), pre
+        assert (m[f"{pre}shop_actions_per_round_max"].dropna() <= 5).all()
+        assert m[f"{pre}forced_end_turn_rate"].dropna().between(0, 1).all()
+
+
+def test_eval_round_metrics_count_forced_rounds():
+    from agents.ppo.evaluation.evaluate import evaluate, summarize_records
+
+    recs = evaluate(tiny_model(), 2, env_kwargs={"max_shop_actions": 1}, record_frames=False)
+    ends = [s for r in recs for s in r.steps if s.battle is not None]
+    assert all(s.round_shop_actions is not None for s in ends)
+    m = summarize_records(recs)
+    assert m["eval/shop_actions_per_round_max"] <= 1
+    forced = sum(s.forced_end_turn for s in ends) / len(ends)
+    assert m["eval/forced_end_turn_rate"] == pytest.approx(forced)
+
+
 def test_crashed_run_is_marked_failed_and_keeps_its_logs(tmp_path):
     cfg = tiny_cfg(tmp_path)
     with pytest.raises(RuntimeError):

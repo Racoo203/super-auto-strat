@@ -15,7 +15,7 @@ has a comment there.
 | Group | Class | Holds |
 |---|---|---|
 | `run` | `RunConfig` | seed, `n_updates`, `n_envs`, network (`arch`, `hidden`, `init_from`), checkpoints, `runs_dir`, `log_rollouts_every` |
-| `ppo` | `PPOParams` | the PPO hyperparameters: `n_steps`, `gamma`, `gae_lambda`, `lr`, `n_epochs`, `minibatch_size`, `clip_eps`, `max_grad_norm`, `value_coef`, `entropy_coef`, `normalize_advantage` |
+| `ppo` | `PPOParams` | the PPO hyperparameters: `n_steps`, `gamma_mode` (`round`: discount once per round, the default; `step`: once per env step), `gamma`, `gae_lambda`, `lr`, `n_epochs`, `minibatch_size`, `clip_eps`, `max_grad_norm`, `value_coef`, `entropy_coef`, `normalize_advantage` |
 | `selfplay` | `SelfPlayConfig` | opponents: `opponent`, `n_policies`, `opponents`, ghost pool sizes and probabilities, `ghosts_from`, and how a ghost is picked: `sampling` (`uniform` or `pfsp`), `pfsp_power`, `pfsp_ema` (below) |
 | `eval` | `EvalConfig` | `every`, `episodes`, `benchmark` (the objective), `greedy` |
 | `env` | `EnvConfig` | `SapEnv` arguments for training and every evaluation: `win_reward`, `loss_reward`, `draw_reward`, `invalid_action_penalty`, `max_shop_actions`, `max_rounds` |
@@ -294,8 +294,8 @@ same seed always gives the same game, so their results don't drift over time.
 
 Each bot lists the actions it wants in order of preference. It plays the first one that
 `info["action_mask"]` allows, and ends the turn when none is allowed, so it never takes an illegal
-action. The bots implement the `Policy` protocol (`agents/ppo/evaluation/evaluate.py:67`), and
-`play_episode` accepts either a network or a `Policy` (`agents/ppo/evaluation/evaluate.py:92`). Anything built
+action. The bots implement the `Policy` protocol (`agents/ppo/evaluation/evaluate.py:71`), and
+`play_episode` accepts either a network or a `Policy` (`agents/ppo/evaluation/evaluate.py:96`). Anything built
 on it (`evaluate`, `ghosts_from`, `watch`) can therefore take a bot. A bot's step records show its
 action with probability 1 and value 0.
 

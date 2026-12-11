@@ -72,6 +72,7 @@ Read these in order the first time. After that, jump to whatever you need.
 
 | Guide | What you'll learn |
 |---|---|
+| [System explorer](docs/system/index.html) | one page that maps the whole system: diagrams of the engine, a round, the training loop and self-play; the action table, the observation vector and every config key, generated from the code (open the file in a browser)
 | [Game rules](docs/game-rules.md) | how the game is played: shop, levelling, battles, abilities, food |
 | [Architecture](docs/architecture.md) | how the code is organised, what happens in a training update, how self-play works, how to extend it |
 | [Glossary](docs/glossary.md) | ghost, seat, update, trial, objective… every term in one place |

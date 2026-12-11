@@ -60,8 +60,12 @@ class RunConfig:
 class PPOParams:
     n_steps: int = 128       # T: steps collected per env per update -> batch = N * T
     # --- returns / advantages ---
-    gamma: float = 0.99
-    gae_lambda: float = 0.95
+    # "round": discount once per round (gamma on the step that ended it, 1.0 on shop actions), so
+    # extra shop actions cost nothing (docs/decisions/0005-round-discount.md). "step": once per env
+    # step, the behaviour before gamma_mode existed; saved configs without the key load as "step".
+    gamma_mode: str = "round"
+    gamma: float = 0.97      # per round in "round" mode, per step in "step" mode
+    gae_lambda: float = 0.95  # per step in both modes
     # --- optimisation ---
     lr: float = 2.5e-4
     n_epochs: int = 4        # K: passes over the collected batch
@@ -114,7 +118,7 @@ class EnvConfig:
     loss_reward: float = -1.0
     draw_reward: float = 0.0
     invalid_action_penalty: float = -0.05
-    max_shop_actions: int = 50  # the round ends automatically after this many shop actions
+    max_shop_actions: int = 30  # the round ends automatically after this many shop actions (was 50)
     max_rounds: int = 40
 
 
@@ -154,6 +158,8 @@ class PBTConfig:
     trueskill_weight: float = 1.0  # weight of the scaled TrueSkill term in the fitness
     exploiter: bool = False        # one extra policy trained only against the leader's ghosts
 
+
+GAMMA_MODES = ("round", "step")  # PPOParams.gamma_mode (agents/ppo/core/rollout.py step_gammas)
 
 GROUPS = {"run": RunConfig, "ppo": PPOParams, "selfplay": SelfPlayConfig, "eval": EvalConfig, "env": EnvConfig,
           "pbt": PBTConfig}
@@ -195,9 +201,15 @@ class ExperimentConfig:
 
     @classmethod
     def from_dict(cls, d: dict) -> "ExperimentConfig":
-        """A nested dict (to_dict) or an old flat PPOConfig dict (detected: no group keys)."""
+        """A nested dict (to_dict) or an old flat PPOConfig dict (detected: no group keys).
+
+        A saved ppo group with a gamma but no gamma_mode predates per-round discounting: it loads
+        as gamma_mode="step", the discount it was trained with."""
         if not any(isinstance(d.get(g), dict) for g in GROUPS):
             return cls.from_flat(d)
+        ppo = d.get("ppo") or {}
+        if "gamma" in ppo and "gamma_mode" not in ppo:
+            d = {**d, "ppo": {**ppo, "gamma_mode": "step"}}
         groups = {}
         for g, klass in GROUPS.items():
             sub = d.get(g) or {}
@@ -206,7 +218,13 @@ class ExperimentConfig:
                 if f"{g}.{k}" in _TUPLE_FIELDS:
                     known[k] = tuple(known[k])
             groups[g] = klass(**known)
-        return cls(**groups)
+        cfg = cls(**groups)
+        cfg.validate()
+        return cfg
+
+    def validate(self) -> None:
+        if self.ppo.gamma_mode not in GAMMA_MODES:
+            raise ValueError(f"ppo.gamma_mode must be one of {GAMMA_MODES}, got {self.ppo.gamma_mode!r}")
 
     # --- flat dict: old checkpoints, Optuna params ----------------------------------
     def to_flat(self) -> dict:
@@ -278,7 +296,12 @@ def merge_layers(layers: list[Layer]) -> ExperimentConfig:
             merged = OmegaConf.merge(merged, layer)
         except OmegaConfBaseException as e:
             raise ConfigError(f"{source}: {e}") from None
-    return OmegaConf.to_object(merged)
+    cfg = OmegaConf.to_object(merged)
+    try:
+        cfg.validate()
+    except ValueError as e:
+        raise ConfigError(str(e)) from None
+    return cfg
 
 
 def load_config(path: str | Path | None = None, overrides=(), trial_params: dict | None = None,

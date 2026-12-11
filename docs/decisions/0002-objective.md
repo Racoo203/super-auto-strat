@@ -31,8 +31,8 @@ With a benchmark file set (`eval.benchmark`, which `configs/base.yaml` sets), po
 games against the benchmark at every eval. Every battle is against one of its ghosts
 (`GhostOpponent(pool, frozen_prob=1.0)`), and the seeds are fixed and the same for every run. The
 objective is **`eval/bench/win_rate`, the share of games won** (`BENCH_OBJECTIVE`,
-`agents/ppo/train.py:88`; `objective_for`, `agents/ppo/train.py:94`). It is reported to Optuna as
-the trial value, and `best.pt` follows it (`agents/ppo/train.py:413`).
+`agents/ppo/train.py:89`; `objective_for`, `agents/ppo/train.py:95`). It is reported to Optuna as
+the trial value, and `best.pt` follows it (`agents/ppo/train.py:418`).
 
 - Games won, not battles won: a game is the unit of success. Against strong ghosts the game win
   rate is far from saturation (`greedy` wins 0.765 of `bench-v1` games, `buy_one` none). The
@@ -40,7 +40,7 @@ the trial value, and `best.pt` follows it (`agents/ppo/train.py:413`).
   alongside, to show where games are lost.
 - `eval/*` against random teams is still logged as a sanity floor.
 - Without a benchmark, the objective falls back to `eval/battle_win_rate` (`LEGACY_OBJECTIVE`,
-  `agents/ppo/train.py:91`), with a warning.
+  `agents/ppo/train.py:92`), with a warning.
 - A benchmark is valid only for the engine it was built under. Training refuses one from another
   engine version or fingerprint, even with `--allow-engine-mismatch`.
 

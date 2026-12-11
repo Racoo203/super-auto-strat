@@ -94,10 +94,16 @@ and draws exactly as before. `ghosts/pfsp_entropy` logs how spread out the sampl
 ([architecture.md](architecture.md#self-play-with-ghosts)): branch
 [`selfplay/pfsp`](plans/selfplay-pfsp.md).
 
-Population-based training: with `pbt.enabled` the policies of a multi-policy run are a population,
-each with its own `lr`, `entropy_coef`, `clip_eps`, `gae_lambda` and `ghost_history_prob`. Every
-`pbt.interval` updates they are scored by benchmark win rate plus in-population TrueSkill, and the
-bottom quarter copies a top member and perturbs its genes. An optional exploiter trains against
-the leader. Steps go to `pbt.jsonl` and `pbt/*`, members are saved in the checkpoints and restored
-on `--resume`; `configs/pbt/pbt-4.yaml` runs four members ([training.md](training.md#population-based-training),
-[ADR 0004](decisions/0004-pbt.md)): branch [`train/pbt`](plans/train-pbt.md).
+Per-round discounting: PPO discounts once per round (`ppo.gamma_mode: round`, `gamma` 0.97 per round)
+instead of once per shop action, so stalling with free actions no longer pays. `max_shop_actions`
+is 30, and training and evaluation log `shop_actions_per_round` and `forced_end_turn_rate`. Returns
+change scale, so don't compare returns or value losses across it; old checkpoints load as `step`
+([ADR 0005](decisions/0005-round-discount.md)): branch
+[`env/round-discount`](plans/env-round-discount.md).
+
+The system explorer: [`docs/system/index.html`](system/index.html) is one self-contained page that
+maps the system. It covers the system map, a steppable round, the action grid with legality rules,
+the observation strip, the training loop, self-play and evaluation, a searchable config table and
+the decision records. `scripts/build_system_docs.py` (`make system-docs`) generates its facts from
+the code into `docs/system/data.json`. CI fails when the committed files no longer match the code:
+branch `docs/system-explorer`.
