@@ -32,6 +32,16 @@ def test_flat_and_nested_round_trip():
         cfg.with_flat(not_a_field=1)
 
 
+def test_pbt_group_round_trips_and_takes_overrides():
+    cfg = load_config(None, ["pbt.enabled=true", "pbt.genes=[lr,clip_eps]", "pbt.bounds.lr=[1e-6,1e-2]"])
+    assert cfg.pbt.enabled and cfg.pbt.genes == ("lr", "clip_eps") and cfg.pbt.perturb_factors == (0.8, 1.2)
+    assert cfg.pbt.bounds["lr"] == [1e-6, 1e-2] and cfg.pbt.bounds["gae_lambda"] == [0.8, 0.999]
+    assert ExperimentConfig.from_flat(cfg.to_flat()) == cfg
+    assert ExperimentConfig.from_dict(cfg.to_dict()) == cfg
+    assert cfg.to_flat()["pbt_interval"] == 50
+    assert ExperimentConfig.from_dict({"run": {"n_envs": 4}}).pbt.enabled is False  # older nested configs
+
+
 def test_an_old_flat_cfg_dict_loads_and_ignores_removed_fields():
     old = {"lr": 3e-4, "n_envs": 4, "eval_every": 10, "benchmark": "b.jsonl", "hidden": [64], "gone_field": 1}
     cfg = ExperimentConfig.from_dict(old)

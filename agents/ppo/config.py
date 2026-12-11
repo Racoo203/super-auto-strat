@@ -7,6 +7,7 @@ An ExperimentConfig groups the settings of one training run:
     selfplay  SelfPlayConfig   opponents: ghost pool, number of policies, frozen imports
     eval      EvalConfig       evaluation cadence, games, benchmark (the objective)
     env       EnvConfig        SapEnv keyword arguments: rewards, penalty, episode limits
+    pbt       PBTConfig        population-based training (off by default)
 
 Before the split all of these were fields of one flat PPOConfig. Checkpoints and run dirs saved then
 hold that flat dict; FLAT_KEYS maps each old name to its new place, and from_dict / from_flat read
@@ -117,7 +118,45 @@ class EnvConfig:
     max_rounds: int = 40
 
 
-GROUPS = {"run": RunConfig, "ppo": PPOParams, "selfplay": SelfPlayConfig, "eval": EvalConfig, "env": EnvConfig}
+# Genes PBT may evolve: the PPOParams fields, plus ghost_history_prob (SelfPlayConfig).
+PBT_PPO_GENES = ("lr", "entropy_coef", "clip_eps", "gae_lambda")
+PBT_GENES = (*PBT_PPO_GENES, "ghost_history_prob")
+
+
+def _default_pbt_bounds() -> dict[str, list[float]]:
+    return {
+        "lr": [1e-5, 1e-3],
+        "entropy_coef": [1e-4, 0.1],
+        "clip_eps": [0.05, 0.4],
+        "gae_lambda": [0.8, 0.999],
+        "ghost_history_prob": [0.02, 0.8],
+    }
+
+
+@dataclass
+class PBTConfig:
+    """Population-based training (agents/ppo/selfplay/pbt.py, docs/decisions/0004-pbt.md).
+
+    With enabled, the run trains population (+1 with exploiter) policies, each with its own genes.
+    Every `interval` updates the bottom `truncation` share copies a random top member's weights,
+    optimizer state and genes, then multiplies each gene by a random choice of perturb_factors
+    (clipped to bounds). Fitness = benchmark game win rate + trueskill_weight * (mu - 3 sigma) / 50
+    from in-population head-to-heads."""
+    enabled: bool = False
+    population: int = 4            # members ranked by fitness (the exploiter, if any, comes on top)
+    interval: int = 50             # updates between exploit/explore steps
+    truncation: float = 0.25       # share of members replaced (bottom) / used as donors (top); >= 1 each
+    perturb_factors: tuple[float, ...] = (0.8, 1.2)
+    genes: tuple[str, ...] = PBT_GENES
+    bounds: dict[str, list[float]] = field(default_factory=_default_pbt_bounds)  # gene -> [low, high]
+    bench_episodes: int = 100      # benchmark games per member per step (eval.benchmark)
+    h2h_episodes: int = 50         # games per ordered pair of members (and for the exploiter vs the leader)
+    trueskill_weight: float = 1.0  # weight of the scaled TrueSkill term in the fitness
+    exploiter: bool = False        # one extra policy trained only against the leader's ghosts
+
+
+GROUPS = {"run": RunConfig, "ppo": PPOParams, "selfplay": SelfPlayConfig, "eval": EvalConfig, "env": EnvConfig,
+          "pbt": PBTConfig}
 
 # Old flat PPOConfig field name -> "group.field". Every leaf has exactly one flat name, so
 # from_flat / to_flat are inverses; the flat names are also the Optuna param names.
@@ -127,9 +166,10 @@ FLAT_KEYS: dict[str, str] = {
     "eval_episodes": "eval.episodes",
     "benchmark": "eval.benchmark",
     "eval_greedy": "eval.greedy",
+    **{f"pbt_{f.name}": f"pbt.{f.name}" for f in fields(PBTConfig)},
 }
 PATH_TO_FLAT = {path: flat for flat, path in FLAT_KEYS.items()}
-_TUPLE_FIELDS = {"run.hidden", "selfplay.ghosts_from"}
+_TUPLE_FIELDS = {"run.hidden", "selfplay.ghosts_from", "pbt.perturb_factors", "pbt.genes"}
 
 
 @dataclass
@@ -139,6 +179,7 @@ class ExperimentConfig:
     selfplay: SelfPlayConfig = field(default_factory=SelfPlayConfig)
     eval: EvalConfig = field(default_factory=EvalConfig)
     env: EnvConfig = field(default_factory=EnvConfig)
+    pbt: PBTConfig = field(default_factory=PBTConfig)
 
     @property
     def batch_size(self) -> int:
