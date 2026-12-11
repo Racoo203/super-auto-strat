@@ -36,6 +36,17 @@ RANDOM_SOURCE = -1  # `GhostOpponent.last_source` when it fell back to a random 
 IMPORTED_SOURCE = -2  # ghosts loaded as frozen from another run (`--ghosts-from`)
 FORMAT_VERSION = 1
 GROUPS = ("recent", "history", "frozen")
+# Rounds grouped by stage of the game: (label, first round, last round or None = no upper bound).
+# Shared by the benchmark's per-bucket win rates and PFSP's per-bucket win-rate table.
+ROUND_BUCKETS = (("r1-4", 1, 4), ("r5-8", 5, 8), ("r9+", 9, None))
+
+
+def round_bucket(round_: int) -> str:
+    """The ROUND_BUCKETS label a round falls in (rounds below 1 count as the first bucket)."""
+    for label, _, hi in ROUND_BUCKETS:
+        if hi is None or round_ <= hi:
+            return label
+    return ROUND_BUCKETS[-1][0]
 
 
 @dataclass

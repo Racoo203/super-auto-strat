@@ -28,7 +28,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from sap.ghosts import GhostOpponent, GhostPool
+from sap.ghosts import ROUND_BUCKETS, GhostOpponent, GhostPool
 from sap.version import check_engine
 
 from .evaluate import EpisodeRecord, evaluate, ghosts_from, summarize_records
@@ -36,8 +36,6 @@ from .evaluate import EpisodeRecord, evaluate, ghosts_from, summarize_records
 BENCH_SEED = 0  # eval games use seeds BENCH_SEED + EVAL_SEED_OFFSET + i, independent of the run's seed
 BENCH_PREFIX = "eval/bench/"
 DEFAULT_BOTS = ("greedy", "stacker", "buy_one")
-# (label, first round, last round or None = no upper bound)
-ROUND_BUCKETS = (("r1-4", 1, 4), ("r5-8", 5, 8), ("r9+", 9, None))
 
 README_INTRO = """# Benchmarks
 

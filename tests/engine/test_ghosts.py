@@ -68,6 +68,12 @@ def test_recent_is_fifo_and_older_ghosts_go_to_the_history_reservoir():
     assert pool.sample(1, random.Random(1), history_prob=1.0).team.pets[0].name not in ("P8", "P9")
 
 
+def test_round_bucket_labels():
+    from sap.ghosts import round_bucket
+
+    assert [round_bucket(r) for r in (0, 1, 4, 5, 8, 9, 40)] == ["r1-4", "r1-4", "r1-4", "r5-8", "r5-8", "r9+", "r9+"]
+
+
 def test_pool_and_opponent_pickle():
     pool = GhostPool()
     pool.add([ghost(1, 0, "Ant", "Dog")], random.Random(0))
