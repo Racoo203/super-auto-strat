@@ -150,6 +150,15 @@ def ppo_update(model, optimizer, buffer: RolloutBuffer, params: PPOParams, envs=
     return out
 
 
+def seat_gae_lambda(params: list[PPOParams], seat_policy: np.ndarray, device=None) -> float | torch.Tensor:
+    """GAE lambda for compute_gae: a float when every policy shares one, else a (N,) tensor
+    holding each seat's policy's lambda (compute_gae broadcasts it over the env columns)."""
+    lambdas = [p.gae_lambda for p in params]
+    if len(set(lambdas)) == 1:
+        return lambdas[0]
+    return torch.tensor([lambdas[int(p)] for p in seat_policy], dtype=torch.float32, device=device)
+
+
 def _resume_from(ckpt_dir: Path, models: list[ActorCritic], optimizers: list, device,
                  allow_engine_mismatch: bool = False) -> int:
     """Load each policy's latest.pt in place (model + optimizer state). Returns the update to
@@ -243,6 +252,12 @@ def train(
         buffer = RolloutBuffer(cfg.ppo.n_steps, cfg.run.n_envs, n_states, n_actions, device)
         tracker = EpisodeTracker(cfg.run.n_envs)
         ckpt_dir = run.dir / "checkpoints"
+        # Per-policy hyperparameters: all cfg.ppo / cfg.selfplay unless PBT gives members their own.
+        ppo_params: list[PPOParams] = [cfg.ppo] * n_policies
+        opponent_overrides: dict[int, dict] = {}  # push_opponents per_policy (history_prob, sources)
+
+        def push() -> None:
+            push_opponents(envs, policies.seat_policy, pool, cfg.selfplay, win_rates, per_policy=opponent_overrides)
 
         start_update = _resume_from(ckpt_dir, models, optimizers, device, cfg.run.allow_engine_mismatch) if resume else 0
         if start_update:
@@ -260,7 +275,7 @@ def train(
             if start_update and (ghost_dir / PFSP_FILE).exists():
                 win_rates = WinRateTable.load(ghost_dir / PFSP_FILE, ema=cfg.selfplay.pfsp_ema)
             if len(pool):
-                push_opponents(envs, policies.seat_policy, pool, cfg.selfplay, win_rates)
+                push()
 
         def save_pool(update: int | None = None) -> None:
             if not selfplay or not len(pool):
@@ -294,16 +309,17 @@ def train(
                 if selfplay:  # this rollout's teams become the next rollout's opponents
                     win_rates.update_battles(battles, policies.seat_policy)  # before the push: PFSP uses them
                     harvest(envs, policies.seat_policy, pool, pool_rng)
-                    push_opponents(envs, policies.seat_policy, pool, cfg.selfplay, win_rates)
+                    push()
                 buffer.advantages, buffer.returns = compute_gae(
-                    buffer.rewards, buffer.values, buffer.dones, last_value, cfg.ppo.gamma, cfg.ppo.gae_lambda
+                    buffer.rewards, buffer.values, buffer.dones, last_value, cfg.ppo.gamma,
+                    seat_gae_lambda(ppo_params, policies.seat_policy, device),
                 )
 
                 metrics: dict[str, float] = {}
                 for p in range(n_policies):
                     pre = "" if p == 0 else f"p{p}/"
                     seats = None if n_policies == 1 else policies.seats(p)
-                    losses = ppo_update(models[p], optimizers[p], buffer, cfg.ppo, envs=seats)
+                    losses = ppo_update(models[p], optimizers[p], buffer, ppo_params[p], envs=seats)
                     metrics.update({k.replace("loss/", f"loss/{pre}", 1): v for k, v in losses.items()})
                     mine = [e for e in episodes if policies.seat_policy[e.env] == p]
                     metrics.update(summarize_episodes(mine, prefix=f"train/{pre}"))

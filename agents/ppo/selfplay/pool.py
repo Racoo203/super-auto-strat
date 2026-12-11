@@ -57,23 +57,30 @@ def opponent_sources(policy: int, n_policies: int, opponents: str) -> set[int] |
     raise ValueError(f"opponents must be 'others' or 'all', not {opponents!r}")
 
 
-def push_opponents(envs, seat_policy: np.ndarray, pool: GhostPool, sp: SelfPlayConfig, table=None) -> None:
+def push_opponents(envs, seat_policy: np.ndarray, pool: GhostPool, sp: SelfPlayConfig, table=None,
+                   per_policy: dict[int, dict] | None = None) -> None:
     """Give every seat a GhostOpponent over the current pool (falls back to random teams while
     the pool has nothing for a round). With sp.sampling="pfsp", each seat also gets its policy's
-    win rates from `table` (a pfsp.WinRateTable; None = no battles seen yet, the prior everywhere)."""
+    win rates from `table` (a pfsp.WinRateTable; None = no battles seen yet, the prior everywhere).
+
+    per_policy {policy: {"history_prob": float, "sources": set}} overrides sp.ghost_history_prob
+    and opponent_sources for that policy's seats (PBT: per-member genes, the exploiter)."""
     n_policies = int(seat_policy.max()) + 1
     rates = {p: table.rates_for(p) if table is not None else {} for p in range(n_policies)}
-    fns = [
-        GhostOpponent(
-            pool, opponent_sources(int(p), n_policies, sp.opponents),
-            history_prob=sp.ghost_history_prob, random_prob=sp.random_opponent_prob,
+    per_policy = per_policy or {}
+
+    def opponent(p: int) -> GhostOpponent:
+        over = per_policy.get(p, {})
+        sources = over["sources"] if "sources" in over else opponent_sources(p, n_policies, sp.opponents)
+        return GhostOpponent(
+            pool, sources,
+            history_prob=over.get("history_prob", sp.ghost_history_prob), random_prob=sp.random_opponent_prob,
             frozen_prob=sp.ghost_frozen_prob if pool.count("frozen") else 0.0,
-            sampling=sp.sampling, win_rates=rates[int(p)] if sp.sampling == "pfsp" else None,
+            sampling=sp.sampling, win_rates=rates[p] if sp.sampling == "pfsp" else None,
             pfsp_power=sp.pfsp_power,
         )
-        for p in seat_policy
-    ]
-    envs.set_attr("opponent_fn", fns)
+
+    envs.set_attr("opponent_fn", [opponent(int(p)) for p in seat_policy])
 
 
 def random_opponent_fraction(sources: list[int]) -> float:
