@@ -6,3 +6,5 @@ Dockerfile text eol=lf
 *.yml text eol=lf
 .env.example text eol=lf
 docs/system/vendor/** -text
+docs/system/*.json text eol=lf
+docs/system/*.html text eol=lf
