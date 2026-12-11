@@ -3,12 +3,11 @@
 import numpy as np
 import torch
 
+from ..config import GAMMA_MODES
 from .buffer import RolloutBuffer
 from .network import ActorCritic
 from .policies import PolicySet
 from .tracking import EpisodeTracker
-
-GAMMA_MODES = ("round", "step")
 
 
 def round_ends(info: dict, n_envs: int) -> np.ndarray:

@@ -286,7 +286,7 @@ def train(
             for update in range(start_update, cfg.run.n_updates):
                 t0 = time.time()
                 obs, mask, last_value = collect_rollout(envs, policies, buffer, obs, mask, device, tracker,
-                                                         gamma=cfg.ppo.gamma, gamma_mode="step")
+                                                         gamma=cfg.ppo.gamma, gamma_mode=cfg.ppo.gamma_mode)
                 if cfg.run.log_rollouts_every and update % cfg.run.log_rollouts_every == 0:
                     from .analysis.datasets import save_rollout  # lazy: keeps `python -m agents.ppo.datasets` clean
                     save_rollout(buffer, policies.seat_policy, run.dir / "rollouts" / f"update_{update:04d}.npz",
