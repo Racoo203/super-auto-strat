@@ -32,6 +32,37 @@ ITEM_BLOCK = 1 + len(ITEM_NAMES) + 2
 OBS_SIZE = N_GLOBAL + (T + P) * PET_BLOCK + I * ITEM_BLOCK
 OBS_HIGH = 5.0  # features are scaled to ~[0, 1]; values are clipped to [0, OBS_HIGH]
 
+# Field layout of each block, as (name, width, scaling), in encoding order. Documentation only:
+# the encoders below are the source of truth, and tests check the widths add up to the block sizes.
+OBS_FIELDS: dict[str, list[tuple[str, int, str]]] = {
+    "globals": [
+        ("round", 1, "round / max_rounds"),
+        ("lives", 1, "lives / STARTING_LIVES"),
+        ("wins", 1, "wins / WIN_TARGET"),
+        ("credits", 1, "credits / 20"),
+        ("max_tier", 1, "unlocked tier / MAX_TIER"),
+        ("shop_actions", 1, "shop actions used this round / max_shop_actions"),
+    ],
+    "pet": [
+        ("present", 1, "1 if the slot holds a pet"),
+        ("species", len(SPECIES) + 1, "one-hot over the pet pool, plus 'other' for summoned tokens"),
+        ("attack", 1, "attack / MAX_STAT"),
+        ("health", 1, "health / MAX_STAT"),
+        ("level", 1, "level / MAX_LEVEL"),
+        ("xp", 1, "xp / MAX_XP"),
+        ("tier", 1, "tier / MAX_TIER"),
+        ("perk", len(PERK_NAMES), "one-hot over perks; all zero without a perk"),
+        ("frozen", 1, "1 if frozen in the shop"),
+        ("linked", 1, "1 if a level-up reward pet (buying it removes its partner)"),
+    ],
+    "item": [
+        ("present", 1, "1 if the slot holds an item"),
+        ("item", len(ITEM_NAMES), "one-hot over the item pool"),
+        ("price", 1, "price / ITEM_COST"),
+        ("frozen", 1, "1 if frozen in the shop"),
+    ],
+}
+
 
 def observation_layout() -> dict[str, tuple[int, int]]:
     """Name -> (start, end) index ranges in the observation vector."""

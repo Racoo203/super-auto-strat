@@ -158,6 +158,19 @@ def test_observation_layout_covers_the_vector():
     assert max(end for _, end in observation_layout().values()) == OBS_SIZE
 
 
+def test_observation_fields_add_up_to_the_block_sizes():
+    from sap.env.observation import ITEM_BLOCK, N_GLOBAL, OBS_FIELDS, PET_BLOCK
+
+    widths = {block: sum(w for _, w, _ in fields) for block, fields in OBS_FIELDS.items()}
+    assert widths == {"globals": N_GLOBAL, "pet": PET_BLOCK, "item": ITEM_BLOCK}
+
+
+def test_legality_rules_cover_every_action_kind():
+    from sap.env.masking import LEGALITY_RULES
+
+    assert set(LEGALITY_RULES) == {kind for kind, _, _ in ACTIONS}
+
+
 def test_linked_reward_pets_are_flagged_in_the_observation():
     from sap.env.observation import PET_BLOCK, observation_layout
 
