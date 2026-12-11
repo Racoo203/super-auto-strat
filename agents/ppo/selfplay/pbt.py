@@ -75,6 +75,8 @@ def validate(cfg: ExperimentConfig) -> None:
         raise ValueError(f"selfplay.n_policies={cfg.selfplay.n_policies} but PBT trains pbt.population"
                          f"{' + 1 exploiter' if pbt.exploiter else ''} = {n_members(pbt)} policies; "
                          "leave n_policies at 1 or set it to that")
+    if cfg.run.n_envs < n_members(pbt):
+        raise ValueError(f"run.n_envs={cfg.run.n_envs} gives fewer seats than PBT's {n_members(pbt)} policies")
     if pbt.interval < 1:
         raise ValueError(f"pbt.interval must be >= 1, not {pbt.interval}")
     if not 0 < pbt.truncation <= 0.5:
