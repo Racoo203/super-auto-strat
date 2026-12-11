@@ -6,7 +6,8 @@ Rollouts (written by train.py when cfg.run.log_rollouts_every > 0):
     data = load_rollouts("runs/baseline")  # every file stacked along a leading "rollout" axis
 
     keys: obs (R, T, N, obs_size) float16, masks (R, T, N, n_actions) bool, actions, log_probs,
-    values, rewards, dones (R, T, N), seat_policy (R, N), update (R,)
+    values, rewards, dones (R, T, N), seat_policy (R, N), update (R,); gammas (R, T, N), the
+    per-step discount compute_gae used (only when every file has it: older files lack it)
 
   Row t of column n is what seat n saw (obs, mask), did (action, log pi_old, V_old) and got back
   (reward, done) at step t, the buffer.py convention. A column is one seat's trajectory, so an
@@ -43,6 +44,7 @@ from sap.serialize import team_to_dict
 from ..experiments import _git_commit
 
 ROLLOUT_KEYS = ("obs", "masks", "actions", "log_probs", "values", "rewards", "dones")
+OPTIONAL_ROLLOUT_KEYS = ("gammas",)  # missing in files written before gamma_mode existed
 PET_KEYS = ("name", "attack", "health", "level", "perk", "tier")
 
 
@@ -59,6 +61,7 @@ def save_rollout(buffer, seat_policy, path: str | Path, **meta) -> Path:
         "values": buffer.values.detach().cpu().numpy().astype(np.float32),
         "rewards": buffer.rewards.detach().cpu().numpy().astype(np.float32),
         "dones": buffer.dones.detach().cpu().numpy().astype(bool),
+        "gammas": buffer.gammas.detach().cpu().numpy().astype(np.float32),
         "seat_policy": np.asarray(seat_policy, dtype=np.int16),
     }
     meta = {"obs_size": int(buffer.obs.shape[-1]), "n_actions": int(buffer.masks.shape[-1]),
@@ -95,6 +98,9 @@ def load_rollouts(run_dir: str | Path, max_files: int | None = None) -> dict:
     first = rolls[0]["meta"]
     rolls = [r for r in rolls if (r["meta"]["obs_size"], r["meta"]["n_actions"]) == (first["obs_size"], first["n_actions"])]
     out = {k: np.stack([r[k] for r in rolls]) for k in (*ROLLOUT_KEYS, "seat_policy")}
+    for k in OPTIONAL_ROLLOUT_KEYS:
+        if all(k in r for r in rolls):
+            out[k] = np.stack([r[k] for r in rolls])
     out["update"] = np.array([r["meta"].get("update", -1) for r in rolls])
     out["meta"] = first
     return out

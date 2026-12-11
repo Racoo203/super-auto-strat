@@ -15,7 +15,8 @@ Opponents (cfg.selfplay.opponent):
               The first update fights random teams while the pool fills up.
 
 Per update it logs (TensorBoard + metrics.jsonl, see experiments.py):
-    train/*   episodes finished this update: ret, length, win_rate, wins, losses, lives, rounds
+    train/*   episodes finished this update: ret, length, win_rate, wins, losses, lives, rounds;
+              rounds ended this update: shop_actions_per_round{,_p90,_max}, forced_end_turn_rate
     loss/*    policy, value, entropy, approx_kl, clip_frac, explained_var
     ghosts/*  self-play: pool size, share of battles fought against random teams, PFSP sampling entropy
     perf/sps  environment steps per second
@@ -72,7 +73,7 @@ from .selfplay.pfsp import PFSP_FILE, WinRateTable, pfsp_entropy
 from .selfplay.pool import (
     harvest, import_ghosts, make_pool, opponent_sources, push_opponents, random_opponent_fraction,
 )
-from .core.tracking import EpisodeTracker, summarize_episodes
+from .core.tracking import EpisodeTracker, summarize_episodes, summarize_rounds
 
 
 # The eval metric reported to Optuna (the trial value) and used to pick best.pt: objective_for(cfg).
@@ -285,18 +286,19 @@ def train(
         try:
             for update in range(start_update, cfg.run.n_updates):
                 t0 = time.time()
-                obs, mask, last_value = collect_rollout(envs, policies, buffer, obs, mask, device, tracker)
+                obs, mask, last_value = collect_rollout(envs, policies, buffer, obs, mask, device, tracker,
+                                                         gamma=cfg.ppo.gamma, gamma_mode=cfg.ppo.gamma_mode)
                 if cfg.run.log_rollouts_every and update % cfg.run.log_rollouts_every == 0:
                     from .analysis.datasets import save_rollout  # lazy: keeps `python -m agents.ppo.datasets` clean
                     save_rollout(buffer, policies.seat_policy, run.dir / "rollouts" / f"update_{update:04d}.npz",
                                  update=update, run=run.name)
-                episodes, battles = tracker.pop(), tracker.pop_battles()
+                episodes, battles, rounds = tracker.pop(), tracker.pop_battles(), tracker.pop_rounds()
                 if selfplay:  # this rollout's teams become the next rollout's opponents
                     win_rates.update_battles(battles, policies.seat_policy)  # before the push: PFSP uses them
                     harvest(envs, policies.seat_policy, pool, pool_rng)
                     push_opponents(envs, policies.seat_policy, pool, cfg.selfplay, win_rates)
                 buffer.advantages, buffer.returns = compute_gae(
-                    buffer.rewards, buffer.values, buffer.dones, last_value, cfg.ppo.gamma, cfg.ppo.gae_lambda
+                    buffer.rewards, buffer.values, buffer.dones, last_value, buffer.gammas, cfg.ppo.gae_lambda
                 )
 
                 metrics: dict[str, float] = {}
@@ -307,6 +309,9 @@ def train(
                     metrics.update({k.replace("loss/", f"loss/{pre}", 1): v for k, v in losses.items()})
                     mine = [e for e in episodes if policies.seat_policy[e.env] == p]
                     metrics.update(summarize_episodes(mine, prefix=f"train/{pre}"))
+                    my_rounds = [r for r in rounds if policies.seat_policy[r.env] == p]
+                    metrics.update(summarize_rounds([r.shop_actions for r in my_rounds],
+                                                    [r.forced for r in my_rounds], prefix=f"train/{pre}"))
                 done = update
                 metrics["perf/sps"] = cfg.batch_size / (time.time() - t0)
                 if selfplay:

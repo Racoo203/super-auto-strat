@@ -30,32 +30,30 @@ PRs 9 and 10 can run alongside 6–8 if you want two streams.
 | 19 | `train/masked-dqn-baseline` (optional) | 13 | New training mode |
 | 20 | `train/expert-iteration` (later) | 14, 18 | New training mode |
 | 21 | `docs/system-explorer` | none (rebase after 13 or 11 merge; its drift check will flag what changed) | No |
+| 13 | `env/round-discount` | none | No, but returns change: don't compare runs across it |
+| 14 | `eval/turn-search-bot` | none | No |
+| 15 | `train/vanilla-pg-baseline` | 13 | No |
+| 16 | `analysis/capacity-diagnostics` | 13 | No |
+| 17 | `arch/entity-encoder` | 16 | New arch only; `mlp` checkpoints still load |
+| 18 | `train/bc-pretrain` | 14 | No |
+| 19 | `train/masked-dqn-baseline` (optional) | 13 | New training mode |
+| 20 | `train/expert-iteration` (later) | 14, 18 | New training mode |
+| 21 | `docs/system-explorer` | none (rebase after 13 or 11 merge; its drift check will flag what changed) | No |
 
 ## Checklist
 
-Status checked 2026-12-11 against local `main` at `cde349b` (merge commits #1 to #11).
-
-- [x] 1. `docs/state-pages` (merged, #1)
-- [x] 2. `engine/version-stamp` (merged, #2)
-- [x] 3. `engine/parity-reference` (merged, #3)
-- [x] 4. `engine/turtle-fidelity` (merged, #4)
-- [x] 5. `engine/level-up-choice` (merged, #5)
-- [x] 6. `eval/scripted-bots` (merged, #6)
-- [x] 7. `eval/benchmark-objective` (merged, #7)
-- [x] 8. `eval/ratings-league` (merged, #8)
-- [x] 9. `config/omegaconf-yaml` (merged, #9)
-- [x] 10. `refactor/package-layout` (merged, #10)
-- [x] 11. `selfplay/pfsp` (merged, #11)
-- [ ] 12. `train/pbt` (pending)
-- [ ] 13. `env/round-discount` (pending, do this before any new long training run)
-- [ ] 14. `eval/turn-search-bot` (pending)
-- [ ] 15. `train/vanilla-pg-baseline` (pending)
-- [ ] 16. `analysis/capacity-diagnostics` (pending)
-- [ ] 17. `arch/entity-encoder` (pending)
-- [ ] 18. `train/bc-pretrain` (pending)
-- [ ] 19. `train/masked-dqn-baseline` (optional, pending)
-- [ ] 20. `train/expert-iteration` (later, pending)
-- [ ] 21. `docs/system-explorer` (pending, can start now)
+- [x] 1. `docs/state-pages`
+- [x] 2. `engine/version-stamp`
+- [x] 3. `engine/parity-reference`
+- [x] 4. `engine/turtle-fidelity`
+- [x] 5. `engine/level-up-choice` (optional)
+- [x] 6. `eval/scripted-bots`
+- [x] 7. `eval/benchmark-objective`
+- [x] 8. `eval/ratings-league`
+- [x] 9. `config/omegaconf-yaml`
+- [x] 10. `refactor/package-layout`
+- [x] 11. `selfplay/pfsp`
+- [ ] 12. `train/pbt`
 
 ## Definition of done (every PR)
 
