@@ -25,7 +25,8 @@ from sap.ghosts import PFSP_PRIOR, RANDOM_SOURCE, ROUND_BUCKETS, GhostPool, pfsp
 from ..config import SelfPlayConfig
 from .pool import opponent_sources
 
-OUTCOME_SCORE = {"win": 1.0, "draw": 0.5, "loss": 0.0}
+PFSP_FILE = "pfsp.json"  # the table's file in a run's ghosts/ directory
+OUTCOME_SCORE ={"win": 1.0, "draw": 0.5, "loss": 0.0}
 LIVE_GROUPS = ("recent", "history")  # where policies' own ghosts live; frozen imports are all one source
 
 

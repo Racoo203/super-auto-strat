@@ -57,15 +57,19 @@ def opponent_sources(policy: int, n_policies: int, opponents: str) -> set[int] |
     raise ValueError(f"opponents must be 'others' or 'all', not {opponents!r}")
 
 
-def push_opponents(envs, seat_policy: np.ndarray, pool: GhostPool, sp: SelfPlayConfig) -> None:
+def push_opponents(envs, seat_policy: np.ndarray, pool: GhostPool, sp: SelfPlayConfig, table=None) -> None:
     """Give every seat a GhostOpponent over the current pool (falls back to random teams while
-    the pool has nothing for a round)."""
+    the pool has nothing for a round). With sp.sampling="pfsp", each seat also gets its policy's
+    win rates from `table` (a pfsp.WinRateTable; None = no battles seen yet, the prior everywhere)."""
     n_policies = int(seat_policy.max()) + 1
+    rates = {p: table.rates_for(p) if table is not None else {} for p in range(n_policies)}
     fns = [
         GhostOpponent(
             pool, opponent_sources(int(p), n_policies, sp.opponents),
             history_prob=sp.ghost_history_prob, random_prob=sp.random_opponent_prob,
             frozen_prob=sp.ghost_frozen_prob if pool.count("frozen") else 0.0,
+            sampling=sp.sampling, win_rates=rates[int(p)] if sp.sampling == "pfsp" else None,
+            pfsp_power=sp.pfsp_power,
         )
         for p in seat_policy
     ]
