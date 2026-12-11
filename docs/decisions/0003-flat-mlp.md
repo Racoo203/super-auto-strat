@@ -5,7 +5,7 @@ Status: Accepted
 ## Context
 
 The policy needs a state encoding and a network that PPO can train from scratch on one GPU. The
-action space is a fixed `Discrete` table with a legality mask (`sap/env/sap_env.py:65`,
+action space is a fixed `Discrete` table with a legality mask (`sap/env/sap_env.py:67`,
 `sap/env/masking.py:70`). The game state is small and bounded: a few globals, `TEAM_SIZE` team
 slots, and fixed numbers of shop pet and item slots.
 

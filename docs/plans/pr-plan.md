@@ -3,7 +3,7 @@
 Source: the audit "Super Auto Strat: pipeline audit and next steps" (2026-12-09, repo at commit `f347456`).
 Doc: https://claude.ai/artifact/XAYQ7fh9ULsCEz4weKYv5S
 
-Twelve PRs, one branch each, in dependency order. Branch each one from an up-to-date `main`.
+PRs 1–12 come from the audit; PRs 13–20 come from the architecture and baselines research (2026-12-11, see the section at the end). One branch each, in dependency order. Branch each one from an up-to-date `main`.
 PR 1 can start now. PRs 2–4 fix the engine and must merge before any new training run.
 PRs 9 and 10 can run alongside 6–8 if you want two streams.
 
@@ -21,21 +21,41 @@ PRs 9 and 10 can run alongside 6–8 if you want two streams.
 | 10 | `refactor/package-layout` | 9, and nothing else open | Import paths only |
 | 11 | `selfplay/pfsp` | 10 | No |
 | 12 | `train/pbt` | 8, 9, 11 | New training mode |
+| 13 | `env/round-discount` | none | No, but returns change: don't compare runs across it |
+| 14 | `eval/turn-search-bot` | none | No |
+| 15 | `train/vanilla-pg-baseline` | 13 | No |
+| 16 | `analysis/capacity-diagnostics` | 13 | No |
+| 17 | `arch/entity-encoder` | 16 | New arch only; `mlp` checkpoints still load |
+| 18 | `train/bc-pretrain` | 14 | No |
+| 19 | `train/masked-dqn-baseline` (optional) | 13 | New training mode |
+| 20 | `train/expert-iteration` (later) | 14, 18 | New training mode |
+| 21 | `docs/system-explorer` | none (rebase after 13 or 11 merge; its drift check will flag what changed) | No |
 
 ## Checklist
 
-- [x] 1. `docs/state-pages`
-- [x] 2. `engine/version-stamp`
-- [x] 3. `engine/parity-reference`
-- [x] 4. `engine/turtle-fidelity`
-- [x] 5. `engine/level-up-choice` (optional)
-- [x] 6. `eval/scripted-bots`
-- [x] 7. `eval/benchmark-objective`
-- [x] 8. `eval/ratings-league`
-- [x] 9. `config/omegaconf-yaml`
-- [x] 10. `refactor/package-layout`
-- [x] 11. `selfplay/pfsp`
-- [ ] 12. `train/pbt`
+Status checked 2026-12-11 against local `main` at `cde349b` (merge commits #1 to #11).
+
+- [x] 1. `docs/state-pages` (merged, #1)
+- [x] 2. `engine/version-stamp` (merged, #2)
+- [x] 3. `engine/parity-reference` (merged, #3)
+- [x] 4. `engine/turtle-fidelity` (merged, #4)
+- [x] 5. `engine/level-up-choice` (merged, #5)
+- [x] 6. `eval/scripted-bots` (merged, #6)
+- [x] 7. `eval/benchmark-objective` (merged, #7)
+- [x] 8. `eval/ratings-league` (merged, #8)
+- [x] 9. `config/omegaconf-yaml` (merged, #9)
+- [x] 10. `refactor/package-layout` (merged, #10)
+- [x] 11. `selfplay/pfsp` (merged, #11)
+- [ ] 12. `train/pbt` (pending)
+- [x] 13. `env/round-discount` (branch pushed, PR pending)
+- [ ] 14. `eval/turn-search-bot` (pending)
+- [ ] 15. `train/vanilla-pg-baseline` (pending)
+- [ ] 16. `analysis/capacity-diagnostics` (pending)
+- [ ] 17. `arch/entity-encoder` (pending)
+- [ ] 18. `train/bc-pretrain` (pending)
+- [ ] 19. `train/masked-dqn-baseline` (optional, pending)
+- [ ] 20. `train/expert-iteration` (later, pending)
+- [ ] 21. `docs/system-explorer` (pending, can start now)
 
 ## Definition of done (every PR)
 
@@ -204,4 +224,142 @@ Add population-based training (Jaderberg et al. 2017) on top of the existing mul
 5. Checkpoints and resume must restore every member's genes and lineage.
 6. Config via configs/pbt/pbt-4.yaml. Tests for the exploit/explore step on tiny models, and resume.
 Document in docs/training.md and add decision record 0004-pbt.
+```
+
+---
+
+# Research round 2 (2026-12-11): architectures, algorithms, baselines
+
+Context checked in code at `6c3ca1b`: `Discrete(132)` actions with masking (`sap/env/actions.py`), a 1,176-float observation (`sap/env/observation.py`), an MLP of (2048, 1024, 512) = about 5.1M parameters (`agents/ppo/config.py:45`), `gamma=0.99` applied **per shop action** (`agents/ppo/core/advantages.py`), reward only at `end_turn` (`sap/env/sap_env.py`), `max_shop_actions=50`.
+
+Measured on 200 seeded games per policy (engine at `6c3ca1b`, random-team opponents): shop actions per round, greedy bot mean 4.0 / p99 8 / max 10; stacker mean 4.6 / max 7; uniformly random legal actions mean 10.3 / p90 22 / p99 38 / max 49, cap hit in 0.17% of rounds.
+
+What was considered and **not** added as a PR:
+- Wolpertinger (Dulac-Arnold 2015), DGRL (2026, up to 10^20 actions), MAN (2022, factorised sub-actions), binarisation / H-value reductions: all built for action spaces of 10^4 or more, or for spaces with a metric or independent factors. Ours is 132 masked actions; a softmax over 132 is cheap and exact. The combinatorial part (a whole turn's plan) is already broken into sequential atomic actions, which is what these papers' sequential-decomposition variants do. Revisit only if PR 5-style changes push the action count past a few thousand.
+- LSTM / recurrent policy: the agent's information state is fully in the observation (team, shop, gold, round, lives, wins, actions used; the mask carries the undo rule). Opponents are sampled independently each round and are never seen before the battle, so memory has nothing to remember. Revisit only if the observation drops something (e.g. last opponent) on purpose.
+- Tabular n-step SARSA: state space far too large. Its function-approximation form is DQN, which is PR 19.
+- Off-the-shelf pretrained SAP agents (e.g. andreped/super-ml-pets, sapai-based): different engine, observation and action layout, so weights don't transfer. Our "pretraining" is behaviour cloning from our own bots (PR 18).
+- Jev (TypeSafe AI, limited early access since 2026-09): a proprietary, closed-weights classifier API that answers multiple-choice questions about a given state with calibrated probabilities (70–500 ms a call). It isn't a game agent and can't be fine-tuned or trained by RL, and it has no Super Auto Pets knowledge. As a zero-shot policy it would cost one API call per shop action (about 75 a game, so 1–2 h and paid usage per 200-game evaluation) for a player that will likely sit near the greedy bot at best. Not worth a PR. If a zero-shot 'general model' reference is ever wanted, an LLM baseline in the league is the more informative version. Source: https://en.wikipedia.org/wiki/Jev_(AI_model)
+- Full MCTS / AlphaZero over whole games: the shop is stochastic and the opponent hidden, so it would need determinised or stochastic-MuZero search. Too heavy for now; PR 14 (one-turn search) gets most of the value, and PR 20 builds on it.
+
+## 13. Per-round discounting and action-cap metrics — `env/round-discount`
+
+Depends on: nothing. Do this before any new long run.
+
+```text
+In this repo, PPO discounts per env step (gamma=0.99 in agents/ppo/config.py PPOParams; agents/ppo/core/advantages.py compute_gae), but reward only arrives at end_turn (sap/env/sap_env.py _end_turn). So each extra shop action shrinks every future reward by 0.99, and when the expected return is negative the policy gains by burning free actions (move/freeze) until max_shop_actions forces the turn. Discount per round instead.
+1. SapEnv.step: add info["round_end"] = True on any step that ran _end_turn (voluntary or forced).
+2. Rollout buffer (agents/ppo/core/buffer.py, rollout.py): store a per-step discount gamma_t = gamma if the step ended a round else 1.0 (gamma_mode="round"), or gamma everywhere (gamma_mode="step", today's behaviour). compute_gae takes a (T, N) gamma tensor; keep the scalar call working. lambda stays per step.
+3. PPOParams.gamma_mode: "round" | "step", default "round"; gamma default 0.97 per round in round mode. Record it in the checkpoint config; old checkpoints load as "step".
+4. Log train/shop_actions_per_round (mean, p90, max) and train/forced_end_turn_rate per update, and the same under eval/.
+5. EnvConfig.max_shop_actions default 30 (was 50). Keep it configurable.
+6. Tests: compute_gae with a per-step gamma tensor equals the scalar version when all entries are equal, and matches a hand-computed case where gamma only applies at round ends.
+Update docs/architecture.md (episode section), docs/metrics.md and add docs/decisions/0005-round-discount.md.
+```
+
+## 14. One-turn search bot — `eval/turn-search-bot`
+
+Depends on: nothing (uses agents/baselines from PR 6).
+
+```text
+Add a search-based scripted player to agents/baselines/: 'search'. At each shop phase it plans the whole turn, then plays the plan.
+1. Copy the Game (deep copy or sap/serialize), and run a beam search (width B, default 16, depth up to 12 actions) over legal shop actions from sap/env/masking.py, never expanding reroll (stochastic) except as a final 'reroll then greedy' leaf. Deduplicate end states by team contents.
+2. Score each candidate end team by simulating battles against K ghosts (default 32) drawn from a GhostPool (--ghosts path, e.g. benchmarks/bench-v1.jsonl filtered to the current round +-1), using sap.battle; score = mean outcome. Fixed seeds so results are reproducible.
+3. Bot.act plays the best plan's next action; replan at the start of each round and after a reroll.
+4. CLI: python -m agents.baselines.play --bot search --beam 16 --ghosts benchmarks/bench-v1.jsonl, and add it to the league (agents/ppo/league.py) as bot:search.
+5. Report actions/sec; keep a --budget-ms per turn.
+6. Tests: only legal actions over 10 seeded games; with K ghosts all equal to one fixed team, it picks a team that beats it when one exists in a tiny hand-built shop.
+Document in docs/training.md and docs/metrics.md. This is the strongest non-learning reference and the teacher for PRs 18 and 20.
+```
+
+## 15. Vanilla policy-gradient baseline — `train/vanilla-pg-baseline`
+
+Depends on: 13.
+
+```text
+Add REINFORCE-with-baseline (and A2C) as configurations of the existing trainer, so PPO's extra machinery has to justify itself.
+1. PPOParams.algo: "ppo" (default) | "reinforce" | "a2c". reinforce: gae_lambda=1 (Monte-Carlo returns), n_epochs=1, one minibatch = whole batch, no ratio clipping (loss = -logp * A), value head still trained as the baseline. a2c: same but with the configured gae_lambda.
+2. Implement in agents/ppo/core/losses.py as a branch of the loss, not a new trainer. Log the algo into checkpoints and Optuna attrs.
+3. configs/experiments/reinforce.yaml and a2c.yaml, matched to the PPO baseline's env steps and seeds.
+4. Test: with algo=reinforce, one update's policy loss equals -mean(logp * normalised MC advantage) on a tiny fixed rollout.
+Report the comparison as benchmark win rate and league rating vs env steps, 3 seeds each, in docs/training.md.
+```
+
+## 16. Network-capacity diagnostics and size sweep — `analysis/capacity-diagnostics`
+
+Depends on: 13.
+
+```text
+Add the measurements that tell whether the policy network is too small or too big, then a sweep.
+1. Log every eval in agents/ppo/train.py: value explained variance (1 - Var(returns - V)/Var(returns)), dormant-neuron fraction per layer (Sokar et al. 2023: share of units whose mean |activation| / layer mean < 0.025 on the latest batch), effective rank of the last hidden layer (srank, delta=0.01), policy entropy, approx KL and clip fraction (if not already), grad norm before clipping, and param count. Keys: diag/*.
+2. RunConfig.arch "simba": residual MLP blocks with LayerNorm and running observation normalisation (SimBa, Lee et al. 2024/ICLR 2025), sizes from run.hidden. Optional separate value network: run.shared_trunk: bool (default true).
+3. configs/sweeps/capacity.yaml: mlp (256,256), (512,512), (1024,512), (2048,1024,512) and simba width 256/512 x 2/4 blocks; same env steps, 3 seeds. A script scripts/capacity_report.py that plots benchmark win rate vs params and vs wall-clock, and the diag/* curves.
+4. Tests for the diagnostics on a toy network with known dead units.
+Document in docs/metrics.md how to read them: too small = explained variance and benchmark win rate both plateau low and rise with width; too big / losing plasticity = dormant fraction and falling srank grow over training while win rate stalls, and smaller or SimBa nets match it at less cost.
+```
+
+## 17. Entity encoder — `arch/entity-encoder`
+
+Depends on: 16.
+
+```text
+Add RunConfig.arch "entity": treat the observation as a set of entities instead of one flat vector.
+1. Split the observation with sap/env/observation.py observation_layout() into globals, 5 team pet blocks, 7 shop pet blocks, 6 item blocks. Embed each block with a shared per-type MLP (team and shop pets share one, with a learned slot-position and team/shop type embedding), then 2 transformer encoder layers (d=128, 4 heads) over the 18 entities plus a globals token.
+2. Action logits built from entity embeddings (pointer-style): buy_pet(s,t) from [shop_s; team_t] pairs, sell(t) from team_t, move/combine(a,b) from pairs, freeze from the slot, reroll/end_turn from the pooled state. Map back to the 132-way ACTIONS order and apply the existing mask.
+3. Value head on the pooled embedding. Registered in network.ARCHS; mlp stays the default.
+4. Tests: output shapes, mask respected, and permutation equivariance of team-slot logits on a toy input.
+Compare against the best size from PR 16 at equal env steps (3 seeds). Add docs/decisions/0006-entity-encoder.md (supersedes 0003-flat-mlp if it wins).
+```
+
+## 18. Behaviour-cloning warm start — `train/bc-pretrain`
+
+Depends on: 14.
+
+```text
+Let agents/ppo/analysis/distill.py use a scripted bot as the teacher, so PPO can start from a policy that already plays sensibly.
+1. --teacher bot:greedy | bot:search (agents/baselines): the target is the bot's action (cross-entropy on the masked logits), value target = Monte-Carlo return of the teacher's games. Keep DAgger (beta decay) so the student sees its own states, the bot labels them.
+2. Then fine-tune with PPO via run.init_from (already supported). Add a KL-to-teacher penalty option for the first N updates (ppo.bc_kl_coef, decays to 0) so PPO doesn't wash the warm start out at once.
+3. Tests: bot-teacher labels are legal under the mask; a tiny student reaches >95% agreement with greedy on a fixed state set.
+Compare to PPO from scratch: env steps to reach the greedy bot's benchmark win rate, 3 seeds. Document in docs/training.md.
+```
+
+## 19. Masked DQN baseline (optional) — `train/masked-dqn-baseline`
+
+Depends on: 13.
+
+```text
+Add an off-policy value-based baseline: n-step double DQN with dueling heads and illegal-action masking (target max taken over legal next actions only), per-round discount as in PR 13, prioritised replay optional. agents/dqn/ with its own train loop but the same env, ghost opponents, evaluation and benchmark objective as PPO, so league ratings are comparable. Config configs/experiments/dqn.yaml. Tests for the masked target and n-step return. This is the deep form of n-step SARSA/Q-learning; run it only if PR 15 shows the on-policy family stalling.
+```
+
+## 20. Expert iteration (later) — `train/expert-iteration`
+
+Depends on: 14, 18.
+
+```text
+AlphaZero-style loop without a full game tree: the one-turn search bot (PR 14) uses the current policy as its action prior and the value head to score leaves alongside battle rollouts; the policy is trained to imitate the search's chosen actions (cross-entropy) and the value head on game outcomes; repeat. Reuse distill.py's training loop with the search as teacher. Log search-vs-raw-policy win rate each iteration; stop when it closes. Start only once PR 14's bot clearly beats PPO in the league.
+```
+
+Sources: Wolpertinger https://arxiv.org/abs/1512.07679 · DGRL https://arxiv.org/html/2602.08616v1 · MAN https://arxiv.org/abs/2209.09329 · Huge-action-space reduction https://arxiv.org/pdf/2012.10200 · SimBa https://arxiv.org/abs/2410.09754 · super-ml-pets https://github.com/andreped/super-ml-pets
+
+## 21. Visual system documentation — `docs/system-explorer`
+
+Depends on: nothing. Can start now; its generator and CI check keep it current as PRs 11–20 land.
+
+```text
+Add one self-contained HTML page that shows how the whole system fits together and how each part works: docs/system/index.html. The Markdown docs stay the reference; this page is the map that links into them. It must not drift from the code, so the facts in it are generated, not hand-written.
+
+1. Generator: scripts/build_system_docs.py writes docs/system/data.json from the code itself: the action table (sap/env/actions.py ACTIONS with describe_action labels, grouped by kind, with counts), the observation layout (sap/env/observation.py observation_layout() plus the per-block fields and sizes), every config key with default and comment (agents/ppo/config.py dataclasses, grouped run/ppo/selfplay/eval/env), the metric keys (from docs/metrics.md tables), ENGINE_VERSION and fingerprint (sap/version.py), the package tree of sap/ and agents/ with each module's first docstring line, and the git commit. The HTML loads data.json inlined at build time (one file, opens from disk with no server).
+2. Page sections, each with a diagram plus short prose and links to the matching docs/*.md and source files (GitHub links pinned to the commit):
+   a. System map: engine (sap/) -> env (sap/env) -> rollout/PPO (agents/ppo/core) -> self-play and ghost pool (agents/ppo/selfplay, sap/ghosts.py) -> evaluation, benchmark, league (agents/ppo/evaluation) -> tuning/PBT and the server (compose.yaml, Makefile). Clicking a box scrolls to its section.
+   b. One game, step by step: an animated or steppable timeline of a round: shop actions (mask, counter vs max_shop_actions), end_turn or forced end, opponent picked (ghost / random / benchmark), battle, reward, next round, game end (lives / WIN_TARGET / max_rounds). Show where rewards and discounting apply.
+   c. Action space explorer: the 132 actions as a grid by kind; hovering shows the label and legality rule (sap/env/masking.py).
+   d. Observation explorer: the vector as a strip of blocks (globals, team, shop pets, items) with sizes; clicking a block lists its fields and scaling.
+   e. Training loop: rollout -> GAE -> PPO epochs -> eval -> checkpoint/best.pt -> ghosts added to the pool, with the config keys that control each arrow.
+   f. Self-play and evaluation: ghost pool sampling (uniform / PFSP when PR 11 is merged), the fixed benchmark, ratings league (Bradley-Terry anchored on greedy = 1000).
+   g. Config reference: searchable table from data.json with the precedence chain (dataclass defaults < defaults: files < experiment file < --from-trial < overrides).
+   h. Decisions: list of docs/decisions/*.md with one-line summaries.
+3. Diagrams: Mermaid, vendored as a pinned file under docs/system/vendor/ (no CDN, so the page works offline and doesn't change under us). Plain HTML/CSS/JS, no build step or framework. Readable in light and dark mode and printable.
+4. Drift check: `make system-docs` runs the generator; CI runs it and fails if docs/system/data.json differs from the committed one (same pattern as a lockfile check). Add a test that every source path the page links to exists.
+5. Link the page from README.md (top of the documentation table) and docs/architecture.md. Note in CLAUDE.md that changes to actions, observation, config or metrics must re-run `make system-docs`.
+Check every file:line reference you write. Open the page locally and click through every section before finishing.
 ```

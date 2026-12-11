@@ -53,6 +53,16 @@ def test_round_ends_after_max_shop_actions():
         assert "forced_end_turn" not in info
     *_, info = env.step(freezes[2])
     assert info["forced_end_turn"] and info["round"] == 2
+    assert info["round_end"] and info["round_shop_actions"] == 3
+
+
+def test_round_end_flag_on_voluntary_end_turn_only():
+    env = SapEnv()
+    env.reset(seed=0)
+    *_, info = env.step(ACTIONS.index(("freeze_pet", 0, None)))
+    assert "round_end" not in info
+    *_, info = env.step(ACTIONS.index(("end_turn", None, None)))
+    assert info["round_end"] and info["round_shop_actions"] == 1 and "forced_end_turn" not in info
 
 
 def assert_mask_matches_rules(env, mask):
