@@ -74,6 +74,97 @@ def test_round_bucket_labels():
     assert [round_bucket(r) for r in (0, 1, 4, 5, 8, 9, 40)] == ["r1-4", "r1-4", "r1-4", "r5-8", "r5-8", "r9+", "r9+"]
 
 
+# --- PFSP sampling ---------------------------------------------------------------
+def three_source_pool(per_source=(1, 4, 2)):
+    """Round-3 recent ghosts from sources 0, 1, 2 (different counts, so per-source weighting shows)."""
+    pool = GhostPool()
+    pool.add([ghost(3, s, "Ant") for s, n in enumerate(per_source) for _ in range(n)], random.Random(0))
+    return pool
+
+
+@pytest.mark.parametrize("power", [2.0, 1.0, 0.0])
+def test_pfsp_sample_frequencies_match_the_weights(power):
+    from sap.ghosts import pfsp_weight
+
+    pool, rates, n = three_source_pool(), {0: 0.2, 1: 0.5, 2: 0.9}, 20000
+    rng = random.Random(0)
+    counts = np.bincount([pool.sample(3, rng, sampling="pfsp", win_rates=rates, pfsp_power=power).source
+                          for _ in range(n)], minlength=3)
+    w = np.array([pfsp_weight(rates[s], power) for s in range(3)])
+    assert np.allclose(counts / n, w / w.sum(), atol=0.015)
+    if power == 2.0:
+        assert np.allclose(w / w.sum(), [0.64 / 0.9, 0.25 / 0.9, 0.01 / 0.9])
+
+
+def test_pfsp_unknown_source_uses_the_prior_and_zero_weights_fall_back_to_uniform():
+    from sap.ghosts import PFSP_PRIOR, pfsp_probs
+
+    assert pfsp_probs({0, 1}, {0: 0.0}, 1.0) == {0: 1.0 / (1.0 + 1 - PFSP_PRIOR), 1: 0.5 / 1.5}
+    assert pfsp_probs({0, 1}, {0: 1.0, 1: 1.0}, 2.0) == {0: 0.5, 1: 0.5}
+    assert pfsp_probs(set(), {}, 2.0) == {}
+    pool, rng = three_source_pool(), random.Random(0)
+    got = {pool.sample(3, rng, sampling="pfsp", win_rates={0: 1, 1: 1, 2: 1}).source for _ in range(200)}
+    assert got == {0, 1, 2}
+
+
+def _old_sample(pool, round, rng, sources=None, history_prob=0.0, frozen_prob=0.0):
+    """GhostPool.sample before PFSP, copied: uniform mode must keep drawing exactly the same ghosts."""
+    u = rng.random() if (history_prob > 0 or frozen_prob > 0) else 1.0
+    if u < frozen_prob:
+        order = ("frozen", "recent", "history")
+    elif u < frozen_prob + history_prob:
+        order = ("history", "recent", "frozen")
+    else:
+        order = ("recent", "history", "frozen")
+    for r in sorted((r for r in pool.rounds if r <= round), reverse=True):
+        for group in order:
+            found = pool.rounds[r].candidates(sources, group)
+            if found:
+                return rng.choice(found)
+    return None
+
+
+def test_uniform_sampling_is_unchanged():
+    pool = GhostPool(recent_per_round=3, history_per_round=4)
+    rng = random.Random(0)
+    pool.add([Ghost(Team("T", [Pet(f"P{i}", 1, 1)]), 1 + i % 4, i % 3) for i in range(40)], rng)
+    pool.add([ghost(2, IMPORTED_SOURCE, "Dog")], rng, frozen=True)
+    for kw in ({}, {"history_prob": 0.3, "frozen_prob": 0.2}, {"sources": {0, 2}, "history_prob": 0.5}):
+        a, b, c = random.Random(5), random.Random(5), random.Random(5)
+        old = [_old_sample(pool, r % 5, a, **kw) for r in range(200)]
+        assert [pool.sample(r % 5, b, **kw) for r in range(200)] == old
+        skewed = {0: 0.99, 1: 0.0, 2: 0.5}  # ignored in uniform mode
+        assert [pool.sample(r % 5, c, sampling="uniform", win_rates=skewed, **kw) for r in range(200)] == old
+
+
+def test_ghost_opponent_pfsp_uses_the_battle_rounds_bucket():
+    pool = three_source_pool()
+    # only source 2 is weak in round 1-4 (rate 0 there, 1 for the others); r5-8 says the opposite
+    rates = {"r1-4": {0: 1.0, 1: 1.0, 2: 0.0}, "r5-8": {0: 0.0, 1: 1.0, 2: 1.0}}
+    fn = GhostOpponent(pool, sampling="pfsp", win_rates=rates)
+    g = started_game()
+    g.round = 3
+    picks = set()
+    for _ in range(30):
+        fn(g)
+        picks.add(fn.last_source)
+    assert picks == {2}
+    with pytest.raises(ValueError, match="sampling"):
+        GhostOpponent(pool, sampling="prioritized")
+    with pytest.raises(ValueError, match="sampling"):
+        pool.sample(3, random.Random(0), sampling="nope")
+
+
+def test_ghost_opponent_pickled_before_pfsp_still_samples_uniformly():
+    pool = three_source_pool()
+    fn = GhostOpponent(pool)
+    state = {k: v for k, v in fn.__dict__.items() if k not in ("sampling", "win_rates", "pfsp_power")}
+    old = GhostOpponent.__new__(GhostOpponent)
+    old.__setstate__(state)
+    assert old.sampling == "uniform" and old.win_rates == {} and old.pfsp_power == 2.0
+    old(started_game())
+
+
 def test_pool_and_opponent_pickle():
     pool = GhostPool()
     pool.add([ghost(1, 0, "Ant", "Dog")], random.Random(0))

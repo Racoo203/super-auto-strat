@@ -13,6 +13,10 @@ Each round keeps three groups of ghosts:
     history  a uniform reservoir of everything pushed out of `recent` (a league of past policies)
     frozen   ghosts imported from another run (`add(..., frozen=True)`), never evicted
 
+Within the chosen group a ghost is drawn uniformly (sampling="uniform", the default) or, with
+sampling="pfsp" (prioritised fictitious self-play), by source: each source weighted by
+(1 - the player's win rate against it)^p, so a player meets the opponents it struggles with more.
+
 `save(path)` / `GhostPool.load(path)` write and read the pool as JSON lines (sap/serialize.py), so
 a run can resume with its opponents and a new run can start against an older run's teams.
 Saved headers carry the engine version and fingerprint (sap/version.py); `load` and
@@ -47,6 +51,37 @@ def round_bucket(round_: int) -> str:
         if hi is None or round_ <= hi:
             return label
     return ROUND_BUCKETS[-1][0]
+
+
+# --- prioritised fictitious self-play (PFSP) ---------------------------------------------------
+SAMPLING_MODES = ("uniform", "pfsp")
+PFSP_PRIOR = 0.5  # win rate assumed against a source with no battles yet
+
+
+def pfsp_weight(win_rate: float, power: float) -> float:
+    """(1 - win_rate)^power: opponents the player beats less often are drawn more often."""
+    return max(0.0, 1.0 - win_rate) ** power
+
+
+def pfsp_probs(sources, win_rates: dict[int, float], power: float) -> dict[int, float]:
+    """Chance of picking each source under PFSP (uniform if every weight is 0). {} if no sources."""
+    sources = sorted(set(sources))
+    if not sources:
+        return {}
+    w = [pfsp_weight(win_rates.get(s, PFSP_PRIOR), power) for s in sources]
+    total = sum(w)
+    if total <= 0:
+        return {s: 1.0 / len(sources) for s in sources}
+    return {s: x / total for s, x in zip(sources, w)}
+
+
+def _pfsp_choice(found: list["Ghost"], rng: random.Random, win_rates: dict[int, float], power: float) -> "Ghost":
+    by_source: dict[int, list[Ghost]] = {}
+    for g in found:
+        by_source.setdefault(g.source, []).append(g)
+    probs = pfsp_probs(by_source, win_rates, power)
+    source = rng.choices(list(probs), weights=list(probs.values()))[0]
+    return rng.choice(by_source[source])
 
 
 @dataclass
@@ -130,11 +165,21 @@ class GhostPool:
         sources: set[int] | None = None,
         history_prob: float = 0.0,
         frozen_prob: float = 0.0,
+        sampling: str = "uniform",
+        win_rates: dict[int, float] | None = None,
+        pfsp_power: float = 2.0,
     ) -> Ghost | None:
         """A ghost from `round` (else the nearest earlier round that has one), built by one of
         `sources` (None = anyone). With probability `frozen_prob` it comes from the frozen imports,
         else with probability `history_prob` from the older reservoir, else from the recent ones;
-        when the preferred group has no match the others are tried. None if nothing matches."""
+        when the preferred group has no match the others are tried. None if nothing matches.
+
+        sampling="uniform": every matching ghost of the chosen group is equally likely.
+        sampling="pfsp" (prioritised fictitious self-play): within the chosen group, pick a source
+        with weight pfsp_weight(win_rates[source], pfsp_power), then a ghost of that source
+        uniformly. `win_rates` maps source -> the player's win rate against it (missing: PFSP_PRIOR)."""
+        if sampling not in SAMPLING_MODES:
+            raise ValueError(f"sampling must be one of {SAMPLING_MODES}, not {sampling!r}")
         u = rng.random() if (history_prob > 0 or frozen_prob > 0) else 1.0
         if u < frozen_prob:
             order = ("frozen", "recent", "history")
@@ -147,6 +192,8 @@ class GhostPool:
             for group in order:
                 found = bucket.candidates(sources, group)
                 if found:
+                    if sampling == "pfsp":
+                        return _pfsp_choice(found, rng, win_rates or {}, pfsp_power)
                     return rng.choice(found)
         return None
 
@@ -236,6 +283,9 @@ class GhostOpponent:
     Uses the game's round and seeded rng, so a seeded game stays reproducible. Falls back to a
     random team (`game.make_opponent()`) with probability `random_prob`, or when no ghost matches.
     `last_source` is the source of the last opponent (RANDOM_SOURCE for a random team).
+
+    sampling="pfsp": `win_rates` maps a round bucket label (round_bucket) to {source: the player's
+    win rate against it}; the battle's round picks the bucket (see GhostPool.sample).
     """
 
     def __init__(
@@ -245,22 +295,37 @@ class GhostOpponent:
         history_prob: float = 0.0,
         random_prob: float = 0.0,
         frozen_prob: float = 0.0,
+        sampling: str = "uniform",
+        win_rates: dict[str, dict[int, float]] | None = None,
+        pfsp_power: float = 2.0,
     ):
+        if sampling not in SAMPLING_MODES:
+            raise ValueError(f"sampling must be one of {SAMPLING_MODES}, not {sampling!r}")
         self.pool = pool
         self.sources = None if sources is None else set(sources)
         self.history_prob = history_prob
         self.random_prob = random_prob
         self.frozen_prob = frozen_prob
+        self.sampling = sampling
+        self.win_rates = win_rates or {}
+        self.pfsp_power = pfsp_power
         self.last_source = RANDOM_SOURCE
 
-    def __setstate__(self, state):  # pickled before frozen_prob existed
+    def __setstate__(self, state):  # pickled before frozen_prob / PFSP existed
         self.__dict__.update(state)
         self.__dict__.setdefault("frozen_prob", 0.0)
+        self.__dict__.setdefault("sampling", "uniform")
+        self.__dict__.setdefault("win_rates", {})
+        self.__dict__.setdefault("pfsp_power", 2.0)
 
     def __call__(self, game) -> Team:
         ghost = None
         if not (self.random_prob and game.rng.random() < self.random_prob):
-            ghost = self.pool.sample(game.round, game.rng, self.sources, self.history_prob, self.frozen_prob)
+            pfsp = {}
+            if self.sampling == "pfsp":
+                pfsp = dict(sampling="pfsp", win_rates=self.win_rates.get(round_bucket(game.round), {}),
+                            pfsp_power=self.pfsp_power)
+            ghost = self.pool.sample(game.round, game.rng, self.sources, self.history_prob, self.frozen_prob, **pfsp)
         if ghost is None:
             self.last_source = RANDOM_SOURCE
             return game.make_opponent()
