@@ -56,21 +56,21 @@ from torch import nn
 from sap.ghosts import IMPORTED_SOURCE, GhostOpponent, GhostPool
 from sap.version import check_engine
 
-from .advantages import compute_gae
-from .buffer import RolloutBuffer
-from .checkpoints import load_weights, prune_checkpoints, save_checkpoint
+from .core.advantages import compute_gae
+from .core.buffer import RolloutBuffer
+from .core.checkpoints import load_weights, prune_checkpoints, save_checkpoint
 from .config import ExperimentConfig, PPOParams, get_device
-from .envs import make_vec_env
+from .core.envs import make_vec_env
 from .evaluate import evaluate, head_to_head, save_replays, summarize_records
 from .experiments import Run
-from .losses import entropy_bonus, ppo_clip_loss, value_loss
-from .network import ActorCritic, build_model
-from .policies import PolicySet, seat_policies
-from .rollout import collect_rollout
+from .core.losses import entropy_bonus, ppo_clip_loss, value_loss
+from .core.network import ActorCritic, build_model
+from .core.policies import PolicySet, seat_policies
+from .core.rollout import collect_rollout
 from .selfplay import (
     harvest, import_ghosts, make_pool, opponent_sources, push_opponents, random_opponent_fraction,
 )
-from .tracking import EpisodeTracker, summarize_episodes
+from .core.tracking import EpisodeTracker, summarize_episodes
 
 
 # The eval metric reported to Optuna (the trial value) and used to pick best.pt: objective_for(cfg).

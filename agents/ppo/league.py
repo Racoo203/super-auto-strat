@@ -175,7 +175,7 @@ class League:
 
                 self._models[pid] = make_bot(p.spec[4:])
             else:
-                from .checkpoints import load_checkpoint
+                from .core.checkpoints import load_checkpoint
 
                 if not Path(p.spec).exists():
                     raise FileNotFoundError(f"{pid}: checkpoint {p.spec} is gone")

@@ -40,7 +40,7 @@ class RunConfig:
     # --- parallel actors (the "for actor = 1..N" loop in the paper) ---
     n_envs: int = 8          # N: number of environments stepped in lockstep
     async_envs: bool = True  # True: one process per env (real parallelism). False: in-process.
-    # --- network (agents/ppo/network.py: build_model) ---
+    # --- network (agents/ppo/core/network.py: build_model) ---
     arch: str = "mlp"           # network.ARCHS key; "mlp" = ActorCritic
     hidden: tuple[int, ...] = (2048, 1024, 512)  # trunk layer sizes of ActorCritic
     init_from: str = ""         # checkpoint whose weights start every policy (fresh optimizer, update 0)

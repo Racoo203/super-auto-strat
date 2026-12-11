@@ -9,7 +9,7 @@ import torch
 
 from sap.version import check_engine, engine_stamp
 
-from .config import ExperimentConfig, get_device
+from ..config import ExperimentConfig, get_device
 from .network import ActorCritic, build_model
 
 

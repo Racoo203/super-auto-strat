@@ -24,7 +24,7 @@ from sap.env import SapEnv, describe_action
 from sap.env.render import render_policy
 from sap.ghosts import Ghost, GhostOpponent, GhostPool
 
-from .network import ActorCritic
+from .core.network import ActorCritic
 
 
 @dataclass

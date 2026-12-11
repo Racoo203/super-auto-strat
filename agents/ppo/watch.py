@@ -17,12 +17,12 @@ from pathlib import Path
 
 from sap.env import OBS_SIZE, ACTIONS, SapEnv
 
-from .checkpoints import load_checkpoint
+from .core.checkpoints import load_checkpoint
 from .config import get_device
 from sap.ghosts import GhostOpponent
 
 from .evaluate import EpisodeRecord, ghosts_from, play_episode
-from .network import ActorCritic
+from .core.network import ActorCritic
 from .replay import summarize
 
 

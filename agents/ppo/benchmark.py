@@ -62,7 +62,7 @@ def _load_contributor(spec: str):
         return make_bot(spec[4:])
     import torch
 
-    from .checkpoints import load_checkpoint
+    from .core.checkpoints import load_checkpoint
     from .watch import resolve_checkpoint
 
     path = resolve_checkpoint(spec)

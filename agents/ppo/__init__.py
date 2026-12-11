@@ -33,24 +33,24 @@ Reusing collected data:
   distill.py      teacher checkpoint -> new network          (python -m agents.ppo.distill)
 """
 
-from .advantages import compute_gae
-from .buffer import RolloutBuffer
-from .checkpoints import load_checkpoint, load_weights, prune_checkpoints, save_checkpoint
+from .core.advantages import compute_gae
+from .core.buffer import RolloutBuffer
+from .core.checkpoints import load_checkpoint, load_weights, prune_checkpoints, save_checkpoint
 from .config import (
     EnvConfig, EvalConfig, ExperimentConfig, PPOParams, RunConfig, SelfPlayConfig, get_device,
 )
-from .envs import make_vec_env
+from .core.envs import make_vec_env
 from .evaluate import (
     EpisodeRecord, Policy, evaluate, ghosts_from, head_to_head, load_replays, play_episode,
     save_replays,
 )
 from .experiments import Run, load_metrics, load_runs
-from .losses import entropy_bonus, ppo_clip_loss, value_loss
-from .network import ARCHS, ActorCritic, build_model
-from .policies import PolicySet, seat_policies
-from .rollout import collect_rollout
+from .core.losses import entropy_bonus, ppo_clip_loss, value_loss
+from .core.network import ARCHS, ActorCritic, build_model
+from .core.policies import PolicySet, seat_policies
+from .core.rollout import collect_rollout
 from .selfplay import harvest, make_pool, push_opponents
-from .tracking import EpisodeStats, EpisodeTracker
+from .core.tracking import EpisodeStats, EpisodeTracker
 from .train import TrainResult, ppo_update, train
 
 __all__ = [
