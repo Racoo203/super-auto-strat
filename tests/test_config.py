@@ -144,7 +144,7 @@ def test_an_old_run_dir_with_a_flat_config_json(tmp_path):
     import json
 
     from agents.ppo.experiments import check_resume_config, load_run_config
-    from agents.ppo.validate import run_objective
+    from agents.ppo.evaluation.validate import run_objective
 
     (tmp_path / "config.json").write_text(json.dumps({"lr": 1e-4, "benchmark": "b.jsonl", "eval_every": 3}))
     cfg = load_run_config(tmp_path)

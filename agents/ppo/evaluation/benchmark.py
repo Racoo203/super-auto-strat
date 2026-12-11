@@ -62,8 +62,8 @@ def _load_contributor(spec: str):
         return make_bot(spec[4:])
     import torch
 
-    from .core.checkpoints import load_checkpoint
-    from .watch import resolve_checkpoint
+    from ..core.checkpoints import load_checkpoint
+    from ..watch import resolve_checkpoint
 
     path = resolve_checkpoint(spec)
     check_engine(torch.load(path, map_location="cpu", weights_only=False), path)

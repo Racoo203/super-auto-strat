@@ -298,7 +298,7 @@ def test_search_space_yaml(tmp_path):
 # --- validate.py -----------------------------------------------------------------------------
 
 def test_validate_reruns_top_trials_with_seeds_and_resumes(tmp_path):
-    from agents.ppo.validate import validate
+    from agents.ppo.evaluation.validate import validate
 
     storage = tune_study(tmp_path, values=(0.6, 0.8, 0.7))
     base = tiny_cfg(tmp_path, n_updates=2, eval_every=1, checkpoint_every=0)
@@ -317,7 +317,7 @@ def test_validate_reruns_top_trials_with_seeds_and_resumes(tmp_path):
 
 
 def test_validate_main_takes_the_tune_config_updates_and_overrides(tmp_path, monkeypatch, capsys):
-    import agents.ppo.validate as val_mod
+    import agents.ppo.evaluation.validate as val_mod
 
     storage = tune_study(tmp_path, values=(0.6, 0.8))
     seen = []

@@ -40,7 +40,7 @@ from .config import (
     EnvConfig, EvalConfig, ExperimentConfig, PPOParams, RunConfig, SelfPlayConfig, get_device,
 )
 from .core.envs import make_vec_env
-from .evaluate import (
+from .evaluation.evaluate import (
     EpisodeRecord, Policy, evaluate, ghosts_from, head_to_head, load_replays, play_episode,
     save_replays,
 )

@@ -14,7 +14,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from .evaluate import EpisodeRecord, load_replays
+from .evaluation.evaluate import EpisodeRecord, load_replays
 
 
 def latest_replay(run_dir: str | Path) -> Path:

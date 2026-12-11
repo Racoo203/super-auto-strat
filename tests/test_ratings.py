@@ -1,4 +1,4 @@
-"""Bradley-Terry and TrueSkill ratings (agents/ppo/ratings.py) on synthetic data."""
+"""Bradley-Terry and TrueSkill ratings (agents/ppo/evaluation/ratings.py) on synthetic data."""
 
 import itertools
 import math
@@ -6,7 +6,7 @@ import random
 
 import pytest
 
-from agents.ppo.ratings import (
+from agents.ppo.evaluation.ratings import (
     MatchResult,
     RatingError,
     TrueSkill,

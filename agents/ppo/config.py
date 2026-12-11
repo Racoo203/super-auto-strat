@@ -90,12 +90,12 @@ class SelfPlayConfig:
 
 @dataclass
 class EvalConfig:
-    """Evaluation and the run's objective (agents/ppo/train.py, benchmark.py)."""
+    """Evaluation and the run's objective (agents/ppo/train.py, evaluation/benchmark.py)."""
     every: int = 25        # updates between evaluations (0 = never); also saves replays
     # games per evaluation, for each kind (vs random teams, vs the benchmark, with ghosts vs the
     # pool). 200: a game win rate over fewer games is too noisy to rank trials by.
     episodes: int = 200
-    # benchmark file (agents/ppo/benchmark.py, e.g. benchmarks/bench-v1.jsonl). Set: the objective
+    # benchmark file (agents/ppo/evaluation/benchmark.py, e.g. benchmarks/bench-v1.jsonl). Set: the objective
     # is eval/bench/win_rate (games won against it). Empty: the old eval/battle_win_rate vs random teams.
     benchmark: str = ""
     greedy: bool = False   # evaluate with argmax actions instead of sampling

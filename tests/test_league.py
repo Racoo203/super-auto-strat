@@ -1,14 +1,14 @@
-"""The ratings league (agents/ppo/league.py): registry, scheduling, engine checks, outputs."""
+"""The ratings league (agents/ppo/evaluation/league.py): registry, scheduling, engine checks, outputs."""
 
 import json
 import random
 
 import pytest
 
-pytest.importorskip("torch")  # the league plays games through agents.ppo.evaluate
+pytest.importorskip("torch")  # the league plays games through agents.ppo.evaluation.evaluate
 
-from agents.ppo.league import League, Player, game_outcome  # noqa: E402
-from agents.ppo.ratings import expected_score  # noqa: E402
+from agents.ppo.evaluation.league import League, Player, game_outcome  # noqa: E402
+from agents.ppo.evaluation.ratings import expected_score  # noqa: E402
 from sap.version import EngineMismatchError, engine_stamp  # noqa: E402
 
 
@@ -141,7 +141,7 @@ def test_real_pairing_between_bots_records_every_game_and_battle(tmp_path):
 def test_cli_add_play_and_ratings_write_both_csvs(tmp_path, capsys):
     import csv
 
-    from agents.ppo.league import main
+    from agents.ppo.evaluation.league import main
 
     d = str(tmp_path / "league")
     assert main(["--dir", d, "add", "bot:stacker", "bot:buy_one"]) == 0

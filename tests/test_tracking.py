@@ -187,7 +187,7 @@ def test_watch_against_another_policys_ghosts():
 
 
 def test_play_episode_accepts_a_scripted_policy_with_the_same_record_shape():
-    from agents.ppo.evaluate import Policy, policy_view
+    from agents.ppo.evaluation.evaluate import Policy, policy_view
 
     model = tiny_model()
 
@@ -211,18 +211,18 @@ def test_play_episode_accepts_a_scripted_policy_with_the_same_record_shape():
     assert all(s.probs == [(s.action, 1.0)] and s.value == 0.0 for s in scripted.steps)
 
 
-# --- the benchmark objective (agents/ppo/benchmark.py) -----------------------------------------
+# --- the benchmark objective (agents/ppo/evaluation/benchmark.py) ------------------------------
 
 @pytest.fixture(scope="module")
 def tiny_bench(tmp_path_factory):
-    from agents.ppo.benchmark import build_benchmark
+    from agents.ppo.evaluation.benchmark import build_benchmark
 
     out = tmp_path_factory.mktemp("bench") / "bench-test.jsonl"
     return build_benchmark(out, bots=("greedy", "buy_one"), games=2)
 
 
 def test_build_benchmark_records_engine_and_contents_and_never_overwrites(tiny_bench):
-    from agents.ppo.benchmark import build_benchmark, load_benchmark
+    from agents.ppo.evaluation.benchmark import build_benchmark, load_benchmark
     from sap.ghosts import GhostPool
     from sap.version import engine_stamp
 
@@ -241,7 +241,7 @@ def test_build_benchmark_records_engine_and_contents_and_never_overwrites(tiny_b
 
 
 def test_load_benchmark_refuses_plain_pools_and_other_engines_even_when_allowed(tiny_bench, tmp_path):
-    from agents.ppo.benchmark import load_benchmark
+    from agents.ppo.evaluation.benchmark import load_benchmark
     from sap.version import EngineMismatchError
 
     lines = tiny_bench.read_text(encoding="utf-8").splitlines()
@@ -262,8 +262,8 @@ def test_load_benchmark_refuses_plain_pools_and_other_engines_even_when_allowed(
 
 
 def test_round_bucket_win_rates_pool_battles_per_bucket():
-    from agents.ppo.benchmark import round_bucket_win_rates
-    from agents.ppo.evaluate import EpisodeRecord, StepRecord
+    from agents.ppo.evaluation.benchmark import round_bucket_win_rates
+    from agents.ppo.evaluation.evaluate import EpisodeRecord, StepRecord
 
     def step(rnd, outcome=None):
         return StepRecord(rnd, 0, "", [], 0.0, 0.0, battle={"outcome": outcome} if outcome else None)
@@ -301,7 +301,7 @@ def test_benchmark_is_the_objective_when_set(tiny_bench, tmp_path):
 
 
 def test_benchmark_eval_uses_the_same_games_whatever_the_run_seed(tiny_bench):
-    from agents.ppo.benchmark import evaluate_benchmark, load_benchmark
+    from agents.ppo.evaluation.benchmark import evaluate_benchmark, load_benchmark
 
     pool, _ = load_benchmark(tiny_bench)
     m1, r1 = evaluate_benchmark(tiny_model(), pool, 2)

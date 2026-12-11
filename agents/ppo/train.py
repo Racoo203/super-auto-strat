@@ -24,7 +24,7 @@ With several policies, policy 0 keeps the plain names and policy p logs train/p{
 Every cfg.eval.every updates it plays cfg.eval.episodes games on fixed seeds against random teams
 (eval/*: a sanity floor; self-play win rates drift toward 50% and say little) and saves them as
 runs/<run>/replays/update_XXXX.jsonl. With cfg.eval.benchmark set it also plays policy 0 against that
-fixed benchmark (agents/ppo/benchmark.py; eval/bench/*, replays/bench/update_XXXX.jsonl). It reports
+fixed benchmark (agents/ppo/evaluation/benchmark.py; eval/bench/*, replays/bench/update_XXXX.jsonl). It reports
 objective_for(cfg) to Optuna and saves checkpoints; best.pt follows the same metric:
     benchmark set   eval/bench/win_rate   games won against the benchmark ghosts
     no benchmark    eval/battle_win_rate  battles won vs random teams (the old objective, with a warning)
@@ -61,7 +61,7 @@ from .core.buffer import RolloutBuffer
 from .core.checkpoints import load_weights, prune_checkpoints, save_checkpoint
 from .config import ExperimentConfig, PPOParams, get_device
 from .core.envs import make_vec_env
-from .evaluate import evaluate, head_to_head, save_replays, summarize_records
+from .evaluation.evaluate import evaluate, head_to_head, save_replays, summarize_records
 from .experiments import Run
 from .core.losses import entropy_bonus, ppo_clip_loss, value_loss
 from .core.network import ActorCritic, build_model
@@ -204,7 +204,7 @@ def train(
     n_policies = cfg.selfplay.n_policies if selfplay else 1
 
     # lazy: keeps `python -m agents.ppo.benchmark` from being imported twice (agents/ppo/__init__ imports train)
-    from .benchmark import evaluate_benchmark, load_benchmark
+    from .evaluation.benchmark import evaluate_benchmark, load_benchmark
 
     objective = objective_for(cfg)
     bench_pool = bench_header = None

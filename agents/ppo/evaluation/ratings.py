@@ -2,7 +2,7 @@
 
 A result is one game: `MatchResult(player, opponent, outcome)`, where outcome is the player's
 score: 1 (won), 0.5 (draw), 0 (lost). Both models only use these scores; how a game is played
-(agents/ppo/league.py: a player against the opponent's ghosts) is up to the caller.
+(agents/ppo/evaluation/league.py: a player against the opponent's ghosts) is up to the caller.
 
 Bradley-Terry (`fit_bradley_terry`): P(A beats B) = 1 / (1 + 10^((r_B - r_A) / 400)), the Elo
 scale. A draw counts as half a win and half a loss. Ratings are only defined up to a shift, so
