@@ -119,8 +119,9 @@ env runs the battle and returns the reward.
 | Actions | `Discrete(132)`: buy pet (into a free slot or stacked onto a team pet), buy item (onto a team pet), sell, combine, move, freeze pet, freeze item, reroll, end turn. `SapEnv.describe_action(a)` gives a readable label |
 | Action mask | `info["action_mask"]` / `env.action_masks()`. An illegal action changes nothing and costs `invalid_action_penalty` (−0.05). Tests check the mask against the real rules |
 | Observation | globals (round, lives, wins, credits, tier, shop actions used), then 5 team pets, 7 shop pets and 6 shop items. Each slot: present flag, one-hot species / perk / item, scaled stats, frozen flag; pets also a linked flag (a level-up reward pet, see [game-rules.md](game-rules.md#levelling)) |
-| Reward | +1 battle won, −1 lost, 0 draw (constructor arguments) |
-| Episode end | the game ends (10 wins or 0 lives). Truncated after `max_rounds` (40). A round is ended automatically after `max_shop_actions` (50), so the agent can't stall |
+| Reward | +1 battle won, −1 lost, 0 draw (constructor arguments). It arrives only on the step that ends a round; shop actions earn 0 (or the invalid-action penalty) |
+| Round end | the step that ran the battle sets `info["round_end"]` and `info["round_shop_actions"]` (shop actions taken that round), whether the agent picked *end turn* or `max_shop_actions` forced it (then `info["forced_end_turn"]` too). PPO discounts once per round on these steps (below) |
+| Episode end | the game ends (10 wins or 0 lives). Truncated after `max_rounds` (40). A round is ended automatically after `max_shop_actions` (30), so the agent can't stall |
 | Opponent | `opponent_fn(game) -> Team`. Default: a random team of the unlocked tiers. Self-play sets this to a `GhostOpponent`. Every team that fights is kept in `env.snapshots`; `info["opponent_source"]` says whose ghost was fought (−1 = random) |
 
 ## Layer 3: the PPO agent (`agents/ppo/`)
@@ -155,9 +156,9 @@ re-export their modules' names.
 | `config.py` | `ExperimentConfig`: the groups `run`, `ppo` (`PPOParams`), `selfplay`, `eval`, `env`, every field with comments; `load_config` layers YAML files from `configs/` ([training.md](training.md#configuration)). `get_device()` |
 | `core/network.py` | `ActorCritic`: shared MLP trunk → action logits + value V(s). Illegal actions get logit −1e9 *before* the softmax. `ARCHS` registry for other networks |
 | `core/envs.py` | N `SapEnv`s in parallel (one process each by default) |
-| `core/rollout.py` | play T steps in every env with the current policy, filling the buffer |
+| `core/rollout.py` | play T steps in every env with the current policy, filling the buffer, including each step's discount (`step_gammas`) |
 | `core/buffer.py` | the (T, N) rollout storage and minibatching |
-| `core/advantages.py` | GAE (a pure function) |
+| `core/advantages.py` | GAE (a pure function), with a scalar gamma or a (T, N) tensor of per-step discounts |
 | `core/losses.py` | clipped policy loss, value loss, entropy bonus |
 | `core/policies.py` | `PolicySet`: which policy plays which env (seat) |
 | `core/tracking.py` | per-episode stats for logging |
@@ -173,7 +174,7 @@ re-export their modules' names.
  1. rollout     every env plays 128 steps (8 envs × 128 = 1024 transitions)   core/rollout.py
  2. harvest     battles → PFSP win rates; teams that fought → ghost pool       selfplay/pfsp.py, pool.py
  3. push        every env gets a fresh GhostOpponent over the updated pool     selfplay/pool.py
- 4. GAE         advantages and returns from rewards + values                   core/advantages.py
+ 4. GAE         advantages and returns, discounted per round   core/advantages.py
  5. PPO step    4 epochs of minibatch gradient steps, per policy               train.py: ppo_update
  6. log         train/*, loss/*, ghosts/*, perf/sps → TensorBoard + metrics    experiments.py
  7. every 25 updates (eval.every):
@@ -186,6 +187,13 @@ re-export their modules' names.
 ```
 
 The numbers are the `ExperimentConfig` defaults.
+
+**Discounting.** With `ppo.gamma_mode: round` (the default) the discount is applied once per
+round, not once per env step: the rollout stores γ_t = `ppo.gamma` (0.97) on a step that ended a
+round and 1.0 on a shop action, and GAE uses γ_t in both the bootstrap and the λ term (λ stays per
+step). A round's value then doesn't depend on how many shop actions came before it, so stalling
+until `max_shop_actions` earns nothing. `gamma_mode: step` restores the per-step discount; configs
+saved before the option existed load as `step` ([ADR 0005](decisions/0005-round-discount.md)).
 
 ### Self-play with ghosts
 

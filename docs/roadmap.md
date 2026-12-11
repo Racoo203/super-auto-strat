@@ -94,3 +94,10 @@ that is updated after every rollout and saved as `ghosts/pfsp.json`. `uniform` s
 and draws exactly as before. `ghosts/pfsp_entropy` logs how spread out the sampling is
 ([architecture.md](architecture.md#self-play-with-ghosts)): branch
 [`selfplay/pfsp`](plans/selfplay-pfsp.md).
+
+Per-round discounting: PPO discounts once per round (`ppo.gamma_mode: round`, `gamma` 0.97 per round)
+instead of once per shop action, so stalling with free actions no longer pays. `max_shop_actions`
+is 30, and training and evaluation log `shop_actions_per_round` and `forced_end_turn_rate`. Returns
+change scale, so don't compare returns or value losses across it; old checkpoints load as `step`
+([ADR 0005](decisions/0005-round-discount.md)): branch
+[`env/round-discount`](plans/env-round-discount.md).
