@@ -301,7 +301,7 @@ def test_resume_and_init_from_refuse_a_checkpoint_from_another_engine(tmp_path):
 def test_saved_and_imported_ghost_pools_are_checked(tmp_path):
     import random
 
-    from agents.ppo.selfplay import import_ghosts, make_pool
+    from agents.ppo.selfplay.pool import import_ghosts, make_pool
     from agents.ppo.train import _restore_pool
     from sap.ghosts import Ghost
     from sap.pets import make_pet

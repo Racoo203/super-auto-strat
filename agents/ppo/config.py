@@ -75,7 +75,7 @@ class PPOParams:
 
 @dataclass
 class SelfPlayConfig:
-    """Opponents (agents/ppo/selfplay.py, sap/ghosts.py)."""
+    """Opponents (agents/ppo/selfplay/pool.py, sap/ghosts.py)."""
     opponent: str = "ghosts"     # "ghosts": fight teams the policies built (self-play); "random": random teams
     n_policies: int = 1          # 1: shared-policy self-play; P > 1: P agents, env i played by policy i % P
     opponents: str = "others"    # P > 1: "others" = only other policies' ghosts, "all" = anyone's

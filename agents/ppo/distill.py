@@ -37,7 +37,7 @@ from .core.envs import make_vec_env
 from .evaluate import evaluate, save_replays, summarize_records
 from .experiments import Run
 from .core.network import build_model
-from .selfplay import import_ghosts
+from .selfplay.pool import import_ghosts
 from .train import LEGACY_OBJECTIVE as OBJECTIVE, TrainResult  # vs random teams
 
 STUDY = "distill"

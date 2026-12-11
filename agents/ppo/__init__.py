@@ -49,7 +49,7 @@ from .core.losses import entropy_bonus, ppo_clip_loss, value_loss
 from .core.network import ARCHS, ActorCritic, build_model
 from .core.policies import PolicySet, seat_policies
 from .core.rollout import collect_rollout
-from .selfplay import harvest, make_pool, push_opponents
+from .selfplay.pool import harvest, make_pool, push_opponents
 from .core.tracking import EpisodeStats, EpisodeTracker
 from .train import TrainResult, ppo_update, train
 

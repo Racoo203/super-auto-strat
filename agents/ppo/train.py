@@ -10,7 +10,7 @@
 
 Opponents (cfg.selfplay.opponent):
     "random"  every seat fights random teams.
-    "ghosts"  self-play: seats fight teams the policies built (sap/ghosts.py, selfplay.py).
+    "ghosts"  self-play: seats fight teams the policies built (sap/ghosts.py, selfplay/pool.py).
               cfg.selfplay.n_policies > 1 trains that many agents at once, env i played by policy i % P.
               The first update fights random teams while the pool fills up.
 
@@ -67,7 +67,7 @@ from .core.losses import entropy_bonus, ppo_clip_loss, value_loss
 from .core.network import ActorCritic, build_model
 from .core.policies import PolicySet, seat_policies
 from .core.rollout import collect_rollout
-from .selfplay import (
+from .selfplay.pool import (
     harvest, import_ghosts, make_pool, opponent_sources, push_opponents, random_opponent_fraction,
 )
 from .core.tracking import EpisodeTracker, summarize_episodes
