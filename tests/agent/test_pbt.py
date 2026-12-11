@@ -91,7 +91,8 @@ def test_validate_refuses_bad_configs():
     pbt_mod.validate(pbt_cfg())
     pbt_mod.validate(pbt_cfg(n_policies=4))
     for bad in (dict(opponent="random"), dict(n_policies=3), dict(pbt_population=1), dict(pbt_truncation=0.6),
-                dict(pbt_genes=("gamma",)), dict(pbt_perturb_factors=(0.0, 1.2)), dict(pbt_interval=0)):
+                dict(pbt_genes=("gamma",)), dict(pbt_perturb_factors=(0.0, 1.2)), dict(pbt_interval=0),
+                dict(n_envs=3)):
         with pytest.raises(ValueError):
             pbt_mod.validate(pbt_cfg(**bad))
 
@@ -247,6 +248,21 @@ def test_pbt_refuses_a_config_it_cannot_run(tmp_path):
     with pytest.raises(ValueError, match="n_policies"):
         train(_pbt_run_cfg(tmp_path, n_policies=2), "bad", log_fn=None)
     assert not (tmp_path / "bad").exists()  # refused before the run dir opens
+
+
+def test_pbt_4_config_loads_and_validates():
+    from pathlib import Path
+
+    from agents.ppo.config import load_config
+
+    root = Path(__file__).resolve().parents[2]
+    cfg = load_config(root / "configs" / "pbt" / "pbt-4.yaml")
+    assert cfg.pbt.enabled and cfg.pbt.population == 4 and pbt_mod.n_members(cfg.pbt) == 4
+    assert cfg.eval.benchmark  # from base.yaml: fitness needs it
+    pbt_mod.validate(cfg)
+    with_exploiter = load_config(root / "configs" / "pbt" / "pbt-4.yaml", ["pbt.exploiter=true"])
+    pbt_mod.validate(with_exploiter)
+    assert pbt_mod.n_members(with_exploiter.pbt) == 5 <= with_exploiter.run.n_envs
 
 
 def test_member_round_trips_through_a_dict():

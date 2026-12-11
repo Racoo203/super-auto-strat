@@ -1,0 +1,33 @@
+# Population-based training: four members, each with its own lr, entropy_coef, clip_eps,
+# gae_lambda and ghost_history_prob (docs/training.md, docs/decisions/0004-pbt.md).
+#
+#   python -m agents.ppo.run --config configs/pbt/pbt-4.yaml --name pbt-4 --resume
+#
+# Every 50 updates each member plays the benchmark (eval.benchmark, from base.yaml) and a round
+# robin against the others; the worst quarter copies a random member of the best quarter and
+# perturbs its genes. Steps go to runs/<name>/pbt.jsonl and TensorBoard (pbt/*).
+# Add an exploiter (a fifth policy trained against the leader only): pbt.exploiter=true.
+
+defaults:
+  - ../base.yaml
+
+run:
+  n_updates: 5000
+  seed: 0
+  n_envs: 8          # two seats per member
+
+selfplay:
+  opponent: ghosts
+  opponents: others  # n_policies stays 1: PBT trains pbt.population (+1 exploiter) policies
+
+pbt:
+  enabled: true
+  population: 4
+  interval: 50
+  truncation: 0.25
+  perturb_factors: [0.8, 1.2]
+  genes: [lr, entropy_coef, clip_eps, gae_lambda, ghost_history_prob]
+  bench_episodes: 100
+  h2h_episodes: 50
+  trueskill_weight: 1.0
+  exploiter: false
