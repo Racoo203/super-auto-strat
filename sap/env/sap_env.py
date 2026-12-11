@@ -10,6 +10,8 @@ previous one (`move a->b` right after `move b->a`, or freezing the same shop slo
 are masked too, so an agent can't waste the round toggling back and forth.
 
 Reward: +1 for a won battle, -1 for a lost one, 0 for a draw (tunable).
+A step that ran a battle sets info["round_end"] (and info["round_shop_actions"]); a round ended by
+`max_shop_actions` also sets info["forced_end_turn"].
 The episode ends when the game is over (out of lives or WIN_TARGET wins), and is truncated after
 `max_rounds` rounds.
 
@@ -132,7 +134,11 @@ class SapEnv(gym.Env):
 
     # --- helpers ---------------------------------------------------------------
     def _end_turn(self, info: dict) -> float:
-        opponent = self.opponent_fn(self.game) if self.opponent_fn else self.game.make_opponent()
+        # the round ends here, whether the agent ended it or max_shop_actions did: trainers that
+        # discount per round (agents/ppo gamma_mode="round") apply gamma on exactly these steps
+        info["round_end"] = True
+        info["round_shop_actions"] = self.shop_actions  # shop actions taken before the battle
+        opponent =self.opponent_fn(self.game) if self.opponent_fn else self.game.make_opponent()
         source = getattr(self.opponent_fn, "last_source", RANDOM_SOURCE)
         opponent_str = str(opponent)
         opponent_team = team_to_dict(opponent)
