@@ -1,6 +1,11 @@
-"""PPO, one concept per module:
+"""PPO, one concept per module, grouped by role:
 
-  config.py       ExperimentConfig (run, ppo, selfplay, eval, env groups), device
+  config.py            ExperimentConfig (run, ppo, selfplay, eval, env groups), device
+  train.py             train(cfg, run_name): the full loop + metrics, evals, checkpoints
+  experiments.py       Run: Optuna trial (runs/optuna.db) + TensorBoard + metrics.jsonl; load_runs()
+
+core/: the building blocks
+
   network.py      ActorCritic (policy logits + V(s)), masked action sampling
   envs.py         N parallel environments (vector env)
   rollout.py      run pi_old for T steps into the buffer
@@ -9,28 +14,37 @@
   losses.py       one function per loss term
   tracking.py     episode stats (return, length, win/wins) for logging
   policies.py     PolicySet: several policies sharing one vector env (seat -> policy id)
-  selfplay.py     self-play: teams that fought -> ghost pool -> every seat's opponents
-
-Training and observability:
-
-  train.py        train(cfg, run_name): the full loop + metrics, evals, checkpoints
-  experiments.py  Run: Optuna trial (runs/optuna.db) + TensorBoard + metrics.jsonl; load_runs()
   checkpoints.py  save_checkpoint / load_checkpoint / prune_checkpoints
+
+selfplay/: opponents
+
+  pool.py         self-play: teams that fought -> ghost pool -> every seat's opponents
+
+evaluation/: measuring policies
+
   evaluate.py     play_episode / evaluate: full games with every decision recorded (replays);
                   ghosts_from / head_to_head: one policy against another's ghosts
   benchmark.py    fixed benchmark ghost pools: build, load, score (python -m agents.ppo.benchmark)
-  replay.py       summarize / step through recorded games   (python -m agents.ppo.replay)
-  analysis.py     replays + ghost pools as DataFrames (games, battles, pets, actions, ghosts)
-  report.py       one HTML page per run / comparison         (python -m agents.ppo.report)
-  watch.py        watch a policy play live, as text          (python -m agents.ppo.watch)
-  tune.py         Optuna hyperparameter search               (python -m agents.ppo.tune)
+  ratings.py      Bradley-Terry fit + TrueSkill on match results, Elo scale
+  league.py       ratings league: players, Swiss pairing, ratings CSVs (python -m agents.ppo.league)
   validate.py     rerun the top tuning trials with more seeds (python -m agents.ppo.validate)
-  run.py          one long run from a terminal, resumable    (python -m agents.ppo.run)
 
-Reusing collected data:
+analysis/: looking at and reusing collected data
 
+  tables.py       replays + ghost pools as DataFrames (games, battles, pets, actions, ghosts)
+  report.py       one HTML page per run / comparison         (python -m agents.ppo.report)
   datasets.py     logged rollouts (.npz) + battle table export (python -m agents.ppo.datasets)
   distill.py      teacher checkpoint -> new network          (python -m agents.ppo.distill)
+
+cli/: terminal entry points
+
+  run.py          one long run from a terminal, resumable    (python -m agents.ppo.run)
+  tune.py         Optuna hyperparameter search               (python -m agents.ppo.tune)
+  watch.py        watch a policy play live, as text          (python -m agents.ppo.watch)
+  replay.py       summarize / step through recorded games   (python -m agents.ppo.replay)
+
+Every command keeps its short name: agents/ppo/<name>.py is a thin entry point that runs the real
+module (python -m agents.ppo.run runs agents/ppo/cli/run.py) and aliases it on import.
 """
 
 from .core.advantages import compute_gae
