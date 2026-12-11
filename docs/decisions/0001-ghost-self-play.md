@@ -7,7 +7,7 @@ Status: Accepted
 Super Auto Pets is asynchronous: a player never waits for anyone. At round *r* they fight a
 *ghost*, a frozen copy of a team some other player had at round *r* (`sap/ghosts.py:1`–`5`).
 Training only against random teams (`opponent="random"`) quickly saturates: the agent wins almost
-every game and the signal stops ranking policies (`agents/ppo/train.py:21`–`22`). We wanted
+every game and the signal stops ranking policies (`agents/ppo/train.py:81`–`82`). We wanted
 self-play that
 
 - keeps each environment an ordinary single-agent `SapEnv`, so vectorised PPO works as is;
@@ -16,7 +16,7 @@ self-play that
 
 ## Decision
 
-Opponents are ghosts drawn from a `GhostPool` keyed by round (`sap/ghosts.py:84`). Each round
+Opponents are ghosts drawn from a `GhostPool` keyed by round (`sap/ghosts.py:130`). Each round
 holds three groups (`sap/ghosts.py:11`–`14`):
 
 - `recent`: a FIFO of the newest teams;
@@ -26,12 +26,12 @@ holds three groups (`sap/ghosts.py:11`–`14`):
 
 Once per update, after the rollout, every team that fought is harvested into the pool, tagged
 with the policy that built it. Then every seat gets a new `GhostOpponent` over the updated pool
-(`agents/ppo/selfplay/pool.py:1`–`10`, `agents/ppo/train.py:278`–`280`). Opponents are therefore
+(`agents/ppo/selfplay/pool.py:1`–`10`, `agents/ppo/train.py:294`–`297`). Opponents are therefore
 at most one update old. When no ghost exists for a round, or with probability
-`random_opponent_prob`, a seat fights a random team (`sap/ghosts.py:249`). With `n_policies > 1`
+`random_opponent_prob`, a seat fights a random team (`sap/ghosts.py:321`). With `n_policies > 1`
 and `opponents="others"`, a policy only meets other policies' ghosts and the imports
 (`agents/ppo/selfplay/pool.py:50`). The pool is pure data and pickles, so vector-env workers get a copy
-(`sap/ghosts.py:21`). It is saved to `ghosts/*.jsonl` and restored on resume.
+(`sap/ghosts.py:25`). It is saved to `ghosts/*.jsonl` and restored on resume.
 
 ## Consequences
 
@@ -40,5 +40,5 @@ and `opponents="others"`, a policy only meets other policies' ghosts and the imp
   little about strength. Strength is measured against fixed opponents instead ([0002](0002-objective.md)).
 - Ghost pools are tied to the rule set that produced them. Mixing pools across engine changes is
   silent today. `engine/version-stamp` adds a guard.
-- Sampling inside the pool is uniform within a group. Opponent prioritisation is left to
-  `selfplay/pfsp`.
+- Sampling inside the pool is uniform within a group by default. `selfplay.sampling: pfsp` adds
+  opponent prioritisation by source (`selfplay/pfsp`; [architecture.md](../architecture.md#self-play-with-ghosts)).

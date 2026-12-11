@@ -16,7 +16,7 @@ has a comment there.
 |---|---|---|
 | `run` | `RunConfig` | seed, `n_updates`, `n_envs`, network (`arch`, `hidden`, `init_from`), checkpoints, `runs_dir`, `log_rollouts_every` |
 | `ppo` | `PPOParams` | the PPO hyperparameters: `n_steps`, `gamma`, `gae_lambda`, `lr`, `n_epochs`, `minibatch_size`, `clip_eps`, `max_grad_norm`, `value_coef`, `entropy_coef`, `normalize_advantage` |
-| `selfplay` | `SelfPlayConfig` | opponents: `opponent`, `n_policies`, `opponents`, ghost pool sizes and probabilities, `ghosts_from` |
+| `selfplay` | `SelfPlayConfig` | opponents: `opponent`, `n_policies`, `opponents`, ghost pool sizes and probabilities, `ghosts_from`, and how a ghost is picked: `sampling` (`uniform` or `pfsp`), `pfsp_power`, `pfsp_ema` (below) |
 | `eval` | `EvalConfig` | `every`, `episodes`, `benchmark` (the objective), `greedy` |
 | `env` | `EnvConfig` | `SapEnv` arguments for training and every evaluation: `win_reward`, `loss_reward`, `draw_reward`, `invalid_action_penalty`, `max_shop_actions`, `max_rounds` |
 
@@ -65,6 +65,25 @@ result.best_objective   # best objective seen (the Optuna trial value): eval/ben
 its group), and `cfg.with_flat(lr=1e-4)` returns a changed copy. Opponents are **ghosts** by default.
 This is self-play as in Super Auto Pets: each player fights a snapshot of a team another player
 built at the same round ([architecture.md](architecture.md#self-play-with-ghosts)).
+
+**Prioritised opponents (PFSP).** `selfplay.sampling=pfsp` makes each policy meet the ghost sources
+it beats least more often: within the chosen group, a source is weighted by
+`(1 − win rate)^pfsp_power`, with the win rate a running average per policy, source and round
+bucket ([architecture.md](architecture.md#self-play-with-ghosts)). A source is another policy (or
+all frozen imports), so it needs `n_policies > 1`:
+
+```
+python -m agents.ppo.run --config $E --name pfsp selfplay.n_policies=4 selfplay.sampling=pfsp
+```
+
+| Key | What | Default |
+|---|---|---|
+| `selfplay.sampling` | `uniform`: any matching ghost; `pfsp`: by source, weighted by win rate | uniform |
+| `selfplay.pfsp_power` | p in `(1 − w)^p`: higher focuses harder on the hardest sources; 0 = equal per source | 2.0 |
+| `selfplay.pfsp_ema` | step of the running win rate per battle (`w += pfsp_ema × (score − w)`) | 0.05 |
+
+Watch `ghosts/pfsp_entropy` ([metrics.md](metrics.md#ghosts-the-self-play-pool)): if it falls
+toward 0, the policies only meet one opponent.
 
 Async envs spawn subprocesses, so on Windows scripts need an `if __name__ == "__main__":` guard.
 Use `run.py` (below) rather than a notebook for anything long.
@@ -154,6 +173,7 @@ runs/
     replays/h2h_p0_vs_p1/       ... policy 0 vs policy 1's ghosts, with n_policies > 1
     ghosts/latest.jsonl         the self-play ghost pool (each eval + on exit; restored by --resume)
     ghosts/update_XXXX.jsonl    a snapshot of the pool at each eval
+    ghosts/pfsp.json            PFSP win rates per (policy, source, round bucket), saved with latest.jsonl
     rollouts/update_XXXX.npz    with run.log_rollouts_every: raw PPO rollouts (agents/ppo/analysis/datasets.py)
     report.html                 written by `python -m agents.ppo.report runs/<run>`
     checkpoints/
@@ -178,6 +198,8 @@ Logged metrics are listed in the `agents/ppo/train.py` docstring. Which ones to 
 - The self-play ghost pool is restored from `ghosts/latest.jsonl` ("restored N ghosts" in the log),
   frozen `selfplay.ghosts_from` imports included, so they aren't imported twice. After a hard kill it is
   the pool of the last eval. Runs from before pools were saved rebuild theirs within a few updates.
+  The PFSP win rates are restored from `ghosts/pfsp.json` the same way (runs without one start
+  every rate at 0.5).
 - Not persisted: the RNG state.
 - Writes append to the same `runs/<name>/` directory. Each launch opens a **new** Optuna trial,
   because Optuna can't resume a trial. One long run with restarts shows up as several trials.
