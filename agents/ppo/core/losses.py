@@ -1,4 +1,5 @@
-"""Policy losses (PPO's clipped surrogate, the vanilla policy gradient), value loss and entropy.
+"""Policy losses (PPO's clipped surrogate, the vanilla policy gradient), value loss, entropy and the
+KL to a teacher policy.
 
 A "custom loss" in PyTorch is just a function that returns a scalar tensor built from torch ops
 on tensors that require grad. Adam doesn't need anything special:
@@ -79,4 +80,14 @@ def entropy_bonus(entropy: torch.Tensor) -> torch.Tensor:
     """S = mean entropy of the policy over the minibatch (pass in `dist.entropy()`)."""
     return entropy.mean()
 
+
+def masked_kl(teacher_log_probs: torch.Tensor, log_probs: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+    """KL(teacher || policy) over the legal actions, averaged over the minibatch.
+
+    Both are normalised log-probs (B, n_actions) of masked distributions (`dist.logits`), mask (B, n_actions)
+    is True where legal. Illegal actions have probability 0 in both and contribute nothing."""
+    p = teacher_log_probs.exp()
+    return torch.where(mask, p * (teacher_log_probs - log_probs), torch.zeros_like(p)).sum(-1).mean()
+
 # Total to minimise: policy_loss(...) + c1 * value_loss(...) - c2 * entropy_bonus(...)
+#   + bc_kl_coef * masked_kl(...)  for the first updates after a warm start (PPOParams.bc_kl_coef)

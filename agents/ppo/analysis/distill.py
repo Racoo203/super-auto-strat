@@ -52,6 +52,7 @@ from .datasets import load_rollouts
 from ..core.envs import make_vec_env
 from ..evaluation.evaluate import evaluate, save_replays, summarize_records
 from ..experiments import Run
+from ..core.losses import masked_kl
 from ..core.network import build_model
 from ..selfplay.pool import import_ghosts
 from ..train import LEGACY_OBJECTIVE as OBJECTIVE, TrainResult  # vs random teams
@@ -77,8 +78,7 @@ def distill_loss(student, teacher, obs: torch.Tensor, mask: torch.Tensor, value_
         t_logp = t_dist.logits  # normalised log-probs
     s_dist, s_value = student.distribution(obs, mask)
     s_logp = s_dist.logits
-    p = t_logp.exp()
-    kl = torch.where(mask, p * (t_logp - s_logp), torch.zeros_like(p)).sum(-1).mean()
+    kl = masked_kl(t_logp, s_logp, mask)
     vl = (s_value - t_value).pow(2).mean()
     agree = (s_logp.argmax(-1) == t_logp.argmax(-1)).float().mean()
     return kl + value_coef * vl, {"distill/kl": kl.item(), "distill/value_mse": vl.item(), "distill/agree": agree.item()}

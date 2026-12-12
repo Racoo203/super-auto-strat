@@ -17,7 +17,8 @@ Opponents (cfg.selfplay.opponent):
 Per update it logs (TensorBoard + metrics.jsonl, see experiments.py):
     train/*   episodes finished this update: ret, length, win_rate, wins, losses, lives, rounds;
               rounds ended this update: shop_actions_per_round{,_p90,_max}, forced_end_turn_rate
-    loss/*    policy, value, entropy, approx_kl, clip_frac, explained_var
+    loss/*    policy, value, entropy, approx_kl, clip_frac, explained_var; while the KL penalty to a
+              warm start's teacher is on (below): bc_kl, bc_kl_coef
     ghosts/*  self-play: pool size, share of battles fought against random teams, PFSP sampling entropy
     diag/grad_norm  gradient norm before clipping
     perf/sps  environment steps per second
@@ -39,6 +40,9 @@ The ghost pool is saved at each eval and on exit (ghosts/latest.jsonl, plus ghos
 at each eval) and restored on resume, with the PFSP win-rate table (ghosts/pfsp.json;
 cfg.selfplay.sampling="pfsp" draws opponents by it, selfplay/pfsp.py). cfg.run.log_rollouts_every > 0 keeps every k-th rollout as
 rollouts/update_XXXX.npz (agents/ppo/analysis/datasets.py). cfg.run.init_from warm-starts every policy.
+cfg.ppo.bc_kl_coef > 0 adds bc_kl_coef * KL(teacher || policy) to every policy's loss, the teacher being
+the frozen cfg.run.init_from network, so PPO doesn't wash the warm start out at once. The coefficient
+falls linearly to 0 over the first cfg.ppo.bc_kl_updates updates, then the teacher is dropped.
 With cfg.pbt.enabled (population-based training, selfplay/pbt.py) the policies are a population
 (plus an exploiter with cfg.pbt.exploiter), each with its own genes (lr, entropy_coef, clip_eps,
 gae_lambda, ghost_history_prob). Every cfg.pbt.interval updates the members are scored (benchmark
@@ -71,12 +75,12 @@ from sap.version import check_engine
 from .core.advantages import compute_gae
 from .core.buffer import RolloutBuffer
 from .core.diagnostics import network_diagnostics, param_count
-from .core.checkpoints import load_weights, prune_checkpoints, save_checkpoint
+from .core.checkpoints import load_checkpoint, load_weights, prune_checkpoints, save_checkpoint
 from .config import ExperimentConfig, PPOParams, get_device
 from .core.envs import make_vec_env
 from .evaluation.evaluate import evaluate, head_to_head, save_replays, summarize_records
 from .experiments import Run
-from .core.losses import entropy_bonus, policy_loss, value_loss
+from .core.losses import entropy_bonus, masked_kl, policy_loss, value_loss
 from .core.network import ActorCritic, build_model
 from .core.policies import PolicySet, seat_policies
 from .core.rollout import collect_rollout
@@ -110,13 +114,18 @@ class TrainResult:
     models: list[ActorCritic] | None = None  # every policy (index = policy id)
 
 
-def ppo_update(model, optimizer, buffer: RolloutBuffer, params: PPOParams, envs=None) -> dict[str, float]:
+def ppo_update(model, optimizer, buffer: RolloutBuffer, params: PPOParams, envs=None, *,
+               teacher=None, bc_kl_coef: float = 0.0) -> dict[str, float]:
     """K epochs of minibatch updates on the collected batch. Returns mean loss diagnostics.
 
-    envs: only these env columns (this policy's seats, when several policies share the buffer)."""
+    envs: only these env columns (this policy's seats, when several policies share the buffer).
+    teacher, bc_kl_coef: add bc_kl_coef * KL(teacher || model) to the loss (PPOParams.bc_kl_coef_at)."""
     params = params.effective()  # algo "reinforce" / "a2c": one epoch, one whole-batch minibatch
     stats: dict[str, list[float]] = {k: [] for k in ("policy", "value", "entropy", "approx_kl", "clip_frac")}
     grad_norms: list[float] = []  # before clipping
+    use_teacher = teacher is not None and bc_kl_coef > 0
+    if use_teacher:
+        stats["bc_kl"] = []
     for _ in range(params.n_epochs):
         for mb in buffer.minibatches(params.minibatch_size, envs):
             dist, new_values = model.distribution(mb["obs"], mb["masks"])
@@ -131,6 +140,12 @@ def ppo_update(model, optimizer, buffer: RolloutBuffer, params: PPOParams, envs=
             vl = value_loss(new_values, mb["returns"])
             ent = entropy_bonus(entropy)
             loss = pl + params.value_coef * vl - params.entropy_coef * ent
+            if use_teacher:
+                with torch.no_grad():
+                    teacher_dist, _ = teacher.distribution(mb["obs"], mb["masks"])
+                bc_kl = masked_kl(teacher_dist.logits, dist.logits, mb["masks"])
+                loss = loss + bc_kl_coef * bc_kl
+                stats["bc_kl"].append(bc_kl.item())
             if not torch.isfinite(loss):
                 raise FloatingPointError(
                     f"non-finite PPO loss (policy={pl.item():.4g}, value={vl.item():.4g}, "
@@ -157,6 +172,8 @@ def ppo_update(model, optimizer, buffer: RolloutBuffer, params: PPOParams, envs=
             stats["entropy"].append(ent.item())
 
     out = {f"loss/{k}": float(np.mean(v)) for k, v in stats.items()}
+    if use_teacher:
+        out["loss/bc_kl_coef"] = bc_kl_coef
     out["diag/grad_norm"] = float(np.mean(grad_norms))
     cols = slice(None) if envs is None else torch.as_tensor(envs, device=buffer.device)
     y, v = buffer.returns[:, cols].flatten(), buffer.values[:, cols].flatten()
@@ -173,6 +190,13 @@ def seat_gae_lambda(params: list[PPOParams], seat_policy: np.ndarray, device=Non
     if len(set(lambdas)) == 1:
         return lambdas[0]
     return torch.tensor([lambdas[int(p)] for p in seat_policy], dtype=torch.float32, device=device)
+
+
+def load_teacher(cfg: ExperimentConfig, device):
+    """The frozen network ppo.bc_kl_coef pulls the policies toward: run.init_from's, in its own arch."""
+    teacher, _, ckpt = load_checkpoint(cfg.run.init_from, device)
+    check_engine(ckpt, cfg.run.init_from, cfg.run.allow_engine_mismatch)
+    return teacher.requires_grad_(False)
 
 
 def _resume_from(ckpt_dir: Path, models: list[ActorCritic], optimizers: list, device,
@@ -231,6 +255,7 @@ def train(
         raise ValueError(f"cfg.selfplay.sampling must be one of {SAMPLING_MODES}, not {cfg.selfplay.sampling!r}")
     if cfg.selfplay.pfsp_power < 0:
         raise ValueError(f"cfg.selfplay.pfsp_power must be >= 0, not {cfg.selfplay.pfsp_power}")
+    cfg.validate()
     use_pbt = cfg.pbt.enabled
     if use_pbt:
         pbt.validate(cfg)
@@ -312,6 +337,12 @@ def train(
             run.set_user_attr("init_from", cfg.run.init_from)
             if log_fn:
                 log_fn(f"weights from {cfg.run.init_from}")
+        teacher = None
+        if cfg.ppo.bc_kl_coef_at(start_update) > 0:  # on resume too, unless it has already decayed
+            teacher = load_teacher(cfg, device)
+            if log_fn:
+                log_fn(f"KL penalty toward {cfg.run.init_from}: coefficient {cfg.ppo.bc_kl_coef_at(start_update):.3g}, "
+                       f"0 from update {cfg.ppo.bc_kl_updates}")
         ghost_dir = run.dir / "ghosts"
         if selfplay:
             restored = _restore_pool(pool, ghost_dir / "latest.jsonl", cfg, pool_rng, resumed=bool(start_update))
@@ -382,10 +413,14 @@ def train(
                 )
 
                 metrics: dict[str, float] = {}
+                bc_kl_coef = cfg.ppo.bc_kl_coef_at(update)
+                if not bc_kl_coef:
+                    teacher = None  # decayed: free its memory
                 for p in range(n_policies):
                     pre = "" if p == 0 else f"p{p}/"
                     seats = None if n_policies == 1 else policies.seats(p)
-                    losses = ppo_update(models[p], optimizers[p], buffer, ppo_params[p], envs=seats)
+                    losses = ppo_update(models[p], optimizers[p], buffer, ppo_params[p], envs=seats,
+                                        teacher=teacher, bc_kl_coef=bc_kl_coef)
                     metrics.update({k.replace("/", f"/{pre}", 1): v for k, v in losses.items()})
                     mine = [e for e in episodes if policies.seat_policy[e.env] == p]
                     metrics.update(summarize_episodes(mine, prefix=f"train/{pre}"))
