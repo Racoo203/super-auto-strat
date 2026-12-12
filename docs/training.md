@@ -14,7 +14,7 @@ has a comment there.
 
 | Group | Class | Holds |
 |---|---|---|
-| `run` | `RunConfig` | seed, `n_updates`, `n_envs`, network (`arch`, `hidden`, `init_from`), checkpoints, `runs_dir`, `log_rollouts_every` |
+| `run` | `RunConfig` | seed, `n_updates`, `n_envs`, network (`arch`, `hidden`, `shared_trunk`, `init_from`; [below](#networks)), checkpoints, `runs_dir`, `log_rollouts_every` |
 | `ppo` | `PPOParams` | the PPO hyperparameters: `n_steps`, `gamma_mode` (`round`: discount once per round, the default; `step`: once per env step), `gamma`, `gae_lambda`, `lr`, `n_epochs`, `minibatch_size`, `clip_eps`, `max_grad_norm`, `value_coef`, `entropy_coef`, `normalize_advantage` |
 | `selfplay` | `SelfPlayConfig` | opponents: `opponent`, `n_policies`, `opponents`, ghost pool sizes and probabilities, `ghosts_from`, and how a ghost is picked: `sampling` (`uniform` or `pfsp`), `pfsp_power`, `pfsp_ema` (below) |
 | `eval` | `EvalConfig` | `every`, `episodes`, `benchmark` (the objective), `greedy` |
@@ -45,7 +45,57 @@ are relative to the working directory, not to the YAML file.
 | `configs/base.yaml` | settings every experiment shares (`eval.benchmark: benchmarks/bench-v1.jsonl`) |
 | `configs/experiments/baseline-selfplay.yaml` | the server's default long run: shared-policy self-play, 5000 updates |
 | `configs/tune/ppo-core.yaml` | the tuning trials' fixed settings and search space ([tuning.md](tuning.md)) |
+| `configs/sweeps/capacity.yaml` | the network-size sweep: 8 networks × 3 seeds ([below](#sweeps)) |
 | `configs/pbt/pbt-4.yaml` | population-based training with four members ([below](#population-based-training)) |
+
+### Networks
+
+| Setting | What |
+|---|---|
+| `run.arch=mlp` (default) | ReLU MLP; `run.hidden` lists its layer sizes |
+| `run.arch=simba` | SimBa (Lee et al., ICLR 2025): running observation normalisation, then residual blocks with LayerNorm. `run.hidden` is the width once per block: `'run.hidden=[256,256]'` is width 256 with 2 blocks. Unequal sizes are an error, so always set `run.hidden` with it |
+| `run.shared_trunk=false` | the value head gets its own trunk of the same sizes (about twice the parameters), so the value loss no longer shapes the policy's features |
+
+SimBa's observation statistics are part of the checkpoint. They only change after each PPO update,
+never during a rollout or between minibatches: PPO compares new and old log-probs on the same states,
+so both must see the same inputs.
+
+## Sweeps
+
+`python -m agents.ppo.sweep` trains a fixed list of variants with several seeds, one run after
+another. (`make tune` samples parameters; a sweep runs exactly what its file lists.) The file holds
+every run's shared settings plus a `sweep:` section:
+
+```yaml
+defaults: [../experiments/baseline-selfplay.yaml]
+run: {n_updates: 1000}
+sweep:
+  seeds: [1, 2, 3]
+  variants:
+    mlp-256-256: {run: {arch: mlp, hidden: [256, 256]}}
+    simba-256x2: {run: {arch: simba, hidden: [256, 256]}}
+```
+
+```
+python -m agents.ppo.sweep --config configs/sweeps/capacity.yaml --dry-run
+python -m agents.ppo.sweep --config configs/sweeps/capacity.yaml
+python scripts/capacity_report.py --config configs/sweeps/capacity.yaml
+```
+
+- Runs are named `<file>-<variant>-s<seed>` and tracked in the Optuna study `ppo-sweep`.
+- Rerun the same command to continue: finished runs are skipped, interrupted ones resume, crashed
+  ones are retried. Changed settings are refused, except a higher `run.n_updates`.
+- `--only VARIANT ...` and `--seeds N ...` pick a subset. Put `key=value` overrides before them.
+- A key that a variant sets can't be overridden.
+
+**The capacity sweep** asks whether the default network is the right size: MLPs from (256, 256) to
+the default (2048, 1024, 512), and SimBa at width 256 and 512 with 2 and 4 blocks. Each of the 24
+runs takes about 1M env steps. `scripts/capacity_report.py` writes `runs/capacity-report/`:
+benchmark win rate against parameters and against training time, the `diag/*` curves, and
+`summary.csv`. It lists unfinished runs and leaves them out (`--partial` includes them). How to read
+the result: [metrics.md](metrics.md#reading-them-too-small-too-big-or-losing-plasticity).
+
+Results: pending. The sweep has not been run yet.
 
 ## From Python
 
@@ -114,7 +164,7 @@ python -m agents.ppo.run --help
 | `--allow-engine-mismatch` | same as `run.allow_engine_mismatch=true`: load checkpoints and ghost pools saved by a different engine version (`--resume`, `run.init_from`, `selfplay.ghosts_from`) with a warning instead of an error ([architecture.md](architecture.md#engine-version)) | off |
 | `--print-config` | print the resolved config and exit | off |
 
-With `run.init_from` set, `run.arch` and `run.hidden` come from that checkpoint unless a file or an
+With `run.init_from` set, `run.arch`, `run.hidden` and `run.shared_trunk` come from that checkpoint unless a file or an
 override sets them. `run.init_from` is ignored when `--resume` finds a checkpoint.
 
 ### The old flags
@@ -141,7 +191,7 @@ run (`--updates is gone: ... Use run.n_updates=<value>`).
 | `--keep-checkpoints` | `run.keep_checkpoints` (numbered checkpoints kept, 0 = all) | 3 |
 | `--runs-dir` | `run.runs_dir` | runs |
 | `--hidden N [N ...]` | `run.hidden`, a list: `'run.hidden=[512,256]'` | [2048, 1024, 512], or the `run.init_from` checkpoint's |
-| `--arch` | `run.arch` (`network.ARCHS` key) | mlp |
+| `--arch` | `run.arch` (`network.ARCHS` key: `mlp`, `simba`) | mlp |
 | `--init-from CKPT` | `run.init_from`: start every policy from these weights (fresh optimizer, update 0) | – |
 | `--ghosts-from RUN\|FILE` (repeatable) | `selfplay.ghosts_from`, a list: `'selfplay.ghosts_from=[runs/a,runs/b]'`. Saved ghost pools loaded as frozen opponents | [] |
 | `--ghost-frozen-prob` | `selfplay.ghost_frozen_prob`: chance an opponent is one of those frozen ghosts | 0.2 |

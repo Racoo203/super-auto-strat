@@ -54,7 +54,7 @@ The words this project uses, in plain terms. Grouped by topic, alphabetical with
 | **Optuna** | the library that records every run (and runs the hyperparameter search) in `runs/optuna.db` |
 | **Pruning** | stopping a tuning trial early because it is doing worse than the others at the same point |
 | **Replay** | a recorded eval game, with every decision, saved under `runs/<run>/replays/` |
-| **Study** | a named group of trials: `ppo` (normal runs), `ppo-tune` (search), `ppo-validate` (seeded reruns), `distill` |
+| **Study** | a named group of trials: `ppo` (normal runs), `ppo-tune` (search), `ppo-validate` (seeded reruns), `ppo-sweep` (sweeps), `distill` |
 | **Trial** | one entry in a study. Each launch of a run is a new trial, so a restarted run has several |
 | **TensorBoard** | the dashboard that plots the per-update metrics of every run |
 

@@ -159,7 +159,8 @@ re-export their modules' names.
 | Module | Responsibility |
 |---|---|
 | `config.py` | `ExperimentConfig`: the groups `run`, `ppo` (`PPOParams`), `selfplay`, `eval`, `env`, every field with comments; `load_config` layers YAML files from `configs/` ([training.md](training.md#configuration)). `get_device()` |
-| `core/network.py` | `ActorCritic`: shared MLP trunk → action logits + value V(s). Illegal actions get logit −1e9 *before* the softmax. `ARCHS` registry for other networks |
+| `core/network.py` | `ActorCritic`: shared MLP trunk → action logits + value V(s). Illegal actions get logit −1e9 *before* the softmax. `ARCHS` registry for other networks: `simba` (`SimbaActorCritic`) |
+| `core/diagnostics.py` | network capacity: dormant units, effective rank, parameter count (`diag/*`) |
 | `core/envs.py` | N `SapEnv`s in parallel (one process each by default) |
 | `core/rollout.py` | play T steps in every env with the current policy, filling the buffer, including each step's discount (`step_gammas`) |
 | `core/buffer.py` | the (T, N) rollout storage and minibatching |
@@ -182,7 +183,7 @@ re-export their modules' names.
  3. push        every env gets a fresh GhostOpponent over the updated pool     selfplay/pool.py
  4. GAE         advantages and returns, discounted per round   core/advantages.py
  5. PPO step    4 epochs of minibatch gradient steps, per policy               train.py: ppo_update
- 6. log         train/*, loss/*, ghosts/*, perf/sps → TensorBoard + metrics    experiments.py
+ 6. log         train/*, loss/*, diag/*, ghosts/*, perf/sps → TensorBoard + metrics    experiments.py
  7. every 25 updates (eval.every):
       evaluate  200 games vs random teams (fixed seeds) → eval/*, replays/     evaluation/evaluate.py
                 + 200 vs the eval.benchmark ghosts → eval/bench/*              evaluation/benchmark.py
@@ -293,6 +294,7 @@ ability behaves in `sap/abilities.py` needs a bump too.
 | `experiments.py` | `Run`: one Optuna trial + TensorBoard + `metrics.jsonl`; `load_runs()`, `load_metrics()` | |
 | `cli/run.py` | one long, resumable run from the terminal | `python -m agents.ppo.run` |
 | `cli/tune.py` | Optuna hyperparameter search | `python -m agents.ppo.tune` |
+| `cli/sweep.py` | train a fixed list of variants × seeds | `python -m agents.ppo.sweep` |
 | `cli/replay.py` | summarise or step through recorded eval games | `python -m agents.ppo.replay` |
 | `cli/watch.py` | watch a policy play a new game live | `python -m agents.ppo.watch` |
 | `evaluation/evaluate.py` | full games with every decision recorded (replays); head-to-head between policies | |
@@ -363,6 +365,7 @@ Details of each file: [training.md](training.md#what-a-run-writes) and
 | try a new network | add a constructor to `ARCHS` in `agents/ppo/core/network.py`, then `run.arch=<name>` |
 | add a hyperparameter | a field in its group in `agents/ppo/config.py` (e.g. `PPOParams`), and its old flat name in `FLAT_KEYS` comes for free; it is then settable from YAML and as `group.key=value` |
 | set up an experiment | a YAML file in `configs/experiments/` with `defaults: [../base.yaml]` and the keys that differ; `python -m agents.ppo.run --config <file>` |
+| compare a list of configs | a file in `configs/sweeps/` with a `sweep:` section; `python -m agents.ppo.sweep --config <file>` |
 | log a new metric | add it to the `metrics` dict in `train.py`; it goes to TensorBoard and `metrics.jsonl` |
 
 After changing rules, the action space or the observation: bump `ENGINE_VERSION` in

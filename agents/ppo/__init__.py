@@ -6,7 +6,7 @@
 
 core/: the building blocks
 
-  network.py      ActorCritic (policy logits + V(s)), masked action sampling
+  network.py      ActorCritic (policy logits + V(s)), masked action sampling; SimbaActorCritic
   envs.py         N parallel environments (vector env)
   rollout.py      run pi_old for T steps into the buffer
   buffer.py       (T, N) rollout storage + minibatching
@@ -14,6 +14,7 @@ core/: the building blocks
   losses.py       one function per loss term
   tracking.py     episode stats (return, length, win/wins) for logging
   policies.py     PolicySet: several policies sharing one vector env (seat -> policy id)
+  diagnostics.py  network capacity: dormant units, effective rank, param count (diag/*)
   checkpoints.py  save_checkpoint / load_checkpoint / prune_checkpoints
 
 selfplay/: opponents
@@ -40,6 +41,7 @@ cli/: terminal entry points
 
   run.py          one long run from a terminal, resumable    (python -m agents.ppo.run)
   tune.py         Optuna hyperparameter search               (python -m agents.ppo.tune)
+  sweep.py        a fixed list of variants x seeds          (python -m agents.ppo.sweep)
   watch.py        watch a policy play live, as text          (python -m agents.ppo.watch)
   replay.py       summarize / step through recorded games   (python -m agents.ppo.replay)
 

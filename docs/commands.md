@@ -78,6 +78,8 @@ Guide: [tuning.md](tuning.md)
 | `make tune-logs` / `make tune-stop` | server | follow it / stop it gracefully |
 | `make validate` | server | rerun the top 3 trials with seeds 1 2 3 for 500 updates (`VALIDATE_ARGS`) |
 | `make validate-logs` / `make validate-stop` | server | follow it (summary table at the end) / stop it; rerun to continue |
+| `python -m agents.ppo.sweep --config configs/sweeps/capacity.yaml [--dry-run]` | server shell | train every variant × seed of a sweep file; rerun to continue ([training.md](training.md#sweeps)) |
+| `python scripts/capacity_report.py --config configs/sweeps/capacity.yaml` | laptop or server shell | plots and `summary.csv` of the network-size sweep in `runs/capacity-report/` |
 | `python -m agents.ppo.validate --dry-run` | server shell | the validation plan and the summary so far, without training |
 
 ## 6. Final run

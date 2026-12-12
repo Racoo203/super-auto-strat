@@ -57,7 +57,7 @@ Status checked 2026-12-11 against local `main` at `cde349b` (merge commits #1 to
 - [x] 13. `env/round-discount` (pending, do this before any new long training run)
 - [ ] 14. `eval/turn-search-bot` (pending)
 - [ ] 15. `train/vanilla-pg-baseline` (pending)
-- [ ] 16. `analysis/capacity-diagnostics` (pending)
+- [x] 16. `analysis/capacity-diagnostics` (pending; the sweep still has to be run)
 - [ ] 17. `arch/entity-encoder` (pending)
 - [ ] 18. `train/bc-pretrain` (pending)
 - [ ] 19. `train/masked-dqn-baseline` (optional, pending)

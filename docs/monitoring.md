@@ -38,6 +38,8 @@ Exact definitions of every key (unit, what it averages over, opponent, source li
 | `loss/entropy` | falls slowly. A collapse to ~0 early means the policy stopped exploring (raise `entropy_coef`) |
 | `loss/approx_kl`, `loss/clip_frac` | step size. Persistently high KL (≫ 0.02) or clip_frac (> 0.3) means updates are too big (lower `lr` / `n_epochs`) |
 | `loss/explained_var` | how well V(s) predicts returns. Should rise toward 1 |
+| `diag/dormant_frac`, `diag/srank_frac` | network health. Dormant units growing and effective rank falling while the win rate stalls: the network is losing plasticity ([how to read them](metrics.md#reading-them-too-small-too-big-or-losing-plasticity)) |
+| `diag/grad_norm` | gradient size before clipping. Spikes warn of divergence |
 | `ghosts/pool_size`, `ghosts/random_frac` | self-play pool health |
 | `perf/sps` | environment steps per second |
 
@@ -61,7 +63,7 @@ mean to use the old objective.
   with `--from-trial` needs its source trial on every restart. Delete only when nothing is running
   (`make ps`), and `make backup` first.
 - **Studies:** `ppo` = plain runs (every launch or restart of a run is a new trial), `ppo-tune` =
-  tuning trials, `ppo-validate` = seeded reruns. See [tuning.md](tuning.md#studies).
+  tuning trials, `ppo-validate` = seeded reruns, `ppo-sweep` = sweep runs. See [tuning.md](tuning.md#studies).
 - **Smoke runs and tests never appear here.** `make smoke` writes to `/tmp/smoke` inside a throwaway
   container, and the tests use temporary directories. Anything you see in the dashboard is real
   and lives in `runs/`.
