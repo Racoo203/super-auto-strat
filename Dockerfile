@@ -24,6 +24,7 @@ COPY agents ./agents
 COPY tests ./tests
 # experiment configs (CONFIG in .env) and the benchmark files they point to
 COPY configs ./configs
+COPY scripts ./scripts
 COPY benchmarks ./benchmarks
 COPY main.py ./
 

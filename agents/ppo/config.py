@@ -257,9 +257,10 @@ class ConfigError(ValueError):
 
 
 Layer = tuple[str, dict]  # (where it came from, nested dict of the keys it sets)
-# Top-level sections a config file may hold besides the groups: tune.py's search space.
+# Top-level sections a config file may hold besides the groups: tune.py's search space, sweep.py's variants.
 SEARCH_KEY = "search"
-EXTRA_SECTIONS = (SEARCH_KEY,)
+SWEEP_KEY = "sweep"
+EXTRA_SECTIONS = (SEARCH_KEY, SWEEP_KEY)
 
 
 def config_layers(path: str | Path | None = None, overrides=(), trial_params: dict | None = None,
@@ -270,7 +271,7 @@ def config_layers(path: str | Path | None = None, overrides=(), trial_params: di
         < the YAML file itself < trial_params (flat names, from --from-trial) < overrides ("group.key=value")
 
     The dataclass defaults sit below all of them (merge_layers). Top-level sections in `ignore`
-    (default: tune.py's `search:`) are dropped from files, so a tuning file also works as an
+    (default: tune.py's `search:`, sweep.py's `sweep:`) are dropped from files, so a tuning file also works as an
     experiment file. Unknown keys raise ConfigError.
     """
     layers: list[Layer] = []
@@ -324,7 +325,7 @@ def to_yaml(cfg: ExperimentConfig) -> str:
 def file_sections(path: str | Path, key: str) -> list[Layer]:
     """The top-level `key` section of the YAML file and of every file in its `defaults:` list, in
     the same order as config_layers (lowest precedence first). For extra sections such as tune.py's
-    `search:`, which ExperimentConfig doesn't hold."""
+    `search:` or sweep.py's `sweep:`, which ExperimentConfig doesn't hold."""
     return [(str(p), data[key]) for p, data in _read_files(Path(path), ()) if data.get(key) is not None]
 
 
