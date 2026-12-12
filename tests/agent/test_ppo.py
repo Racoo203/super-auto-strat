@@ -220,6 +220,15 @@ def test_minibatches_can_be_restricted_to_some_envs():
     assert sorted(seen.tolist()) == [0, 2, 3, 5, 6, 8, 9, 11]
 
 
+def test_minibatch_size_0_is_the_whole_batch():
+    buf = RolloutBuffer(n_steps=4, n_envs=3, n_states=N_STATES, n_actions=N_ACTIONS, device="cpu")
+    buf.actions = torch.arange(12).reshape(4, 3)
+    (mb,) = buf.minibatches(0)
+    assert sorted(mb["actions"].tolist()) == list(range(12))
+    (mine,) = buf.minibatches(0, envs=[1])
+    assert sorted(mine["actions"].tolist()) == [1, 4, 7, 10]
+
+
 # --- ppo_update: divergence guard ---------------------------------------------------------
 def filled_buffer(n_steps=2, n_envs=2):
     buf = RolloutBuffer(n_steps=n_steps, n_envs=n_envs, n_states=N_STATES, n_actions=N_ACTIONS, device="cpu")

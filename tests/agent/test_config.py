@@ -70,6 +70,30 @@ def test_gamma_mode_is_validated():
         ExperimentConfig.from_flat(gamma_mode="turn")
 
 
+def test_algo_defaults_to_ppo_round_trips_and_is_validated():
+    assert ExperimentConfig().ppo.algo == "ppo"
+    old_nested = ExperimentConfig().to_dict()
+    del old_nested["ppo"]["algo"]  # saved before algo existed
+    assert ExperimentConfig.from_dict(old_nested).ppo.algo == "ppo"
+    cfg = ExperimentConfig.from_flat(algo="a2c")
+    assert ExperimentConfig.from_dict(cfg.to_dict()) == cfg and ExperimentConfig.from_flat(cfg.to_flat()) == cfg
+    with pytest.raises(ConfigError, match="ppo.algo"):
+        load_config(None, ["ppo.algo=sarsa"])
+    with pytest.raises(ValueError, match="ppo.algo"):
+        ExperimentConfig.from_flat(algo="sarsa")
+
+
+def test_effective_params_force_what_defines_each_algo():
+    def eff(algo):
+        p = ExperimentConfig.from_flat(algo=algo, n_epochs=4, minibatch_size=64, gae_lambda=0.9, lr=1e-4).ppo.effective()
+        assert p.lr == 1e-4 and p.algo == algo  # the rest is kept
+        return p.n_epochs, p.minibatch_size, p.gae_lambda
+
+    assert eff("ppo") == (4, 64, 0.9)
+    assert eff("a2c") == (1, 0, 0.9)
+    assert eff("reinforce") == (1, 0, 1.0)
+
+
 def test_an_old_flat_checkpoint_loads(tmp_path):
     path = save_checkpoint(tmp_path / "c.pt", tiny_model(), None, ExperimentConfig.from_flat(hidden=(16,)), update=0)
     ckpt = torch.load(path, weights_only=False)
