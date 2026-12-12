@@ -81,7 +81,7 @@ from .core.envs import make_vec_env
 from .evaluation.evaluate import evaluate, head_to_head, save_replays, summarize_records
 from .experiments import Run
 from .core.losses import entropy_bonus, masked_kl, policy_loss, value_loss
-from .core.network import ActorCritic, build_model
+from .core.network import ActorCritic, build_model, require_policy_arch
 from .core.policies import PolicySet, seat_policies
 from .core.rollout import collect_rollout
 from .selfplay import pbt
@@ -256,6 +256,7 @@ def train(
     if cfg.selfplay.pfsp_power < 0:
         raise ValueError(f"cfg.selfplay.pfsp_power must be >= 0, not {cfg.selfplay.pfsp_power}")
     cfg.validate()
+    require_policy_arch(cfg)
     use_pbt = cfg.pbt.enabled
     if use_pbt:
         pbt.validate(cfg)

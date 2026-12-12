@@ -182,11 +182,28 @@ def _from_run_config(cls):
         n_states, n_actions, hidden=tuple(cfg.hidden), shared_trunk=getattr(cfg, "shared_trunk", True))
 
 
+def _dueling(n_states, n_actions, cfg):
+    from agents.dqn.network import DuelingQNetwork  # lazy: it builds on this module
+
+    return _from_run_config(DuelingQNetwork)(n_states, n_actions, cfg)
+
+
 ARCHS = {
     "mlp": _from_run_config(ActorCritic),
     "simba": _from_run_config(SimbaActorCritic),
     "entity": _from_run_config(EntityActorCritic),
+    "dueling": _dueling,
 }
+Q_ARCHS = ("dueling",)  # networks that output Q-values, trained by agents/dqn
+
+
+def require_policy_arch(cfg) -> None:
+    """Refuse to train a Q-network as a policy. Its distribution() is a near-greedy softmax of Q-values:
+    it plays, but PPO's log-probs, entropy and value loss mean nothing on it."""
+    if cfg.run.arch in Q_ARCHS:
+        raise ValueError(f"run.arch={cfg.run.arch} is a Q-network: train it with `python -m agents.dqn.run` "
+                         "(configs/experiments/dqn.yaml), or pick a policy network: "
+                         f"{', '.join(a for a in ARCHS if a not in Q_ARCHS)}")
 
 
 def build_model(cfg, n_states: int, n_actions: int) -> nn.Module:

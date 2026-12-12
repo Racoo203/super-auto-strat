@@ -18,6 +18,8 @@ DORMANT_TAU = 0.025  # a unit is dormant if its mean |activation| is below this 
 SRANK_DELTA = 0.01   # srank keeps 1 - delta of the singular value mass
 MAX_SAMPLES = 2048   # observations used per measurement (evenly spaced over the batch)
 ACTIVATIONS = (nn.ReLU, nn.GELU, nn.SiLU, nn.Tanh)  # modules whose outputs count as hidden units
+# Output head -> the head whose input srank measures. A Q-network (agents/dqn) ranks its actions with an advantage head.
+HEADS = {"policy_head": "policy_head", "advantage_head": "policy_head", "value_head": "value_head"}
 
 
 def dormant_units(activations: torch.Tensor, tau: float = DORMANT_TAU) -> torch.Tensor:
@@ -54,9 +56,9 @@ def _captured(model: nn.Module):
         if isinstance(module, ACTIVATIONS):
             handles.append(module.register_forward_hook(
                 lambda _m, _in, out, name=name: acts.__setitem__(name, out.detach())))
-        elif name in ("policy_head", "value_head"):
+        elif name in HEADS:
             handles.append(module.register_forward_pre_hook(
-                lambda _m, args, name=name: heads.__setitem__(name, args[0].detach())))
+                lambda _m, args, name=HEADS[name]: heads.__setitem__(name, args[0].detach())))
     try:
         yield acts, heads
     finally:
