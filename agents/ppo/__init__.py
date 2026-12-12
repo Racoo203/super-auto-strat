@@ -37,7 +37,8 @@ analysis/: looking at and reusing collected data
   tables.py       replays + ghost pools as DataFrames (games, battles, pets, actions, ghosts)
   report.py       one HTML page per run / comparison         (python -m agents.ppo.report)
   datasets.py     logged rollouts (.npz) + battle table export (python -m agents.ppo.datasets)
-  distill.py      teacher checkpoint -> new network          (python -m agents.ppo.distill)
+  distill.py      teacher (checkpoint or scripted bot) -> new network  (python -m agents.ppo.distill)
+  cloning.py      distill.py's parts for a bot teacher: labelled games, value targets, loss
 
 cli/: terminal entry points
 

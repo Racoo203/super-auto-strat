@@ -15,7 +15,7 @@ has a comment there.
 | Group | Class | Holds |
 |---|---|---|
 | `run` | `RunConfig` | seed, `n_updates`, `n_envs`, network (`arch`, `hidden`, `shared_trunk`, `init_from`; [below](#networks)), checkpoints, `runs_dir`, `log_rollouts_every` |
-| `ppo` | `PPOParams` | the hyperparameters of the update: `algo` (`ppo`, or the baselines `reinforce` and `a2c`, [below](#is-ppo-worth-it-the-policy-gradient-baselines)), `n_steps`, `gamma_mode` (`round`: discount once per round, the default; `step`: once per env step), `gamma`, `gae_lambda`, `lr`, `n_epochs`, `minibatch_size`, `clip_eps`, `max_grad_norm`, `value_coef`, `entropy_coef`, `normalize_advantage` |
+| `ppo` | `PPOParams` | the hyperparameters of the update: `algo` (`ppo`, or the baselines `reinforce` and `a2c`, [below](#is-ppo-worth-it-the-policy-gradient-baselines)), `n_steps`, `gamma_mode` (`round`: discount once per round, the default; `step`: once per env step), `gamma`, `gae_lambda`, `lr`, `n_epochs`, `minibatch_size`, `clip_eps`, `max_grad_norm`, `value_coef`, `entropy_coef`, `normalize_advantage`, and the KL penalty to a warm start's teacher: `bc_kl_coef` (0 = off), `bc_kl_updates` ([below](#behaviour-cloning-warm-start)) |
 | `selfplay` | `SelfPlayConfig` | opponents: `opponent`, `n_policies`, `opponents`, ghost pool sizes and probabilities, `ghosts_from`, and how a ghost is picked: `sampling` (`uniform` or `pfsp`), `pfsp_power`, `pfsp_ema` (below) |
 | `eval` | `EvalConfig` | `every`, `episodes`, `benchmark` (the objective), `greedy` |
 | `env` | `EnvConfig` | `SapEnv` arguments for training and every evaluation: `win_reward`, `loss_reward`, `draw_reward`, `invalid_action_penalty`, `max_shop_actions`, `max_rounds` |
@@ -45,6 +45,7 @@ are relative to the working directory, not to the YAML file.
 | `configs/base.yaml` | settings every experiment shares (`eval.benchmark: benchmarks/bench-v1.jsonl`) |
 | `configs/experiments/baseline-selfplay.yaml` | the server's default long run: shared-policy self-play, 5000 updates |
 | `configs/experiments/reinforce.yaml`, `a2c.yaml` | the same run with a vanilla policy gradient instead of PPO ([below](#is-ppo-worth-it-the-policy-gradient-baselines)) |
+| `configs/experiments/bc-finetune.yaml` | the same run from a behaviour-cloned start, with the KL penalty ([below](#behaviour-cloning-warm-start)) |
 | `configs/tune/ppo-core.yaml` | the tuning trials' fixed settings and search space ([tuning.md](tuning.md)) |
 | `configs/sweeps/capacity.yaml` | the network-size sweep: 8 networks × 3 seeds ([below](#sweeps)) |
 | `configs/sweeps/entity.yaml` | the entity network against those 8, same settings and seeds ([below](#sweeps)) |
@@ -405,6 +406,144 @@ search:
     lr: {type: float, low: 1.0e-5, high: 1.0e-2, log: true}
     entropy_coef: {type: float, low: 0.0, high: 0.05}
 ```
+
+## Behaviour-cloning warm start
+
+PPO from scratch spends its first updates learning to shop at all. The scripted bots
+([below](#scripted-baseline-bots)) already know how. Cloning one into a network first lets PPO start
+from a policy that plays sensibly.
+
+```bash
+python -m agents.ppo.distill --teacher bot:greedy --name bc-greedy --hidden 2048 1024 512
+python -m agents.ppo.run --config configs/experiments/bc-finetune.yaml --name bc-ppo --resume \
+  run.init_from=runs/bc-greedy/checkpoints/best.pt
+```
+
+### Step 1: clone the bot
+
+`distill` takes `--teacher bot:<name>` for any scripted bot, besides a checkpoint
+([analysis.md](analysis.md#a-new-architecture-distillation)). A bot has no probabilities and no V(s), so
+the targets are:
+
+| Head | Target | Loss |
+|---|---|---|
+| policy | the action the bot would play in this state | cross-entropy on the masked logits (`distill/ce`) |
+| value | the discounted return of the bot's own games from this state, with `--gamma` and `--gamma-mode` | MSE × `--value-coef` (`distill/value_mse`) |
+
+Use the fine-tuning run's `ppo.gamma` and `ppo.gamma_mode`, or the value head starts on the wrong scale.
+The defaults match.
+
+- **DAgger, per game.** Each game is played by the bot with probability beta, else by the student. Beta
+  falls from `--beta` (1) to 0 over the iterations, so the student sees the states its own mistakes lead
+  to. The bot labels every state, whoever plays. (With a checkpoint teacher the draw is per step.)
+- **Value targets come only from finished games that the bot played alone.** A student's game says
+  nothing about what the bot's play is worth. The newest 20,000 samples are kept (`VALUE_BUFFER`), so the value head still has
+  targets when beta is near 0. Until the first such game ends there are none, and `distill/value_mse` is
+  missing.
+- **The bot runs inside the env workers** (`BotLabels`, `agents/baselines/labels.py`), one per env, so a
+  slow bot is spread over `--n-envs` processes.
+- `--from-rollouts` is refused: logged rollouts hold observations, not the game a bot looks at.
+
+Watch `distill/agree` rise and `eval/battle_win_rate` approach `eval/teacher_battle_win_rate`. One run with
+`bot:greedy`, `--hidden 512 256` and the default 200 iterations (seed 0, under 6 minutes on a laptop CPU) ended
+at 86% agreement. Its best eval won 0.83 of the battles against random teams, the bot itself 0.82 (50 games
+each). One seed, to show that cloning works; it says nothing yet about the fine-tuning.
+
+**`bot:search` is slow.** When it plays, one plan covers a whole turn. When the student plays and leaves
+the plan, it has to plan again for the next label. So as a teacher it searches less by default:
+`--beam 4 --k-ghosts 16` instead of 16 and 32. Milliseconds per label, one bot on a laptop with other jobs
+running (rough figures, 49 to 150 labels each):
+
+| Settings | The bot plays | A student that plays like `greedy` | A student that plays at random |
+|---|---|---|---|
+| `--beam 4 --depth 8 --k-ghosts 8` | 72 | 136 | 92 |
+| `--beam 4 --k-ghosts 16` (the default for a teacher) | 136 | 240 | 140 |
+| `--beam 8 --k-ghosts 16` | 130 | 333 | 172 |
+| `--beam 16 --k-ghosts 32` (the default elsewhere) | 236 | 919 | not measured |
+
+The smaller search is still far stronger than `greedy`: on the first 35 `bench-v1` games it won all 35
+and 0.860 of its battles, against 0.873 for the full search
+([metrics.md](metrics.md#the-turn-search-bots-scores)) and 0.666 for `greedy` (100 games).
+
+The envs step in lockstep, so a step takes as long as its slowest worker. At a quarter of a second per label,
+an iteration of 128 steps takes at least half a minute, and 200 iterations about two hours. Ways to spend less:
+- fewer `--iters` or `--n-steps`, with more `--n-epochs` on each;
+- a smaller search (`--beam`, `--depth`, `--k-ghosts`);
+- `--budget-ms`, a limit per turn. It is not a good fit for a teacher: once the student has used up the
+  turn's budget with its detours, the remaining labels of that turn are the greedy bot's.
+
+The teacher's evaluation at the start plays `--eval-episodes` games in one process, which for `search`
+takes several minutes at the default of 50.
+
+### Step 2: fine-tune with PPO
+
+`run.init_from` loads the clone's weights into every policy. `ppo.bc_kl_coef` adds
+`c · KL(teacher ‖ policy)` over the legal actions to the loss, where the teacher is the same checkpoint,
+frozen. It keeps PPO from washing the warm start out while its first advantages are still noisy.
+
+| Key | What | Default |
+|---|---|---|
+| `ppo.bc_kl_coef` | the coefficient at update 0; 0 turns the penalty off, at no cost | 0 |
+| `ppo.bc_kl_updates` | N: the coefficient at update *u* is `bc_kl_coef × (1 − u / N)`, and 0 from update N on | 200 |
+
+- The penalty needs `run.init_from` and N ≥ 1; anything else is an error.
+- While it is on, each minibatch costs one more forward pass, through the teacher. At update N the
+  teacher is dropped.
+- With several policies or PBT, every policy is held to the same teacher with the same coefficient.
+- `--resume` loads the teacher from `run.init_from` again and continues the decay at the right update, so
+  keep that file until update N. After N it is no longer read.
+- Watch `loss/bc_kl`: how far the policy has moved from the clone ([metrics.md](metrics.md#loss-ppo-update-diagnostics)).
+
+`configs/experiments/bc-finetune.yaml` is `baseline-selfplay.yaml` plus the warm start and the penalty
+(0.2 over 200 updates, a starting point that has not been tuned).
+
+### Does it help? The comparison with PPO from scratch
+
+The question is how many env steps each arm needs to reach the greedy bot's game win rate on the
+benchmark, 0.765 on `bench-v1` ([benchmarks/README.md](../benchmarks/README.md#reference-scores)).
+Three arms, three seeds, same network and settings; each seed clones its own student:
+
+```bash
+E=configs/experiments
+for s in 0 1 2; do
+  python -m agents.ppo.distill --teacher bot:greedy --name bc-greedy-s$s --seed $s --hidden 2048 1024 512
+  I=run.init_from=runs/bc-greedy-s$s/checkpoints/best.pt
+  python -m agents.ppo.run --config $E/baseline-selfplay.yaml --name bcvs-scratch-s$s --resume run.seed=$s
+  python -m agents.ppo.run --config $E/bc-finetune.yaml --name bcvs-kl-s$s --resume run.seed=$s $I
+  python -m agents.ppo.run --config $E/bc-finetune.yaml --name bcvs-nokl-s$s --resume run.seed=$s $I ppo.bc_kl_coef=0
+done
+```
+
+`nokl` is the warm start without the penalty, to see what the penalty adds.
+
+```python
+from agents.ppo import load_metrics
+
+TARGET, STEPS = 0.765, 1024               # greedy on bench-v1; env steps per update (n_envs * n_steps)
+CLONING = {"scratch": 0, "kl": 200 * 1024, "nokl": 200 * 1024}   # distill: iters * n_envs * n_steps
+for arm, cloning in CLONING.items():
+    for s in range(3):
+        wins = load_metrics(f"runs/bcvs-{arm}-s{s}")["eval/bench/win_rate"].dropna()
+        reached = wins.index[(wins >= TARGET) & (wins.shift(-1) >= TARGET)]   # two evals in a row
+        steps = (reached[0] + 1) * STEPS if len(reached) else None
+        print(arm, s, "never" if steps is None else f"{steps:,} PPO steps, {steps + cloning:,} with cloning")
+```
+
+- **Two evals in a row** must reach the target: one eval of 200 games has a standard error of 0.03.
+- **Report both counts.** Cloning uses env steps too (205k with the defaults), plus the bot's time.
+- The first eval is at update 24 (25,600 env steps), so a clone that starts near the target shows up there.
+  Score the clone itself with
+  `python -m agents.ppo.benchmark eval benchmarks/bench-v1.jsonl runs/bc-greedy-s0/checkpoints/best.pt`.
+- Compare the final `eval/bench/win_rate` as well. A warm start that gets there sooner but levels off
+  lower has copied the bot's limits.
+
+**Results: pending.** The runs have not been done yet; they need the GPU server.
+
+| Arm | Env steps to 0.765 (3 seeds), PPO only / with cloning | Final `eval/bench/win_rate` |
+|---|---|---|
+| `scratch` | pending | pending |
+| `kl` | pending | pending |
+| `nokl` | pending | pending |
 
 ## Inspecting play
 
