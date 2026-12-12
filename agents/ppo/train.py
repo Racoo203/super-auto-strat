@@ -575,7 +575,10 @@ def _progress_line(update: int, m: dict) -> str:
             f"{int(m['train/episodes'])} eps, ret {m['train/ret']:.2f}, win {m['train/win_rate']:.0%}, "
             f"wins {m['train/wins']:.1f}, len {m['train/length']:.0f}"
         )
-    parts.append(f"ent {m['loss/entropy']:.2f}, kl {m['loss/approx_kl']:.1e}, {m['perf/sps']:.0f} sps")
+    if "loss/entropy" in m:  # PPO
+        parts.append(f"ent {m['loss/entropy']:.2f}, kl {m['loss/approx_kl']:.1e}, {m['perf/sps']:.0f} sps")
+    else:  # agents/dqn; no dqn/loss until learning starts
+        parts.append(f"eps {m['dqn/epsilon']:.2f}, loss {m.get('dqn/loss', float('nan')):.3f}, {m['perf/sps']:.0f} sps")
     if "ghosts/pool_size" in m:
         parts.append(f"ghosts {m['ghosts/pool_size']:.0f}")
     if "eval/win_rate" in m:
