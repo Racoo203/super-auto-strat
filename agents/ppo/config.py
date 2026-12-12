@@ -44,6 +44,7 @@ class RunConfig:
     # --- network (agents/ppo/core/network.py: build_model) ---
     arch: str = "mlp"           # network.ARCHS key; "mlp" = ActorCritic
     hidden: tuple[int, ...] = (2048, 1024, 512)  # trunk layer sizes of ActorCritic
+    shared_trunk: bool = True   # False: the value head gets its own trunk (same sizes, about twice the parameters)
     init_from: str = ""         # checkpoint whose weights start every policy (fresh optimizer, update 0)
     # load checkpoints / ghost pools saved by a different engine (sap/version.py) with a warning
     # instead of refusing them (--resume, init_from, selfplay.ghosts_from)

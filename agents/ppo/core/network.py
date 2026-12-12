@@ -1,4 +1,5 @@
 """Actor-critic network: one shared trunk, a policy head (logits) and a value head V(s).
+With run.shared_trunk=false the value head gets its own trunk instead.
 
 Why logits instead of a final Softmax:
   * Illegal actions are masked by setting their logit to a huge negative number *before* the
@@ -19,20 +20,31 @@ MASKED_LOGIT = -1e9  # not -inf: -inf gives 0 * -inf = NaN in the entropy
 
 
 class ActorCritic(nn.Module):
-    def __init__(self, n_states: int, n_actions: int, hidden: tuple[int, ...] = (2048, 1024, 512)):
+    """shared_trunk=False gives the value head a trunk of its own (value_trunk, same sizes), so the
+    value loss no longer shapes the policy's features, for about twice the parameters."""
+
+    def __init__(self, n_states: int, n_actions: int, hidden: tuple[int, ...] = (2048, 1024, 512),
+                 shared_trunk: bool = True):
         super().__init__()
+        self.n_states, self.n_actions = n_states, n_actions
+        self.trunk, last = self.make_trunk(n_states, hidden)
+        self.policy_head = nn.Linear(last, n_actions)  # pi(.|s) as logits
+        self.value_head = nn.Linear(last, 1)           # V(s): one number per state
+        self.value_trunk = None if shared_trunk else self.make_trunk(n_states, hidden)[0]
+
+    def make_trunk(self, n_states: int, hidden: tuple[int, ...]) -> tuple[nn.Module, int]:
+        """(module, output width). Subclasses override this to change the architecture."""
         layers, last = [], n_states
         for h in hidden:
             layers += [nn.Linear(last, h), nn.ReLU()]
             last = h
-        self.trunk = nn.Sequential(*layers)
-        self.policy_head = nn.Linear(last, n_actions)  # pi(.|s) as logits
-        self.value_head = nn.Linear(last, 1)           # V(s): one number per state
+        return nn.Sequential(*layers), last
 
     def forward(self, obs: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """obs: (B, n_states) -> logits (B, n_actions), value (B,)."""
         z = self.trunk(obs)
-        return self.policy_head(z), self.value_head(z).squeeze(-1)
+        z_value = z if self.value_trunk is None else self.value_trunk(obs)
+        return self.policy_head(z), self.value_head(z_value).squeeze(-1)
 
     def distribution(
         self, obs: torch.Tensor, action_mask: torch.Tensor
@@ -58,13 +70,14 @@ class ActorCritic(nn.Module):
 # `(n_states, n_actions, run_cfg) -> nn.Module` exposing forward(obs) -> (logits, value),
 # distribution(obs, mask) and act(obs, mask) like ActorCritic (subclassing it is the easy way).
 ARCHS = {
-    "mlp": lambda n_states, n_actions, cfg: ActorCritic(n_states, n_actions, hidden=tuple(cfg.hidden)),
+    "mlp": lambda n_states, n_actions, cfg: ActorCritic(
+        n_states, n_actions, hidden=tuple(cfg.hidden), shared_trunk=getattr(cfg, "shared_trunk", True)),
 }
 
 
 def build_model(cfg, n_states: int, n_actions: int) -> nn.Module:
     """The network `cfg.run.arch` names (default "mlp" = ActorCritic with `cfg.run.hidden`).
-    cfg: an ExperimentConfig, or its RunConfig (anything with arch and hidden)."""
+    cfg: an ExperimentConfig, or its RunConfig (anything with arch and hidden; shared_trunk is optional)."""
     cfg = getattr(cfg, "run", cfg)
     arch = getattr(cfg, "arch", "mlp") or "mlp"
     if arch not in ARCHS:
