@@ -213,3 +213,14 @@ def test_repo_configs_load():
     assert (ROOT / cfg.eval.benchmark).exists()
     tune = load_config(ROOT / "configs" / "tune" / "ppo-core.yaml")  # its search: section is skipped
     assert (tune.run.n_updates, tune.eval.every, tune.eval.benchmark) == (200, 20, cfg.eval.benchmark)
+
+
+@pytest.mark.parametrize("algo", ["reinforce", "a2c"])
+def test_policy_gradient_configs_differ_from_the_ppo_baseline_only_in_the_update_rule(algo):
+    from agents.ppo.experiments import config_diff
+
+    experiments = ROOT / "configs" / "experiments"
+    base, cfg = load_config(experiments / "baseline-selfplay.yaml"), load_config(experiments / f"{algo}.yaml")
+    diff = {"ppo.algo", "ppo.n_epochs", "ppo.minibatch_size"} | ({"ppo.gae_lambda"} if algo == "reinforce" else set())
+    assert cfg.ppo.algo == algo and set(config_diff(base, cfg)) == diff
+    assert cfg.ppo.effective() == cfg.ppo  # the file states what the algo forces

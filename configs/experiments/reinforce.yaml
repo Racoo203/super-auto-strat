@@ -1,0 +1,16 @@
+# REINFORCE with a value baseline: what PPO has to beat (docs/training.md, "Is PPO worth it?").
+#
+#   python -m agents.ppo.run --config configs/experiments/reinforce.yaml --name reinforce-s0 --resume
+#
+# Everything but the update rule (env steps, seed, opponents, benchmark, network) comes from the
+# PPO baseline, so the two runs are matched.
+
+defaults:
+  - baseline-selfplay.yaml
+
+ppo:
+  algo: reinforce
+  # Forced by algo (PPOParams.effective); written out so the saved config shows what ran.
+  gae_lambda: 1.0    # Monte-Carlo returns
+  n_epochs: 1
+  minibatch_size: 0  # the whole batch
