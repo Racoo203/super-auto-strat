@@ -2,8 +2,11 @@
 
 from .base import Bot
 from .bots import BuyOneBot, GreedyBot, StackerBot
+from .search import SearchBot
 
-BOTS: dict[str, type[Bot]] = {"greedy": GreedyBot, "stacker": StackerBot, "buy_one": BuyOneBot}
+BOTS: dict[str, type[Bot]] = {
+    "greedy": GreedyBot, "stacker": StackerBot, "buy_one": BuyOneBot, "search": SearchBot,
+}
 
 
 def make_bot(name: str, **options) -> Bot:

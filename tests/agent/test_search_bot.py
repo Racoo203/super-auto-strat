@@ -6,13 +6,21 @@ import pytest
 
 pytest.importorskip("torch")  # agents.baselines.play uses agents.ppo.evaluation.evaluate
 
-from agents.baselines.search import BattleScorer, clone_game, ghost_panel, state_key  # noqa: E402
+from agents.baselines import make_bot  # noqa: E402
+from agents.baselines.base import REROLL, buy_pet  # noqa: E402
+from agents.baselines.bots import GreedyBot  # noqa: E402
+from agents.baselines.search import BattleScorer, SearchBot, clone_game, ghost_panel, state_key  # noqa: E402
+from agents.ppo.evaluation.evaluate import Policy, play_episode  # noqa: E402
+from sap.env import SapEnv  # noqa: E402
 from sap.env.actions import ACTIONS, apply_action  # noqa: E402
 from sap.env.masking import is_legal  # noqa: E402
 from sap.game import Game  # noqa: E402
 from sap.ghosts import Ghost, GhostPool  # noqa: E402
 from sap.pets import Pet, make_pet  # noqa: E402
 from sap.team import Team  # noqa: E402
+
+
+SMALL = dict(beam=3, depth=5, k_ghosts=4)  # fast settings; the ghosts are the default benchmark's
 
 
 def pool_of(*teams: tuple[int, Team]) -> GhostPool:
@@ -83,3 +91,109 @@ def test_score_is_the_mean_outcome_and_an_empty_team_loses():
     assert BattleScorer([weak, strong]).score(game) == 0.0
     assert BattleScorer([weak, strong]).score(game, 1) == 1.0  # only the first ghost
     assert BattleScorer([weak]).score(game_with([], [])) == -1.0
+
+
+# --- planning ----------------------------------------------------------------------------------
+def test_search_takes_only_legal_actions_over_ten_games():
+    bot = make_bot("search", **SMALL)
+    assert isinstance(bot, Policy)
+    env = SapEnv()
+    for seed in range(10):
+        bot.reset()
+        obs, info = env.reset(seed=seed)
+        done = False
+        while not done:
+            mask = info["action_mask"]
+            action = bot.act(env, obs, mask)
+            assert mask[action], f"illegal action {action} (seed {seed})"
+            obs, _, terminated, truncated, info = env.step(action)
+            assert not info.get("invalid_action")
+            done = terminated or truncated
+
+
+def test_search_is_deterministic_and_keeps_nothing_between_games():
+    def actions(bot, seed):
+        return [s.action for s in play_episode(bot, SapEnv(), seed=seed, record_frames=False).steps]
+
+    bot = make_bot("search", **SMALL)
+    first = actions(bot, 3)
+    actions(bot, 4)
+    assert actions(bot, 3) == first == actions(make_bot("search", **SMALL), 3)
+
+
+def test_search_buys_the_pet_that_beats_the_ghosts():
+    """Gold for one pet. The 1/12 has the most stats but loses to the 3/6 ghost; the 6/4 wins."""
+    ghosts = pool_of(*[(1, Team("g", [Pet("Fish", 3, 6)])) for _ in range(8)])
+    game = game_with([], [Pet("Pig", 1, 12), Pet("Beaver", 6, 4)], credits=3)
+    plan = SearchBot(ghosts=ghosts, k_ghosts=8).plan(game)
+    assert plan.actions == (buy_pet(1),) and plan.score == 1.0
+
+    env = SapEnv()
+    env.reset(seed=0)
+    env.game = game
+    assert GreedyBot().act(env, None, env.action_masks()) == buy_pet(0)  # stats alone pick the loser
+
+
+def test_search_changes_the_lineup_when_only_that_wins():
+    """No gold: only moving a pet can change the result."""
+    team = [Pet("Beaver", 1, 1), Pet("Fish", 5, 6)]
+    ghosts = pool_of((1, Team("g", [Pet("Pig", 5, 5), Pet("Fish", 1, 1)])))
+    for pets in (team, team[::-1]):
+        game = game_with([p.copy() for p in pets], [], credits=0)
+        bot = SearchBot(ghosts=ghosts, k_ghosts=1)
+        plan = bot.plan(game)
+        scores = [bot.scorer(1).score(game_with([p.copy() for p in q], [])) for q in (team, team[::-1])]
+        assert plan.score == max(scores)
+    assert scores[0] != scores[1]
+
+
+def test_plan_does_not_depend_on_the_real_rng():
+    """The bot must not foresee rerolls: a game with the same contents and other luck gets the same plan."""
+    env = SapEnv()
+    env.reset(seed=5)
+    bot = SearchBot(**SMALL)
+    plan = bot.plan(env.game)
+    env.game.rng.seed(999)
+    state = env.game.rng.getstate()
+    assert SearchBot(**SMALL).plan(env.game) == plan
+    assert env.game.rng.getstate() == state
+
+
+def test_search_rerolls_a_bad_shop_and_then_plans_again(monkeypatch):
+    """Free slots, gold, and a shop that can only lose: rerolling is worth it."""
+    ghosts = pool_of((1, Team("g", [Pet("Fish", 1, 2)])))
+    env = SapEnv()
+    env.reset(seed=0)
+    env.game.store.pet_slots = [Pet("Fish", 0, 1) for _ in range(3)]
+    env.game.store.item_slots = []
+    bot = SearchBot(ghosts=ghosts, k_ghosts=1)
+    plans = []
+    real_plan = bot.plan
+    monkeypatch.setattr(bot, "plan", lambda *a, **k: plans.append(real_plan(*a, **k)) or plans[-1])
+    while env.game.round == 1:
+        env.step(bot.act(env, None, env.action_masks()))
+    assert plans[0].actions[-1] == REROLL
+    assert len(plans) >= 2
+
+
+def test_budget_stops_the_search_but_still_gives_a_legal_turn():
+    bot = SearchBot(budget_ms=0.001)
+    env = SapEnv()
+    obs, info = env.reset(seed=1)
+    bot.reset()
+    while env.game.round == 1:
+        action = bot.act(env, obs, info["action_mask"])
+        assert info["action_mask"][action]
+        obs, _, _, _, info = env.step(action)
+    assert len(env.game.team) >= 3  # out of time: it shops like greedy instead of passing
+
+
+def test_plan_respects_the_action_limit():
+    env = SapEnv()
+    env.reset(seed=2)
+    assert len(SearchBot(**SMALL).plan(env.game, max_actions=1).actions) <= 1
+
+
+def test_bad_options_are_rejected():
+    with pytest.raises(ValueError, match="at least"):
+        SearchBot(beam=0)
