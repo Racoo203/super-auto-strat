@@ -12,17 +12,18 @@ runs its own bot, so a slow bot (`search`) labels N envs at once.
 
 import gymnasium as gym
 
+from .base import Bot
 from .registry import make_bot
 
 
 class BotLabels(gym.Wrapper):
-    """`bot`: a name for make_bot, `options`: its constructor arguments. Every game starts with
+    """`bot`: a name for make_bot, `options`: its constructor arguments; or a bot of this env's own. Every game starts with
     bot.reset(). The state a game ended in has no label: there is nothing left to decide. With
     SAME_STEP autoreset the vector env's info then holds the next game's first label, like its mask."""
 
-    def __init__(self, env: gym.Env, bot: str, options: dict | None = None):
+    def __init__(self, env: gym.Env, bot: str | Bot, options: dict | None = None):
         super().__init__(env)
-        self.bot = make_bot(bot, **(options or {}))
+        self.bot = make_bot(bot, **(options or {})) if isinstance(bot, str) else bot
         self.bot_action: int | None = None  # the label of the current state (None: the game is over)
 
     def reset(self, *, seed: int | None = None, options: dict | None = None):
