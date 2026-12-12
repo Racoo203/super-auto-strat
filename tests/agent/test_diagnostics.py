@@ -5,7 +5,9 @@ import pytest
 torch = pytest.importorskip("torch")
 from torch import nn  # noqa: E402
 
-from agents.ppo import ActorCritic  # noqa: E402
+from agents.ppo import (  # noqa: E402
+    ActorCritic, ExperimentConfig, PPOParams, RolloutBuffer, load_metrics, load_runs, ppo_update, train,
+)
 from agents.ppo.core.diagnostics import (  # noqa: E402
     MAX_SAMPLES, dormant_fraction, effective_rank, network_diagnostics, param_count,
 )
@@ -75,3 +77,44 @@ def test_large_batches_are_subsampled():
 
 def test_networks_without_heads_or_activations_still_report_params():
     assert set(network_diagnostics(nn.Linear(3, 2), torch.rand(4, 3))) == {"diag/params"}
+
+
+def tiny_cfg(tmp_path, **kw):
+    return ExperimentConfig.from_flat({**dict(
+        n_envs=4, n_steps=8, n_updates=3, minibatch_size=16, hidden=(16, 8), async_envs=False,
+        eval_every=2, eval_episodes=1, checkpoint_every=0, runs_dir=str(tmp_path)), **kw})
+
+
+def test_training_logs_diagnostics_at_each_eval(tmp_path):
+    result = train(tiny_cfg(tmp_path), "diag", log_fn=None)
+    m = load_metrics(result.run_dir)
+    per_eval = ["diag/dormant/l0", "diag/dormant/l1", "diag/dormant_frac", "diag/srank", "diag/srank_frac", "diag/params"]
+    for k in per_eval:
+        assert list(m[k].notna()) == [False, True, True], k  # evals: update 1 and the last one
+    assert m["diag/params"].iloc[-1] == param_count(result.model)
+    assert m["diag/grad_norm"].notna().all() and (m["diag/grad_norm"] > 0).all()
+    assert load_runs(runs_dir=str(tmp_path)).iloc[-1]["user_attrs_n_params"] == param_count(result.model)
+
+
+def test_each_policy_logs_its_own_diagnostics(tmp_path):
+    m = load_metrics(train(tiny_cfg(tmp_path, n_policies=2, n_updates=1), "duel", log_fn=None).run_dir)
+    for k in ("grad_norm", "dormant_frac", "srank", "params"):
+        assert {f"diag/{k}", f"diag/p1/{k}"} <= set(m.columns)
+    assert {"loss/policy", "loss/p1/policy"} <= set(m.columns)
+
+
+def test_grad_norm_is_measured_before_clipping():
+    torch.manual_seed(0)
+    norms = []
+    for max_grad_norm in (1e-6, 1e6):
+        torch.manual_seed(1)
+        model = ActorCritic(N_STATES, N_ACTIONS, hidden=(8,))
+        buf = RolloutBuffer(4, 2, N_STATES, N_ACTIONS, "cpu")
+        buf.obs.uniform_()
+        buf.masks.fill_(True)
+        buf.log_probs.fill_(-1.4)
+        buf.advantages.normal_()
+        buf.returns.normal_()
+        params = PPOParams(n_epochs=1, minibatch_size=8, max_grad_norm=max_grad_norm)
+        norms.append(ppo_update(model, torch.optim.Adam(model.parameters()), buf, params)["diag/grad_norm"])
+    assert norms[0] == pytest.approx(norms[1]) and norms[0] > 1e-3
