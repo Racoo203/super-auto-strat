@@ -1,5 +1,6 @@
 """The sweep runner (agents/ppo/cli/sweep.py) and the capacity sweep it was written for."""
 
+import importlib.util
 from pathlib import Path
 
 import pytest
@@ -83,3 +84,27 @@ def test_sweep_trains_skips_finished_runs_and_survives_a_crash(tiny, tmp_path, m
 
     with pytest.raises(ConfigMismatchError, match="ppo.lr"):
         sweep_mod.sweep(sweep_mod.plan(tiny, ["ppo.lr=0.1"]), storage, log_fn=lambda _: None)
+
+
+def test_the_capacity_report_reads_the_sweep_and_lists_what_is_missing(tiny, tmp_path):
+    spec = importlib.util.spec_from_file_location("capacity_report", ROOT / "scripts" / "capacity_report.py")
+    report = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(report)
+
+    runs = sweep_mod.plan(tiny)
+    with pytest.raises(SystemExit, match="no usable runs"):
+        report.build(runs, tmp_path / "out", log_fn=lambda _: None)
+    sweep_mod.sweep([r for r in runs if r.name != "tiny-mlp-8-8-s2"], f"sqlite:///{(tmp_path / 'o.db').as_posix()}",
+                    log_fn=lambda _: None)
+    logs = []
+    s = report.build(runs, tmp_path / "out", log_fn=logs.append)
+    assert any("tiny-mlp-8-8-s2" in line for line in logs)
+    assert {p.name for p in (tmp_path / "out").iterdir()} == {
+        "win_rate_vs_params.png", "win_rate_vs_time.png", "diag_curves.png", "summary.csv"}
+    assert dict(zip(s["variant"], s["seeds"])) == {"mlp-8-8": 1, "simba-8x2": 2}
+    assert s["win_rate"].between(0, 1).all() and (s["train_hours"] > 0).all() and (s["params"] > 0).all()
+
+    # the same runs against a longer target are unfinished: left out unless partial
+    longer = sweep_mod.plan(tiny, ["run.n_updates=9"])
+    assert report.collect(longer)[0] == {}
+    assert set(report.collect(longer, partial=True)[0]) == {"mlp-8-8", "simba-8x2"}

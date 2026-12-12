@@ -116,7 +116,7 @@ def main(argv=None) -> None:
     ap.add_argument("overrides", nargs="*", metavar="group.key=value", help="change every run's fixed settings")
     ap.add_argument("--config", required=True, metavar="YAML", help="sweep file, e.g. configs/sweeps/capacity.yaml")
     ap.add_argument("--only", nargs="+", metavar="VARIANT", help="run just these variants")
-    ap.add_argument("--seeds", type=int, nargs="+", help="instead of the file's seeds")
+    ap.add_argument("--seeds", type=int, nargs="+", help="instead of the file's seeds (put group.key=value overrides before --seeds and --only)")
     ap.add_argument("--dry-run", action="store_true", help="list the runs; train nothing")
     ap.add_argument("--storage", default=None, help="default sqlite:///<run.runs_dir>/optuna.db")
     args = ap.parse_intermixed_args(argv)
