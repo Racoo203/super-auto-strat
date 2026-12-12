@@ -4,6 +4,7 @@ import importlib.util
 import json
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -32,6 +33,13 @@ def data(gen):
 
 def test_committed_files_are_up_to_date(gen, data):
     assert gen.check(gen.data_text(data)) == [], "run `make system-docs` and commit docs/system/"
+
+
+def test_conflicted_files_are_listed_once(gen, monkeypatch):
+    """Mid-merge, `git ls-files` prints an unmerged path once per stage."""
+    out = SimpleNamespace(stdout="sap/b.py\nsap/b.py\nsap/b.py\nsap/a.py\n")
+    monkeypatch.setattr(gen.subprocess, "run", lambda *a, **k: out)
+    assert gen._tracked("sap") == ["sap/a.py", "sap/b.py"]
 
 
 def test_data_matches_the_engine(data):
