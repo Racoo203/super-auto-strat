@@ -287,8 +287,9 @@ def main(argv=None) -> None:
     )
     result = distill(args.teacher, cfg, args.name, iters=args.iters, beta=args.beta, value_coef=args.value_coef,
                      from_rollouts=args.from_rollouts, bot_options=bot_options)
+    config = "bc-finetune" if bot else "baseline-selfplay"
     print(f"done: {result.run_name} -> {result.run_dir}  (best eval battle win rate: {result.best_objective})\n"
-          f"fine-tune with: python -m agents.ppo.run --config configs/experiments/baseline-selfplay.yaml "
+          f"fine-tune with: python -m agents.ppo.run --config configs/experiments/{config}.yaml "
           f"--name {result.run_name}-ppo run.init_from={(result.run_dir / 'checkpoints' / 'best.pt').as_posix()} --resume")
 
 
