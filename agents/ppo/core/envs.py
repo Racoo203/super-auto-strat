@@ -15,13 +15,16 @@ import sap.env  # noqa: F401  (registers SuperAutoStrat-v0)
 from sap.env import ENV_ID
 
 
-def make_vec_env(n_envs: int, async_envs: bool = True, seed: int | None = None, **env_kwargs):
+def make_vec_env(n_envs: int, async_envs: bool = True, seed: int | None = None, wrappers=(), **env_kwargs):
     """Returns (envs, obs, action_mask) with obs (N, n_states) and mask (N, n_actions).
 
     SAME_STEP autoreset: when an env finishes, the obs/info it returns already belong to the
     fresh episode (and info["action_mask"] is the new episode's mask), which keeps the buffer
     convention in buffer.py simple. The default NEXT_STEP mode would instead ignore the action
     on the step after `done`, which you'd have to special-case.
+
+    wrappers: functions env -> wrapped env, applied to each env inside its worker, e.g.
+    agents.baselines.BotLabels (picklable: use functools.partial, not a lambda, for arguments).
     """
     envs = gym.make_vec(
         ENV_ID,
@@ -29,6 +32,7 @@ def make_vec_env(n_envs: int, async_envs: bool = True, seed: int | None = None, 
         vectorization_mode="async" if async_envs else "sync",
         vector_kwargs={"autoreset_mode": gym.vector.AutoresetMode.SAME_STEP,
                        **({"context": "spawn"} if async_envs else {})},
+        wrappers=list(wrappers),
         **env_kwargs,
     )
     obs, info = envs.reset(seed=seed)

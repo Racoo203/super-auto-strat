@@ -49,6 +49,10 @@ class Bot:
     def reset(self) -> None:
         """Called before each game; bots that keep per-turn state override it."""
 
+    def overruled(self) -> None:
+        """The action `act` just returned was not played: someone else chose another one (see
+        labels.py). Bots that count their own actions override it to take the last one back."""
+
     def act(self, env: SapEnv, obs: np.ndarray, mask: np.ndarray) -> int:
         return self.first_legal(mask, self.preferences(env))
 
