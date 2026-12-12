@@ -93,14 +93,24 @@ own seats. Measuring changes neither the network nor the random state.
 
 | Key | Definition | Unit | `file:line` |
 |---|---|---|---|
-| `diag/dormant/l0`, `/l1`, ... | dormant share of hidden layer *i* (counted from the input): units whose mean absolute activation is at most 0.025 × the layer's mean (Sokar et al. 2023). An all-zero layer counts as 1. For `simba`, layer *i* is the wide layer inside block *i* | fraction 0–1 | `agents/ppo/core/diagnostics.py:23` |
+| `diag/dormant/l0`, `/l1`, ... | dormant share of hidden layer *i* (counted from the input): units whose mean absolute activation is at most 0.025 × the layer's mean (Sokar et al. 2023). An all-zero layer counts as 1. For `simba`, layer *i* is the wide layer inside block *i*; for `entity`, see below | fraction 0–1 | `agents/ppo/core/diagnostics.py:23` |
 | `diag/dormant/v0`, `/v1`, ... | the same for the value head's own trunk. Only with `run.shared_trunk=false` | fraction 0–1 | `agents/ppo/core/diagnostics.py:23` |
 | `diag/dormant_frac` | dormant units / units, over all those layers | fraction 0–1 | `agents/ppo/core/diagnostics.py:68` |
-| `diag/srank` | effective rank of the last hidden layer (the policy head's input): the smallest *k* whose *k* largest singular values hold 99% of their sum (srank, δ = 0.01). Not centred | directions | `agents/ppo/core/diagnostics.py:33` |
+| `diag/srank` | effective rank of the last hidden layer (the policy head's input): the smallest *k* whose *k* largest singular values hold 99% of their sum (srank, δ = 0.01). Not centred. For `entity`, see below | directions | `agents/ppo/core/diagnostics.py:33` |
 | `diag/srank_frac` | `srank / min(samples, layer width)`. Use this one to compare widths | fraction 0–1 | `agents/ppo/core/diagnostics.py:68` |
 | `diag/srank_value`, `diag/srank_value_frac` | the same for the value head's input. Only with `run.shared_trunk=false` | directions, fraction | `agents/ppo/core/diagnostics.py:68` |
 | `diag/params` | trainable parameters (also the Optuna user attr `n_params`) | count | `agents/ppo/core/diagnostics.py:43` |
 | `diag/grad_norm` | gradient norm over all parameters **before** clipping to `ppo.max_grad_norm`, mean over every minibatch of every epoch | dimensionless | `agents/ppo/train.py:143`, `:160` |
+
+The `entity` network applies its layers to each of its 19 tokens, so there a sample is one token of one
+observation, not one observation:
+
+- **Dormancy** is pooled over the tokens. `l0` to `l2` are the pet, item and globals MLPs, then one layer per
+  transformer layer (its wide layer), then the five pair layers of the policy head: `buy_pet` into a free
+  slot, `buy_pet` onto a pet, `buy_item`, `combine`, `move`. At `run.hidden=[128,128]` that is `l3`–`l4` and
+  `l5`–`l9`.
+- **`srank`** is the rank of the encoder's output, the embeddings of all entities. `srank_value` is measured
+  on the pooled embedding, one per observation.
 
 Four more belong to the same picture and are already logged every update, so they have no `diag/`
 copy: `loss/explained_var`, `loss/entropy`, `loss/approx_kl` and `loss/clip_frac` (above).

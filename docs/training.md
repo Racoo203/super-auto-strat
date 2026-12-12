@@ -47,6 +47,7 @@ are relative to the working directory, not to the YAML file.
 | `configs/experiments/reinforce.yaml`, `a2c.yaml` | the same run with a vanilla policy gradient instead of PPO ([below](#is-ppo-worth-it-the-policy-gradient-baselines)) |
 | `configs/tune/ppo-core.yaml` | the tuning trials' fixed settings and search space ([tuning.md](tuning.md)) |
 | `configs/sweeps/capacity.yaml` | the network-size sweep: 8 networks × 3 seeds ([below](#sweeps)) |
+| `configs/sweeps/entity.yaml` | the entity network against those 8, same settings and seeds ([below](#sweeps)) |
 | `configs/pbt/pbt-4.yaml` | population-based training with four members ([below](#population-based-training)) |
 
 ### Networks
@@ -55,6 +56,7 @@ are relative to the working directory, not to the YAML file.
 |---|---|
 | `run.arch=mlp` (default) | ReLU MLP; `run.hidden` lists its layer sizes |
 | `run.arch=simba` | SimBa (Lee et al., ICLR 2025): running observation normalisation, then residual blocks with LayerNorm. `run.hidden` is the width once per block: `'run.hidden=[256,256]'` is width 256 with 2 blocks. Unequal sizes are an error, so always set `run.hidden` with it |
+| `run.arch=entity` | a transformer over the pets and items: one token per team, shop pet and shop item slot plus one for the globals, and each action's logit read off the slots it names ([ADR 0006](decisions/0006-entity-encoder.md)). `run.hidden` is the width once per transformer layer: `'run.hidden=[128,128]'` is width 128 with 2 layers. Unequal sizes, or a width not divisible by its 4 heads, are an error, so always set `run.hidden` with it |
 | `run.shared_trunk=false` | the value head gets its own trunk of the same sizes (about twice the parameters), so the value loss no longer shapes the policy's features |
 
 SimBa's observation statistics are part of the checkpoint. They only change after each PPO update,
@@ -97,6 +99,21 @@ benchmark win rate against parameters and against training time, the `diag/*` cu
 the result: [metrics.md](metrics.md#reading-them-too-small-too-big-or-losing-plasticity).
 
 Results: pending. The sweep has not been run yet.
+
+**The entity sweep**, `configs/sweeps/entity.yaml`, adds the entity network (width 128, 2 layers) to the
+same eight networks, at the same env steps and seeds. Its runs are separate from the capacity sweep's, so
+once that one has picked a size, train just the two that matter:
+
+```
+python -m agents.ppo.sweep --config configs/sweeps/entity.yaml --only entity-128x2 <best variant>
+python scripts/capacity_report.py --config configs/sweeps/entity.yaml --only entity-128x2 <best variant>
+```
+
+The report goes to `runs/entity-report/`. Compare the win rates at equal env steps, and look at the training
+time too: the entity network has fewer parameters but costs more per step. The rule for making it the
+default is in [ADR 0006](decisions/0006-entity-encoder.md#comparison-pending).
+
+Results: pending. The comparison has not been run yet.
 
 ## From Python
 
@@ -192,7 +209,7 @@ run (`--updates is gone: ... Use run.n_updates=<value>`).
 | `--keep-checkpoints` | `run.keep_checkpoints` (numbered checkpoints kept, 0 = all) | 3 |
 | `--runs-dir` | `run.runs_dir` | runs |
 | `--hidden N [N ...]` | `run.hidden`, a list: `'run.hidden=[512,256]'` | [2048, 1024, 512], or the `run.init_from` checkpoint's |
-| `--arch` | `run.arch` (`network.ARCHS` key: `mlp`, `simba`) | mlp |
+| `--arch` | `run.arch` (`network.ARCHS` key: `mlp`, `simba`, `entity`) | mlp |
 | `--init-from CKPT` | `run.init_from`: start every policy from these weights (fresh optimizer, update 0) | – |
 | `--ghosts-from RUN\|FILE` (repeatable) | `selfplay.ghosts_from`, a list: `'selfplay.ghosts_from=[runs/a,runs/b]'`. Saved ghost pools loaded as frozen opponents | [] |
 | `--ghost-frozen-prob` | `selfplay.ghost_frozen_prob`: chance an opponent is one of those frozen ghosts | 0.2 |

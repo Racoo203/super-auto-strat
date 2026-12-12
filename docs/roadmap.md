@@ -128,3 +128,9 @@ parameter count; `run.arch: simba` and `run.shared_trunk` add networks to compar
 `scripts/capacity_report.py` plots `configs/sweeps/capacity.yaml`. The sweep itself still has to be
 run on the server ([metrics.md](metrics.md#diag-network-capacity)): branch
 [`analysis/capacity-diagnostics`](plans/analysis-capacity-diagnostics.md).
+
+The entity encoder: `run.arch: entity` treats the observation as a set of pets and items (a transformer
+over one token per slot) and reads each action's logit off the slots it names. `mlp` stays the default:
+`configs/sweeps/entity.yaml` compares it with the MLP and SimBa sizes, and still has to be run on the server
+([ADR 0006](decisions/0006-entity-encoder.md)): branch
+[`arch/entity-encoder`](plans/arch-entity-encoder.md).

@@ -78,7 +78,7 @@ Read these in order the first time. After that, jump to whatever you need.
 | [Glossary](docs/glossary.md) | ghost, seat, update, trial, objective… every term in one place |
 | [Fidelity](docs/fidelity.md) | where the engine still differs from the real Turtle Pack, and which branch fixes each difference |
 | [Roadmap](docs/roadmap.md) | what comes now, next and later, one branch per item |
-| [Decision records](docs/decisions/README.md) | why ghost self-play, why this objective, why a flat MLP, why PBT this way |
+| [Decision records](docs/decisions/README.md) | why ghost self-play, why this objective, why a flat MLP (and the entity encoder that may replace it), why PBT this way |
 
 ### Use it
 

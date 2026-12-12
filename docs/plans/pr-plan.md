@@ -28,15 +28,6 @@ PRs 1–12 come from the audit; PRs 13–20 come from the architecture and basel
 | 19 | `train/masked-dqn-baseline` (optional) | 13 | New training mode |
 | 20 | `train/expert-iteration` (later) | 14, 18 | New training mode |
 | 21 | `docs/system-explorer` | none (rebase after 13 or 11 merge; its drift check will flag what changed) | No |
-| 13 | `env/round-discount` | none | No, but returns change: don't compare runs across it |
-| 14 | `eval/turn-search-bot` | none | No |
-| 15 | `train/vanilla-pg-baseline` | 13 | No |
-| 16 | `analysis/capacity-diagnostics` | 13 | No |
-| 17 | `arch/entity-encoder` | 16 | New arch only; `mlp` checkpoints still load |
-| 18 | `train/bc-pretrain` | 14 | No |
-| 19 | `train/masked-dqn-baseline` (optional) | 13 | New training mode |
-| 20 | `train/expert-iteration` (later) | 14, 18 | New training mode |
-| 21 | `docs/system-explorer` | none (rebase after 13 or 11 merge; its drift check will flag what changed) | No |
 
 ## Checklist
 
@@ -58,7 +49,7 @@ Status checked 2026-12-11 against local `main` at `cde349b` (merge commits #1 to
 - [x] 14. `eval/turn-search-bot` (pending; the 100-game benchmark scores still have to be run)
 - [x] 15. `train/vanilla-pg-baseline` (pending; the 3-seed comparison still has to be run)
 - [x] 16. `analysis/capacity-diagnostics` (pending; the sweep still has to be run)
-- [ ] 17. `arch/entity-encoder` (pending)
+- [x] 17. `arch/entity-encoder` (pending; the 3-seed comparison still has to be run)
 - [ ] 18. `train/bc-pretrain` (pending)
 - [ ] 19. `train/masked-dqn-baseline` (optional, pending)
 - [ ] 20. `train/expert-iteration` (later, pending)

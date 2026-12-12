@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="commit" content="621f204700ac4336dfab8de4a133ca66841ea0a5">
+<meta name="commit" content="862b711f7ebb4236d613bd4e93d8474596fe5a2d">
 <title>Super Auto Strat: system explorer</title>
 <!--
   GENERATED from docs/system/template.html by scripts/build_system_docs.py (`make system-docs`).
@@ -1656,7 +1656,7 @@ summary { cursor: pointer; }
      "key": "run.arch",
      "type": "str",
      "default": "mlp",
-     "comment": "network.ARCHS key: \"mlp\" = ActorCritic, \"simba\" = SimbaActorCritic",
+     "comment": "network.ARCHS key: \"mlp\" = ActorCritic, \"simba\" = SimbaActorCritic, \"entity\" = EntityActorCritic",
      "section": "network (agents/ppo/core/network.py: build_model)",
      "line": 45
     },
@@ -1668,7 +1668,7 @@ summary { cursor: pointer; }
       1024,
       512
      ],
-     "comment": "trunk layer sizes; simba: the width, once per block",
+     "comment": "trunk layer sizes; simba, entity: the width, once per block / transformer layer",
      "section": "network (agents/ppo/core/network.py: build_model)",
      "line": 46
     },
@@ -2296,7 +2296,7 @@ summary { cursor: pointer; }
       "diag/dormant/l0",
       "diag/dormant/l1"
      ],
-     "definition": "dormant share of hidden layer *i* (counted from the input): units whose mean absolute activation is at most 0.025 × the layer's mean (Sokar et al. 2023). An all-zero layer counts as 1. For `simba`, layer *i* is the wide layer inside block *i*"
+     "definition": "dormant share of hidden layer *i* (counted from the input): units whose mean absolute activation is at most 0.025 × the layer's mean (Sokar et al. 2023). An all-zero layer counts as 1. For `simba`, layer *i* is the wide layer inside block *i*; for `entity`, see below"
     },
     {
      "keys": [
@@ -2315,7 +2315,7 @@ summary { cursor: pointer; }
      "keys": [
       "diag/srank"
      ],
-     "definition": "effective rank of the last hidden layer (the policy head's input): the smallest *k* whose *k* largest singular values hold 99% of their sum (srank, δ = 0.01). Not centred"
+     "definition": "effective rank of the last hidden layer (the policy head's input): the smallest *k* whose *k* largest singular values hold 99% of their sum (srank, δ = 0.01). Not centred. For `entity`, see below"
     },
     {
      "keys": [
@@ -2650,6 +2650,10 @@ summary { cursor: pointer; }
    "doc": "Network-capacity diagnostics: is the network too small, too big, or losing plasticity?"
   },
   {
+   "path": "agents/ppo/core/entity.py",
+   "doc": "Entity encoder and pointer head: the observation as a set of pets and items instead of one flat vector."
+  },
+  {
    "path": "agents/ppo/core/envs.py",
    "doc": "Parallel actors: N copies of the game in a gymnasium vector env."
   },
@@ -2880,6 +2884,12 @@ summary { cursor: pointer; }
    "title": "0005. Discount once per round, not once per shop action",
    "status": "Accepted (branch `env/round-discount`).",
    "summary": "`SapEnv.step` reports `info[\"round_end\"]` (and `info[\"round_shop_actions\"]`) on every step that ran a battle, whether the agent ended the turn or `max_shop_actions` did."
+  },
+  {
+   "file": "docs/decisions/0006-entity-encoder.md",
+   "title": "0006. An entity encoder with pointer-style action logits",
+   "status": "Proposed (branch `arch/entity-encoder`).",
+   "summary": "`EntityActorCritic` (`agents/ppo/core/network.py:153`), built from `agents/ppo/core/entity.py`:"
   }
  ],
  "docs": [
