@@ -72,7 +72,7 @@ from .config import ExperimentConfig, PPOParams, get_device
 from .core.envs import make_vec_env
 from .evaluation.evaluate import evaluate, head_to_head, save_replays, summarize_records
 from .experiments import Run
-from .core.losses import entropy_bonus, ppo_clip_loss, value_loss
+from .core.losses import entropy_bonus, policy_loss, value_loss
 from .core.network import ActorCritic, build_model
 from .core.policies import PolicySet, seat_policies
 from .core.rollout import collect_rollout
@@ -109,8 +109,8 @@ class TrainResult:
 def ppo_update(model, optimizer, buffer: RolloutBuffer, params: PPOParams, envs=None) -> dict[str, float]:
     """K epochs of minibatch updates on the collected batch. Returns mean loss diagnostics.
 
-    envs: only these env columns (this policy's seats, when several policies share the buffer).
-    """
+    envs: only these env columns (this policy's seats, when several policies share the buffer)."""
+    params = params.effective()  # algo "reinforce" / "a2c": one epoch, one whole-batch minibatch
     stats: dict[str, list[float]] = {k: [] for k in ("policy", "value", "entropy", "approx_kl", "clip_frac")}
     for _ in range(params.n_epochs):
         for mb in buffer.minibatches(params.minibatch_size, envs):
@@ -122,7 +122,7 @@ def ppo_update(model, optimizer, buffer: RolloutBuffer, params: PPOParams, envs=
             if params.normalize_advantage:
                 advantages = (advantages - advantages.mean()) / (advantages.std() + 1e-8)
 
-            pl = ppo_clip_loss(new_log_probs, mb["log_probs"], advantages, params.clip_eps)
+            pl = policy_loss(params.algo, new_log_probs, mb["log_probs"], advantages, params.clip_eps)
             vl = value_loss(new_values, mb["returns"])
             ent = entropy_bonus(entropy)
             loss = pl + params.value_coef * vl - params.entropy_coef * ent
@@ -162,7 +162,7 @@ def ppo_update(model, optimizer, buffer: RolloutBuffer, params: PPOParams, envs=
 def seat_gae_lambda(params: list[PPOParams], seat_policy: np.ndarray, device=None) -> float | torch.Tensor:
     """GAE lambda for compute_gae: a float when every policy shares one, else a (N,) tensor
     holding each seat's policy's lambda (compute_gae broadcasts it over the env columns)."""
-    lambdas = [p.gae_lambda for p in params]
+    lambdas = [p.effective().gae_lambda for p in params]
     if len(set(lambdas)) == 1:
         return lambdas[0]
     return torch.tensor([lambdas[int(p)] for p in seat_policy], dtype=torch.float32, device=device)

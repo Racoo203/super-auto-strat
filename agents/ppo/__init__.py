@@ -59,7 +59,7 @@ from .evaluation.evaluate import (
     save_replays,
 )
 from .experiments import Run, load_metrics, load_runs
-from .core.losses import entropy_bonus, ppo_clip_loss, value_loss
+from .core.losses import entropy_bonus, pg_loss, policy_loss, ppo_clip_loss, value_loss
 from .core.network import ARCHS, ActorCritic, build_model
 from .core.policies import PolicySet, seat_policies
 from .core.rollout import collect_rollout
@@ -73,6 +73,6 @@ __all__ = [
     "RolloutBuffer", "Run", "TrainResult", "collect_rollout", "compute_gae", "entropy_bonus",
     "build_model", "evaluate", "get_device", "ghosts_from", "harvest", "head_to_head", "load_checkpoint",
     "load_metrics", "load_replays", "load_runs", "load_weights", "make_pool", "make_vec_env", "play_episode",
-    "ppo_clip_loss", "ppo_update", "prune_checkpoints", "push_opponents", "save_checkpoint",
+    "pg_loss", "policy_loss", "ppo_clip_loss", "ppo_update", "prune_checkpoints", "push_opponents", "save_checkpoint",
     "save_replays", "seat_policies", "train", "value_loss",
 ]

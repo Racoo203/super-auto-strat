@@ -50,6 +50,7 @@ class RolloutBuffer:
     def minibatches(self, minibatch_size: int, envs=None) -> Iterator[dict[str, torch.Tensor]]:
         """Flatten (T, N) -> (T*N,) and yield shuffled minibatches. Call once per epoch K.
 
+        minibatch_size: 0 = the whole batch at once.
         envs: only these env columns (one policy's seats when several policies share the buffer).
         """
         cols = slice(None) if envs is None else torch.as_tensor(envs, device=self.device)
@@ -65,6 +66,7 @@ class RolloutBuffer:
             "returns": self.returns[:, cols].reshape(b),
         }
         perm = torch.randperm(b, device=self.device)
+        minibatch_size = minibatch_size or b
         for start in range(0, b, minibatch_size):
             idx = perm[start:start + minibatch_size]
             yield {k: v[idx] for k, v in flat.items()}

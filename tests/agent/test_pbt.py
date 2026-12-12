@@ -97,6 +97,15 @@ def test_validate_refuses_bad_configs():
             pbt_mod.validate(pbt_cfg(**bad))
 
 
+def test_validate_refuses_genes_the_algo_ignores():
+    with pytest.raises(ValueError, match="clip_eps.*no effect"):
+        pbt_mod.validate(pbt_cfg(algo="a2c"))
+    pbt_mod.validate(pbt_cfg(algo="a2c", pbt_genes=("lr", "gae_lambda")))
+    with pytest.raises(ValueError, match="gae_lambda.*no effect"):
+        pbt_mod.validate(pbt_cfg(algo="reinforce", pbt_genes=("lr", "gae_lambda")))
+    pbt_mod.validate(pbt_cfg(algo="reinforce", pbt_genes=("lr", "entropy_coef")))
+
+
 def test_init_members_starts_member_0_at_the_config_and_perturbs_the_rest():
     cfg = pbt_cfg(pbt_exploiter=True)
     members = pbt_mod.init_members(cfg)
