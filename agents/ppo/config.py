@@ -26,7 +26,7 @@ experiment file < --from-trial params < `group.key=value` overrides:
 """
 
 import os
-from dataclasses import asdict, dataclass, field, fields
+from dataclasses import asdict, dataclass, field, fields, replace
 from pathlib import Path
 
 import torch
@@ -59,6 +59,9 @@ class RunConfig:
 
 @dataclass
 class PPOParams:
+    # "ppo"; or a vanilla policy gradient (loss -log pi * A, one step on the whole batch per update):
+    # "a2c" with GAE advantages, "reinforce" with Monte-Carlo ones (lambda 1). See effective().
+    algo: str = "ppo"
     n_steps: int = 128       # T: steps collected per env per update -> batch = N * T
     # --- returns / advantages ---
     # "round": discount once per round (gamma on the step that ended it, 1.0 on shop actions), so
@@ -70,13 +73,22 @@ class PPOParams:
     # --- optimisation ---
     lr: float = 2.5e-4
     n_epochs: int = 4        # K: passes over the collected batch
-    minibatch_size: int = 256  # M <= N * T
+    minibatch_size: int = 256  # M <= N * T; 0 = the whole batch
     clip_eps: float = 0.2
     max_grad_norm: float = 0.5
     # --- loss weights (paper: L = L_clip - c1 * L_vf + c2 * S) ---
     value_coef: float = 0.5    # c1
     entropy_coef: float = 0.01  # c2
-    normalize_advantage: bool = True  # per-minibatch (adv - mean) / std, before the clipped loss
+    normalize_advantage: bool = True  # per-minibatch (adv - mean) / std, before the policy loss
+
+    def effective(self) -> "PPOParams":
+        """The params the update really uses: `algo` overrides the settings that define it. "a2c" and
+        "reinforce" take one step on the whole batch (the plain gradient is only valid at the policy
+        that collected the data), and "reinforce" uses gae_lambda 1. Both ignore clip_eps."""
+        if self.algo == "ppo":
+            return self
+        lam = 1.0 if self.algo == "reinforce" else self.gae_lambda
+        return replace(self, n_epochs=1, minibatch_size=0, gae_lambda=lam)
 
 
 @dataclass
@@ -160,6 +172,7 @@ class PBTConfig:
     exploiter: bool = False        # one extra policy trained only against the leader's ghosts
 
 
+ALGOS = ("ppo", "reinforce", "a2c")  # PPOParams.algo (agents/ppo/core/losses.py policy_loss)
 GAMMA_MODES = ("round", "step")  # PPOParams.gamma_mode (agents/ppo/core/rollout.py step_gammas)
 
 GROUPS = {"run": RunConfig, "ppo": PPOParams, "selfplay": SelfPlayConfig, "eval": EvalConfig, "env": EnvConfig,
@@ -224,6 +237,8 @@ class ExperimentConfig:
         return cfg
 
     def validate(self) -> None:
+        if self.ppo.algo not in ALGOS:
+            raise ValueError(f"ppo.algo must be one of {ALGOS}, got {self.ppo.algo!r}")
         if self.ppo.gamma_mode not in GAMMA_MODES:
             raise ValueError(f"ppo.gamma_mode must be one of {GAMMA_MODES}, got {self.ppo.gamma_mode!r}")
 

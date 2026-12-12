@@ -29,6 +29,7 @@ Guide: [training.md](training.md)
 |---|---|---|
 | `python -m agents.ppo.run --config configs/experiments/baseline-selfplay.yaml --name <run> run.n_updates=300` | laptop | one tracked training run → `runs/<run>/`, its resolved config in `config.yaml` |
 | `python -m agents.ppo.run --config configs/experiments/baseline-selfplay.yaml --name <run> run.n_updates=300 --resume` | laptop | continue it after an interrupt (no-op once finished; refuses a changed config unless `--force`) |
+| `python -m agents.ppo.run --config configs/experiments/reinforce.yaml --name <run>` (or `a2c.yaml`) | laptop or server | the same run with a vanilla policy gradient instead of PPO ([training.md](training.md#is-ppo-worth-it-the-policy-gradient-baselines)) |
 | `python -m agents.ppo.run --config configs/experiments/baseline-selfplay.yaml --print-config` | laptop | the resolved config as YAML; every key is in `agents/ppo/config.py`, overrides are `group.key=value` ([training.md](training.md#configuration)) |
 | `python -m agents.ppo.replay runs/<run>` | laptop | summary of the latest evaluation games; `-e 0 --play` steps through one |
 | `python -m agents.ppo.watch runs/<run> --delay 0.5` | laptop | watch the policy play a fresh game live |

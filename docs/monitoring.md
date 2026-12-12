@@ -36,7 +36,7 @@ Exact definitions of every key (unit, what it averages over, opponent, source li
 | `eval/vs_imported/battle_win_rate` | with `selfplay.ghosts_from`: vs the frozen imported ghosts only. Comparable across runs that import the same pool |
 | `train/*` | self-play games: drift toward 50%, so they say little about strength |
 | `loss/entropy` | falls slowly. A collapse to ~0 early means the policy stopped exploring (raise `entropy_coef`) |
-| `loss/approx_kl`, `loss/clip_frac` | step size. Persistently high KL (≫ 0.02) or clip_frac (> 0.3) means updates are too big (lower `lr` / `n_epochs`) |
+| `loss/approx_kl`, `loss/clip_frac` | step size. Persistently high KL (≫ 0.02) or clip_frac (> 0.3) means updates are too big (lower `lr` / `n_epochs`). Always ~0 with `ppo.algo` `reinforce` / `a2c` ([metrics.md](metrics.md#loss-ppo-update-diagnostics)) |
 | `loss/explained_var` | how well V(s) predicts returns. Should rise toward 1 |
 | `diag/dormant_frac`, `diag/srank_frac` | network health. Dormant units growing and effective rank falling while the win rate stalls: the network is losing plasticity ([how to read them](metrics.md#reading-them-too-small-too-big-or-losing-plasticity)) |
 | `diag/grad_norm` | gradient size before clipping. Spikes warn of divergence |

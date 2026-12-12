@@ -165,7 +165,7 @@ re-export their modules' names.
 | `core/rollout.py` | play T steps in every env with the current policy, filling the buffer, including each step's discount (`step_gammas`) |
 | `core/buffer.py` | the (T, N) rollout storage and minibatching |
 | `core/advantages.py` | GAE (a pure function), with a scalar gamma or a (T, N) tensor of per-step discounts |
-| `core/losses.py` | clipped policy loss, value loss, entropy bonus |
+| `core/losses.py` | policy loss by `ppo.algo` (PPO's clipped surrogate, or the vanilla policy gradient of the `reinforce` / `a2c` baselines), value loss, entropy bonus |
 | `core/policies.py` | `PolicySet`: which policy plays which env (seat) |
 | `core/tracking.py` | per-episode stats for logging |
 | `core/checkpoints.py` | save / load / prune checkpoints |
@@ -183,6 +183,7 @@ re-export their modules' names.
  3. push        every env gets a fresh GhostOpponent over the updated pool     selfplay/pool.py
  4. GAE         advantages and returns, discounted per round   core/advantages.py
  5. PPO step    4 epochs of minibatch gradient steps, per policy               train.py: ppo_update
+                (ppo.algo reinforce / a2c: one step on the whole batch)
  6. log         train/*, loss/*, diag/*, ghosts/*, perf/sps → TensorBoard + metrics    experiments.py
  7. every 25 updates (eval.every):
       evaluate  200 games vs random teams (fixed seeds) → eval/*, replays/     evaluation/evaluate.py
