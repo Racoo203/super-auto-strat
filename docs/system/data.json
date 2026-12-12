@@ -2204,14 +2204,6 @@
    "doc": "Experiment configuration and device selection, in one place so the notebook and the scripts share them."
   },
   {
-   "path": "agents/ppo/config.py",
-   "doc": "Experiment configuration and device selection, in one place so the notebook and the scripts share them."
-  },
-  {
-   "path": "agents/ppo/config.py",
-   "doc": "Experiment configuration and device selection, in one place so the notebook and the scripts share them."
-  },
-  {
    "path": "agents/ppo/core/__init__.py",
    "doc": "PPO building blocks: network, vector env, rollout, buffer, GAE, losses, policy sets, episode"
   },
@@ -2318,14 +2310,6 @@
   {
    "path": "agents/ppo/selfplay/pool.py",
    "doc": "Self-play glue between the vector env and the ghost pool (sap/ghosts.py)."
-  },
-  {
-   "path": "agents/ppo/train.py",
-   "doc": "The PPO training loop (formerly inline in notebooks/PPO.ipynb), with tracking."
-  },
-  {
-   "path": "agents/ppo/train.py",
-   "doc": "The PPO training loop (formerly inline in notebooks/PPO.ipynb), with tracking."
   },
   {
    "path": "agents/ppo/train.py",
