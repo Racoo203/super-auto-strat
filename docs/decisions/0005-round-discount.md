@@ -25,7 +25,7 @@ turn. The discount should measure distance in rounds, the unit the game is playe
 - `gamma_mode: round` is the default, with `gamma` = 0.97 per round (about a 33-round horizon,
   close to a full game). `gamma_mode: step` keeps the old behaviour. A saved config with a `gamma`
   but no `gamma_mode` (every checkpoint and `config.yaml` written before this change) loads as
-  `step` (`ExperimentConfig.from_dict`, `agents/ppo/config.py:162`).
+  `step` (`ExperimentConfig.from_dict`, `agents/ppo/config.py:216`).
 - `env.max_shop_actions` drops from 50 to 30: no sensible round needs more.
 - Training and every evaluation log `shop_actions_per_round` (mean, p90, max) and
   `forced_end_turn_rate`, so stalling shows up directly ([metrics.md](../metrics.md)).

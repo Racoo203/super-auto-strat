@@ -15,7 +15,7 @@ has a comment there.
 | Group | Class | Holds |
 |---|---|---|
 | `run` | `RunConfig` | seed, `n_updates`, `n_envs`, network (`arch`, `hidden`, `init_from`), checkpoints, `runs_dir`, `log_rollouts_every` |
-| `ppo` | `PPOParams` | the PPO hyperparameters: `n_steps`, `gamma_mode` (`round`: discount once per round, the default; `step`: once per env step), `gamma`, `gae_lambda`, `lr`, `n_epochs`, `minibatch_size`, `clip_eps`, `max_grad_norm`, `value_coef`, `entropy_coef`, `normalize_advantage` |
+| `ppo` | `PPOParams` | the hyperparameters of the update: `algo` (`ppo`, or the baselines `reinforce` and `a2c`, [below](#is-ppo-worth-it-the-policy-gradient-baselines)), `n_steps`, `gamma_mode` (`round`: discount once per round, the default; `step`: once per env step), `gamma`, `gae_lambda`, `lr`, `n_epochs`, `minibatch_size`, `clip_eps`, `max_grad_norm`, `value_coef`, `entropy_coef`, `normalize_advantage` |
 | `selfplay` | `SelfPlayConfig` | opponents: `opponent`, `n_policies`, `opponents`, ghost pool sizes and probabilities, `ghosts_from`, and how a ghost is picked: `sampling` (`uniform` or `pfsp`), `pfsp_power`, `pfsp_ema` (below) |
 | `eval` | `EvalConfig` | `every`, `episodes`, `benchmark` (the objective), `greedy` |
 | `env` | `EnvConfig` | `SapEnv` arguments for training and every evaluation: `win_reward`, `loss_reward`, `draw_reward`, `invalid_action_penalty`, `max_shop_actions`, `max_rounds` |
@@ -44,6 +44,7 @@ are relative to the working directory, not to the YAML file.
 |---|---|
 | `configs/base.yaml` | settings every experiment shares (`eval.benchmark: benchmarks/bench-v1.jsonl`) |
 | `configs/experiments/baseline-selfplay.yaml` | the server's default long run: shared-policy self-play, 5000 updates |
+| `configs/experiments/reinforce.yaml`, `a2c.yaml` | the same run with a vanilla policy gradient instead of PPO ([below](#is-ppo-worth-it-the-policy-gradient-baselines)) |
 | `configs/tune/ppo-core.yaml` | the tuning trials' fixed settings and search space ([tuning.md](tuning.md)) |
 | `configs/pbt/pbt-4.yaml` | population-based training with four members ([below](#population-based-training)) |
 
@@ -265,6 +266,78 @@ python -m agents.ppo.run --config configs/pbt/pbt-4.yaml --name pbt-4x --resume 
   ([metrics.md](metrics.md#pbt-population-based-training)).
 - **Evaluation and `best.pt`** stay on policy 0. Policy 0 is a member like the others: when it
   falls to the bottom it takes a better member's weights, so it tracks the population's best.
+
+## Is PPO worth it? The policy-gradient baselines
+
+`ppo.algo` swaps the update rule and nothing else. The env, the opponents, the network, the value
+loss, the entropy bonus, advantage normalisation, gradient clipping and evaluation stay the same, so
+a difference in strength comes from PPO's clipping, epochs and minibatches.
+
+| `ppo.algo` | Policy loss | Advantages | Gradient steps per update (default sizes) |
+|---|---|---|---|
+| `ppo` (default) | clipped surrogate | GAE(`gae_lambda`) | 16 (4 epochs × 4 minibatches) |
+| `a2c` | `-mean(log π(a∣s) · A)` | GAE(`gae_lambda`) | 1, on the whole batch |
+| `reinforce` | `-mean(log π(a∣s) · A)` | Monte-Carlo return − V(s) (λ = 1) | 1, on the whole batch |
+
+- `algo` overrides `n_epochs`, `minibatch_size` and, for `reinforce`, `gae_lambda`
+  (`PPOParams.effective`, `agents/ppo/config.py`), so `ppo.algo=a2c` alone is enough. `clip_eps` is
+  ignored. PBT refuses genes the algo ignores.
+- `reinforce` is Monte-Carlo within the rollout: a game cut off by the end of the `n_steps` window
+  still bootstraps from V(s), as in PPO.
+- Env steps per update are the same for all three, `n_envs × n_steps` (1,024 by default), so equal
+  `run.n_updates` means equal env steps.
+
+**Protocol.** Three seeds per algo, at equal env steps. The numbered checkpoints are all kept, for
+ratings over the course of training:
+
+```bash
+for s in 0 1 2; do for a in baseline-selfplay reinforce a2c; do
+  python -m agents.ppo.run --config configs/experiments/$a.yaml --name pg-$a-s$s --resume \
+    run.seed=$s run.checkpoint_every=1000 run.keep_checkpoints=0
+done; done
+python -m agents.ppo.league --dir runs/league-pg add runs/pg-*/checkpoints/update_*.pt bot:stacker
+python -m agents.ppo.league --dir runs/league-pg play --games 50   # -> runs/league-pg/ratings.csv
+```
+
+`update_0999.pt` is 1.02M env steps, `update_4999.pt` 5.12M. Benchmark win rate against env steps,
+as mean and standard deviation over seeds:
+
+```python
+import pandas as pd
+from agents.ppo import load_metrics
+
+curves = {}
+for algo in ("baseline-selfplay", "reinforce", "a2c"):
+    runs = [load_metrics(f"runs/pg-{algo}-s{s}")["eval/bench/win_rate"].dropna() for s in range(3)]
+    seeds = pd.concat(runs, axis=1)
+    seeds.index = (seeds.index + 1) * 1024  # env steps: n_envs * n_steps
+    curves[algo] = seeds.agg(["mean", "std"], axis=1)
+print(pd.concat(curves, axis=1))
+```
+
+**Results: pending.** The nine runs have not been done yet; they need the GPU server.
+
+| Algo | `eval/bench/win_rate` at 1.0M / 3.1M / 5.1M env steps (3 seeds) | League rating at 1.0M / 3.1M / 5.1M |
+|---|---|---|
+| `ppo` | pending | pending |
+| `a2c` | pending | pending |
+| `reinforce` | pending | pending |
+
+**Tune `lr` before concluding.** All three use the same `ppo.lr`, but PPO takes 16 gradient steps
+where the others take one, so the baselines may simply be learning too slowly. Search each
+baseline's own `lr` in its own study first, for example with
+`python -m agents.ppo.tune --config configs/tune/a2c.yaml --study tune-a2c` and this file:
+
+```yaml
+# configs/tune/a2c.yaml (not in the repo)
+defaults: [../experiments/a2c.yaml]
+run: {n_updates: 200}
+eval: {every: 20}
+search:
+  ppo:
+    lr: {type: float, low: 1.0e-5, high: 1.0e-2, log: true}
+    entropy_coef: {type: float, low: 0.0, high: 0.05}
+```
 
 ## Inspecting play
 
