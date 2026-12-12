@@ -53,7 +53,7 @@ from ..core.envs import make_vec_env
 from ..evaluation.evaluate import evaluate, save_replays, summarize_records
 from ..experiments import Run
 from ..core.losses import masked_kl
-from ..core.network import build_model
+from ..core.network import build_model, require_policy_arch
 from ..selfplay.pool import import_ghosts
 from ..train import LEGACY_OBJECTIVE as OBJECTIVE, TrainResult  # vs random teams
 
@@ -128,6 +128,7 @@ def distill(
                          "not the games a bot would have to look at")
     if bot_options and not bot:
         raise ValueError(f"bot_options need a bot teacher, not {teacher_path}")
+    require_policy_arch(cfg)  # the student; a DQN checkpoint is fine as the teacher
     device = get_device()
     torch.manual_seed(cfg.run.seed)
     if bot:

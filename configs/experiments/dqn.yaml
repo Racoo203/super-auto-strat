@@ -1,0 +1,13 @@
+# Masked n-step double DQN, the off-policy baseline (docs/training.md, "The masked DQN baseline").
+#
+#   python -m agents.dqn.run --config configs/experiments/dqn.yaml --name dqn-s0 --resume
+#
+# Env steps (per update and in total), seed, env, opponents, discounting, benchmark, evaluation and trunk
+# sizes come from the PPO baseline, so the two runs are matched. Only the network's heads and the learning
+# rule differ. The dqn group's defaults are starting points from the literature, not tuned.
+
+defaults:
+  - baseline-selfplay.yaml
+
+run:
+  arch: dueling  # the Q-network; `python -m agents.ppo.run` refuses it

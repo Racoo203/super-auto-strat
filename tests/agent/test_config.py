@@ -42,6 +42,30 @@ def test_pbt_group_round_trips_and_takes_overrides():
     assert ExperimentConfig.from_dict({"run": {"n_envs": 4}}).pbt.enabled is False  # older nested configs
 
 
+def test_dqn_group_round_trips_and_is_missing_from_older_configs(tmp_path):
+    from agents.ppo.experiments import check_resume_config
+
+    cfg = load_config(None, ["dqn.lr=3e-4", "dqn.n_step=2"])
+    assert (cfg.dqn.lr, cfg.dqn.n_step, cfg.ppo.lr) == (3e-4, 2, ExperimentConfig().ppo.lr)
+    assert ExperimentConfig.from_flat(cfg.to_flat()) == cfg and ExperimentConfig.from_dict(cfg.to_dict()) == cfg
+    assert cfg.to_flat()["dqn_lr"] == 3e-4 and ExperimentConfig.from_flat(dqn_batch_size=8).dqn.batch_size == 8
+    # a run started before the group existed resumes with the same settings
+    (tmp_path / "config.yaml").write_text(to_yaml(ExperimentConfig()).split("dqn:")[0], encoding="utf-8")
+    assert check_resume_config(tmp_path, ExperimentConfig()) == {}
+
+
+@pytest.mark.parametrize("bad", ["n_step=0", "lr=0", "batch_size=0", "epsilon_end=1.5", "epsilon_start=0.01",
+                                 "epsilon_decay_steps=-1", "target_update_every=0"])
+def test_dqn_settings_are_validated(bad):
+    with pytest.raises(ConfigError, match="dqn"):
+        load_config(None, [f"dqn.{bad}"])
+
+
+def test_epsilon_falls_linearly_then_stays():
+    dqn = ExperimentConfig.from_flat(dqn_epsilon_start=1.0, dqn_epsilon_end=0.1, dqn_epsilon_decay_steps=100).dqn
+    assert [dqn.epsilon_at(s) for s in (0, 50, 100, 5000)] == pytest.approx([1.0, 0.55, 0.1, 0.1])
+
+
 def test_an_old_flat_cfg_dict_loads_and_ignores_removed_fields():
     old = {"lr": 3e-4, "n_envs": 4, "eval_every": 10, "benchmark": "b.jsonl", "hidden": [64], "gone_field": 1}
     cfg = ExperimentConfig.from_dict(old)

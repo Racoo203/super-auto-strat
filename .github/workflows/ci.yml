@@ -24,3 +24,9 @@ jobs:
           uv run --frozen python -m agents.ppo.run $A run.n_updates=2
           uv run --frozen python -m agents.ppo.run $A run.n_updates=3 --resume
           uv run --frozen python -m agents.ppo.run $A run.n_updates=3 --resume | grep -q "nothing to do"
+      - name: smoke train, DQN (CPU, 2 updates + resume)
+        run: |
+          A="--config configs/experiments/dqn.yaml --name smoke-dqn run.runs_dir=/tmp/smoke run.n_envs=2 eval.every=1 eval.episodes=2 run.checkpoint_every=1 dqn.learning_starts=64 dqn.batch_size=32"
+          uv run --frozen python -m agents.dqn.run $A run.n_updates=2
+          uv run --frozen python -m agents.dqn.run $A run.n_updates=3 --resume
+          uv run --frozen python -m agents.dqn.run $A run.n_updates=3 --resume | grep -q "nothing to do"

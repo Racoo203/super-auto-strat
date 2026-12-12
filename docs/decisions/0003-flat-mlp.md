@@ -21,7 +21,7 @@ slots, and fixed numbers of shop pet and item slots.
   NaN entropy. The masked `Categorical(logits=...)` gives stable log-probs, and the same
   distribution is rebuilt during the update (`agents/ppo/core/network.py:4`–`12`, `:21`).
 - **Extensibility:** architectures are chosen by `run.arch` (`RunConfig.arch`) through the `ARCHS` registry,
-  which had only `"mlp"` when this was decided (`agents/ppo/core/network.py:185`).
+  which had only `"mlp"` when this was decided (`agents/ppo/core/network.py:191`).
 - **Added in `analysis/capacity-diagnostics`:** `"simba"`, residual blocks with LayerNorm and
   running observation normalisation (`agents/ppo/core/network.py:127`), and
   `run.shared_trunk=false`, which gives V(s) its own trunk. The default stays the shared MLP until

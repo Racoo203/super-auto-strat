@@ -11,7 +11,7 @@ Terms used below:
   (`sap/config.py:7`), runs out of lives, or is truncated after `max_rounds` = 40 rounds
   (`sap/env/sap_env.py:111`).
 - **Battle**: one round's fight. Each battle is a win, a loss or a draw (`sap/game.py:142`).
-- **Update**: one rollout of `batch_size = n_envs × n_steps` env steps (`agents/ppo/config.py:214`),
+- **Update**: one rollout of `batch_size = n_envs × n_steps` env steps (`agents/ppo/config.py:255`),
   then the PPO epochs.
 - **Random team**: `game.make_opponent()`, the default opponent when `SapEnv` has no
   `opponent_fn` (`sap/env/sap_env.py:141`).
@@ -19,11 +19,11 @@ Terms used below:
 ## `train/*`: games finished during the update
 
 Computed by `summarize_episodes` (`agents/ppo/core/tracking.py:28`) and called once per policy at
-`agents/ppo/train.py:426`. Policy 0 logs `train/<key>`. With `n_policies > 1`, policy *p* logs
-`train/p{p}/<key>` and counts only the games played in its own seats (`agents/ppo/train.py:425`).
+`agents/ppo/train.py:417`. Policy 0 logs `train/<key>`. With `n_policies > 1`, policy *p* logs
+`train/p{p}/<key>` and counts only the games played in its own seats (`agents/ppo/train.py:416`).
 
 > **Caveat:** `train/*` only counts games that **ended inside this update**: the episodes the
-> tracker pops at `agents/ppo/train.py:405` (`EpisodeTracker.pop`, `agents/ppo/core/tracking.py:103`).
+> tracker pops at `agents/ppo/train.py:396` (`EpisodeTracker.pop`, `agents/ppo/core/tracking.py:103`).
 > Games still running when the rollout stops count toward a later update. If no game ended, the
 > keys are missing for that update. Long games are therefore under-represented in short rollouts,
 > and the sample size is `train/episodes`, not `n_envs`.
@@ -42,8 +42,8 @@ Computed by `summarize_episodes` (`agents/ppo/core/tracking.py:28`) and called o
 The round keys below count **rounds**, not games: every round that ended (in a battle) during this
 update, including rounds of games still running. `EpisodeTracker` collects them from
 `info["round_shop_actions"]` / `info["forced_end_turn"]` (`agents/ppo/core/tracking.py:87`, set at
-`sap/env/sap_env.py:140` and `:108`), popped at `agents/ppo/train.py:405` and summarised per policy by
-`summarize_rounds` (`agents/ppo/core/tracking.py:39`, called at `agents/ppo/train.py:428`). Missing if no
+`sap/env/sap_env.py:140` and `:108`), popped at `agents/ppo/train.py:396` and summarised per policy by
+`summarize_rounds` (`agents/ppo/core/tracking.py:39`, called at `agents/ppo/train.py:419`). Missing if no
 round ended.
 
 | Key | Definition | Unit | Averaged over | Opponent |
@@ -71,7 +71,7 @@ slightly overstates the battle win rate.
 Computed in `ppo_update` (`agents/ppo/train.py:117`). Each value is the **mean over every
 minibatch of every epoch** (`n_epochs × minibatches`) (`agents/ppo/train.py:174`), except
 `explained_var`. With several policies, policy *p* logs `loss/p{p}/*` and uses only its own env
-columns (`agents/ppo/train.py:422`).
+columns (`agents/ppo/train.py:413`).
 
 | Key | Definition | Unit | `file:line` |
 |---|---|---|---|
@@ -81,27 +81,27 @@ columns (`agents/ppo/train.py:422`).
 | `loss/approx_kl` | k3 estimator `mean((r − 1) − log r)` of KL(old ‖ new), from the log-probs computed **before** each minibatch's optimizer step | nats | `agents/ppo/train.py:164` |
 | `loss/clip_frac` | share of samples with `|r − 1| > clip_eps` | fraction 0–1 | `agents/ppo/train.py:165` |
 | `loss/bc_kl` | KL(teacher ‖ policy) over the legal actions, the teacher being the frozen `run.init_from` network: how far the policy has moved from its warm start. Only while the penalty is on (`ppo.bc_kl_coef` > 0 and update < `ppo.bc_kl_updates`) | nats | `agents/ppo/train.py:146`, `agents/ppo/core/losses.py:84` |
-| `loss/bc_kl_coef` | the penalty's coefficient at this update, `bc_kl_coef × (1 − update / bc_kl_updates)` (a value, not a mean). Missing once it has reached 0 | dimensionless | `agents/ppo/train.py:176`, `agents/ppo/config.py:87` |
+| `loss/bc_kl_coef` | the penalty's coefficient at this update, `bc_kl_coef × (1 − update / bc_kl_updates)` (a value, not a mean). Missing once it has reached 0 | dimensionless | `agents/ppo/train.py:176`, `agents/ppo/config.py:88` |
 | `loss/explained_var` | `1 − Var(R − V) / Var(R)` over the **whole rollout buffer** (this policy's columns), using the values stored during the rollout, not the updated network. NaN if `Var(R) = 0` | dimensionless (≤ 1) | `agents/ppo/train.py:179`–`181` |
 
 ## `diag/*`: network capacity
 
 Whether the network is too small, too big, or losing plasticity. `diag/grad_norm` is logged every
 update; the rest at each eval (every `eval.every` updates and the last one,
-`agents/ppo/train.py:445`), by `network_diagnostics` (`agents/ppo/core/diagnostics.py:68`). They
+`agents/ppo/train.py:436`), by `network_diagnostics` (`agents/ppo/core/diagnostics.py:70`). They
 are measured on the observations of the rollout just trained on, after its PPO update: at most 2048
 of them, evenly spaced (`MAX_SAMPLES`). With several policies, policy *p* logs `diag/p{p}/*` on its
 own seats. Measuring changes neither the network nor the random state.
 
 | Key | Definition | Unit | `file:line` |
 |---|---|---|---|
-| `diag/dormant/l0`, `/l1`, ... | dormant share of hidden layer *i* (counted from the input): units whose mean absolute activation is at most 0.025 × the layer's mean (Sokar et al. 2023). An all-zero layer counts as 1. For `simba`, layer *i* is the wide layer inside block *i*; for `entity`, see below | fraction 0–1 | `agents/ppo/core/diagnostics.py:23` |
-| `diag/dormant/v0`, `/v1`, ... | the same for the value head's own trunk. Only with `run.shared_trunk=false` | fraction 0–1 | `agents/ppo/core/diagnostics.py:23` |
-| `diag/dormant_frac` | dormant units / units, over all those layers | fraction 0–1 | `agents/ppo/core/diagnostics.py:68` |
-| `diag/srank` | effective rank of the last hidden layer (the policy head's input): the smallest *k* whose *k* largest singular values hold 99% of their sum (srank, δ = 0.01). Not centred. For `entity`, see below | directions | `agents/ppo/core/diagnostics.py:33` |
-| `diag/srank_frac` | `srank / min(samples, layer width)`. Use this one to compare widths | fraction 0–1 | `agents/ppo/core/diagnostics.py:68` |
-| `diag/srank_value`, `diag/srank_value_frac` | the same for the value head's input. Only with `run.shared_trunk=false` | directions, fraction | `agents/ppo/core/diagnostics.py:68` |
-| `diag/params` | trainable parameters (also the Optuna user attr `n_params`) | count | `agents/ppo/core/diagnostics.py:43` |
+| `diag/dormant/l0`, `/l1`, ... | dormant share of hidden layer *i* (counted from the input): units whose mean absolute activation is at most 0.025 × the layer's mean (Sokar et al. 2023). An all-zero layer counts as 1. For `simba`, layer *i* is the wide layer inside block *i*; for `entity`, see below | fraction 0–1 | `agents/ppo/core/diagnostics.py:25` |
+| `diag/dormant/v0`, `/v1`, ... | the same for the value head's own trunk. Only with `run.shared_trunk=false` | fraction 0–1 | `agents/ppo/core/diagnostics.py:25` |
+| `diag/dormant_frac` | dormant units / units, over all those layers | fraction 0–1 | `agents/ppo/core/diagnostics.py:70` |
+| `diag/srank` | effective rank of the last hidden layer (the policy head's input): the smallest *k* whose *k* largest singular values hold 99% of their sum (srank, δ = 0.01). Not centred. For `entity`, see below | directions | `agents/ppo/core/diagnostics.py:35` |
+| `diag/srank_frac` | `srank / min(samples, layer width)`. Use this one to compare widths | fraction 0–1 | `agents/ppo/core/diagnostics.py:70` |
+| `diag/srank_value`, `diag/srank_value_frac` | the same for the value head's input. Only with `run.shared_trunk=false` | directions, fraction | `agents/ppo/core/diagnostics.py:70` |
+| `diag/params` | trainable parameters (also the Optuna user attr `n_params`) | count | `agents/ppo/core/diagnostics.py:45` |
 | `diag/grad_norm` | gradient norm over all parameters **before** clipping to `ppo.max_grad_norm`, mean over every minibatch of every epoch | dimensionless | `agents/ppo/train.py:158`, `:177` |
 
 The `entity` network applies its layers to each of its 19 tokens, so there a sample is one token of one
@@ -140,34 +140,62 @@ With `ppo.algo` `reinforce` or `a2c` there is one optimizer step per update, so 
 `loss/clip_frac` compare the policy with itself and are always about 0. They say nothing about the step
 size there.
 
+## `dqn/*`: the masked DQN baseline
+
+Logged by `python -m agents.dqn.run` ([training.md](training.md#the-masked-dqn-baseline)) instead of `loss/*`. The
+other keys keep their names and definitions and come from the same functions: `train/*`
+(`agents/dqn/train.py:244`), `ghosts/pool_size` and `ghosts/random_frac` (`agents/dqn/train.py:248`), `perf/sps`
+(`agents/dqn/train.py:246`, the gradient steps included), `eval/*` (`agents/dqn/train.py:254`) and `diag/*`
+(`agents/dqn/train.py:253`, on the newest observations). Some read differently:
+
+- `train/*` is the **ε-greedy** play of the training games, so it lags `eval/*`, which is the greedy policy. Early
+  on, random shopping also gives long rounds and a high `train/forced_end_turn_rate`.
+- `diag/srank` is measured on the advantage head's input.
+- `diag/grad_norm` is clipped at `dqn.max_grad_norm`.
+
+The first four are the mean over this update's gradient steps, each measured before the step. They, and
+`diag/grad_norm`, are missing while the buffer holds fewer than `dqn.learning_starts` transitions, at the start and
+after a `--resume`.
+
+| Key | Definition | Unit | `file:line` |
+|---|---|---|---|
+| `dqn/loss` | Huber loss between Q(s, a) and the n-step double-DQN target: half the squared error up to 1, linear beyond | reward² below 1 | `agents/dqn/losses.py:33` |
+| `dqn/td_error` | mean absolute error between the two | reward | `agents/dqn/losses.py:41` |
+| `dqn/q` | mean Q(s, a) of the replayed actions | reward (a discounted return) | `agents/dqn/losses.py:42` |
+| `dqn/target` | mean target: the n-step reward sum plus the discounted target-network value of the online network's best legal next action (`double_q_target`) | reward | `agents/dqn/losses.py:42`, `:11` |
+| `dqn/epsilon` | the chance of a random legal action at the end of the update (`DQNConfig.epsilon_at`, `agents/ppo/config.py:205`) | fraction 0–1 | `agents/dqn/train.py:242` |
+| `dqn/replay_size` | transitions in the replay buffer, all envs together | count | `agents/dqn/train.py:242`, `agents/dqn/replay.py:69` |
+| `dqn/env_steps` | env steps played since the run began, resumes included | count | `agents/dqn/train.py:243` |
+| `dqn/grad_steps` | gradient steps taken since the run began. The target network is copied every `dqn.target_update_every` of them | count | `agents/dqn/train.py:243` |
+
 ## `ghosts/*`: the self-play pool
 
-Logged only when `opponent="ghosts"` (`agents/ppo/train.py:434`).
+Logged only when `opponent="ghosts"` (`agents/ppo/train.py:425`).
 
 | Key | Definition | Unit | Averaged over | `file:line` |
 |---|---|---|---|---|
-| `ghosts/pool_size` | ghosts in the pool after this update's harvest: recent + history + frozen, every round (`GhostPool.__len__`, `sap/ghosts.py:210`) | ghosts | (a count) | `agents/ppo/train.py:435` |
-| `ghosts/random_frac` | share of this update's battles fought against a random team instead of a ghost (`opponent_source == RANDOM_SOURCE`) | fraction 0–1 | every battle in the rollout, all seats and policies pooled. Missing if there were no battles | `agents/ppo/train.py:437`, `agents/ppo/selfplay/pool.py:79` |
-| `ghosts/pfsp_entropy` | how spread out opponent sampling is over ghost sources: the Shannon entropy of the chance of meeting each **live** source (recent + history ghosts of that round bucket that the policy may fight). With `sampling="uniform"` the chances follow each source's ghost count; with `"pfsp"` they are the PFSP weights `(1 − win rate)^pfsp_power`, normalised (`source_probs`, `agents/ppo/selfplay/pfsp.py:90`). 0 = one source only; `log n` = n sources met equally. Frozen imports (a single source, drawn by `ghost_frozen_prob`) and the round fallback are left out. With `n_policies = 1` every live ghost is source 0, so it is 0 | nats | mean over policies × round buckets (`r1-4`, `r5-8`, `r9+`) that hold live ghosts the policy may fight. Missing if none do | `agents/ppo/train.py:438`–`440`, `agents/ppo/selfplay/pfsp.py:108` |
+| `ghosts/pool_size` | ghosts in the pool after this update's harvest: recent + history + frozen, every round (`GhostPool.__len__`, `sap/ghosts.py:210`) | ghosts | (a count) | `agents/ppo/train.py:426` |
+| `ghosts/random_frac` | share of this update's battles fought against a random team instead of a ghost (`opponent_source == RANDOM_SOURCE`) | fraction 0–1 | every battle in the rollout, all seats and policies pooled. Missing if there were no battles | `agents/ppo/train.py:428`, `agents/ppo/selfplay/pool.py:79` |
+| `ghosts/pfsp_entropy` | how spread out opponent sampling is over ghost sources: the Shannon entropy of the chance of meeting each **live** source (recent + history ghosts of that round bucket that the policy may fight). With `sampling="uniform"` the chances follow each source's ghost count; with `"pfsp"` they are the PFSP weights `(1 − win rate)^pfsp_power`, normalised (`source_probs`, `agents/ppo/selfplay/pfsp.py:90`). 0 = one source only; `log n` = n sources met equally. Frozen imports (a single source, drawn by `ghost_frozen_prob`) and the round fallback are left out. With `n_policies = 1` every live ghost is source 0, so it is 0 | nats | mean over policies × round buckets (`r1-4`, `r5-8`, `r9+`) that hold live ghosts the policy may fight. Missing if none do | `agents/ppo/train.py:429`–`431`, `agents/ppo/selfplay/pfsp.py:108` |
 
 The PFSP win rates behind it are not logged as scalars; they are saved each eval and on exit to
 `ghosts/pfsp.json` (`WinRateTable`, `agents/ppo/selfplay/pfsp.py:33`): per (policy, opponent source,
 round bucket), an exponential moving average over battles (`rate += pfsp_ema × (score − rate)`,
 score 1 / 0.5 / 0 for win / draw / loss; random-team battles skipped), starting at 0.5. They are
-updated from every battle of the rollout, before the next opponents are pushed (`agents/ppo/train.py:407`).
+updated from every battle of the rollout, before the next opponents are pushed (`agents/ppo/train.py:398`).
 
 ## `perf/sps`
 
 | Key | Definition | Unit | `file:line` |
 |---|---|---|---|
-| `perf/sps` | `batch_size / wall time` from the start of the rollout to the end of the PPO update(s). The time includes rollout saving, the harvest and GAE, but not the evaluation that follows | env steps / s | `agents/ppo/train.py:398`, `:431` |
+| `perf/sps` | `batch_size / wall time` from the start of the rollout to the end of the PPO update(s). The time includes rollout saving, the harvest and GAE, but not the evaluation that follows | env steps / s | `agents/ppo/train.py:389`, `:422` |
 
 ## `eval/*`: policy 0 vs random teams (the sanity floor)
 
 Every `eval.every` updates and at the last update, `evaluate` plays `eval.episodes` (default 200)
 games with **policy 0** on fixed seeds `seed + 10000 + i` (`agents/ppo/evaluation/evaluate.py:170`). It samples
 actions, or takes the argmax when `eval_greedy`. The opponent is a **random team** in every battle
-(`agents/ppo/train.py:447`). The keys come from `summarize_records` (`agents/ppo/evaluation/evaluate.py:248`).
+(`agents/ppo/train.py:512`). The keys come from `summarize_records` (`agents/ppo/evaluation/evaluate.py:248`).
 
 > **Caveat:** `eval/battle_win_rate` **pools battles across all eval games**: total battles won
 > divided by total battles (wins + losses + **draws**) (`agents/ppo/evaluation/evaluate.py:252`, `:259`).
@@ -196,7 +224,7 @@ Draws are used in `battle_win_rate`'s denominator but are not logged on their ow
 Logged only when `cfg.eval.benchmark` names a benchmark file (`eval.benchmark`,
 [benchmarks/README.md](../benchmarks/README.md)). At each eval, right after `eval/*`,
 `evaluate_benchmark` plays `eval.episodes` games with policy 0
-(`agents/ppo/train.py:451`, `agents/ppo/evaluation/benchmark.py:146`). The opponent in every battle is a ghost
+(`agents/ppo/train.py:516`, `agents/ppo/evaluation/benchmark.py:146`). The opponent in every battle is a ghost
 from the benchmark: `GhostOpponent(pool, frozen_prob=1.0)` (`agents/ppo/evaluation/benchmark.py:157`), taken
 from the battle's round or the nearest earlier round that has one. The seeds are
 `0 + 10000 + i` for every run, whatever its `seed` (`BENCH_SEED`, `agents/ppo/evaluation/benchmark.py:36`), so
@@ -208,7 +236,7 @@ above. Two keys need a note:
 
 | Key | Definition | Unit | Averaged over | `file:line` |
 |---|---|---|---|---|
-| `eval/bench/win_rate` | share of benchmark games that reached `WIN_TARGET` wins. **The objective** (`BENCH_OBJECTIVE`, `agents/ppo/train.py:97`): reported to Optuna and used to pick `best.pt` (`agents/ppo/train.py:464`) | fraction 0–1 | benchmark games | `agents/ppo/evaluation/evaluate.py:256` |
+| `eval/bench/win_rate` | share of benchmark games that reached `WIN_TARGET` wins. **The objective** (`BENCH_OBJECTIVE`, `agents/ppo/train.py:97`): reported to Optuna and used to pick `best.pt` (`agents/ppo/train.py:444`) | fraction 0–1 | benchmark games | `agents/ppo/evaluation/evaluate.py:256` |
 | `eval/bench/battle_win_rate/r1-4`, `/r5-8`, `/r9+` | Σ wins / Σ (wins + losses + draws) over the battles fought in rounds 1–4, 5–8 and 9 or later. Left out when no battle fell in the bucket | fraction 0–1 | battles in the bucket, pooled across benchmark games | `agents/ppo/evaluation/benchmark.py:134` |
 
 A benchmark is valid only for the engine it was built under. `load_benchmark` refuses any other
@@ -296,16 +324,16 @@ also using:
 ## Self-play evaluations
 
 These run at the same time as `eval/*`, only when `opponent="ghosts"`
-(`selfplay_evals`, `agents/ppo/train.py:505`). They use the same seeds, the same number of games
+(`selfplay_evals`, `agents/ppo/train.py:528`). They use the same seeds, the same number of games
 and the same keys as `eval/*` (`summarize_records` with prefix `eval/<kind>/`,
-`agents/ppo/train.py:529`), so every definition above applies. Only the opponent changes. The
+`agents/ppo/train.py:552`), so every definition above applies. Only the opponent changes. The
 battle-pooling caveat holds for each `.../battle_win_rate`.
 
 | Prefix | Opponent | When | `file:line` |
 |---|---|---|---|
-| `eval/vs_ghosts/*` | the live pool, restricted to the ghosts policy 0 may train against (`opponent_sources`). Sampled as `GhostOpponent` defaults: uniform even when training uses `sampling="pfsp"`, no forced history, frozen or random draws, so recent ghosts first, then history, then frozen, from the battle's round or the nearest earlier one. Random team only if nothing matches | every self-play eval | `agents/ppo/train.py:517`–`519` |
-| `eval/vs_imported/*` | only the frozen ghosts imported with `ghosts_from` (`IMPORTED_SOURCE`, `frozen_prob=1.0`). A fixed opponent set, comparable across runs that import the same pool | when the pool holds frozen ghosts | `agents/ppo/train.py:520`–`524` |
-| `eval/h2h_p0_vs_p1/*` | policy 1's ghosts: policy 1 first plays `eval.episodes` games vs random teams on seeds `seed + 15000 + i`, and every team it fought with becomes a ghost. Policy 0 then plays its eval games against that pool | `n_policies > 1` | `agents/ppo/train.py:525`–`526`, `agents/ppo/evaluation/evaluate.py:226` |
+| `eval/vs_ghosts/*` | the live pool, restricted to the ghosts policy 0 may train against (`opponent_sources`). Sampled as `GhostOpponent` defaults: uniform even when training uses `sampling="pfsp"`, no forced history, frozen or random draws, so recent ghosts first, then history, then frozen, from the battle's round or the nearest earlier one. Random team only if nothing matches | every self-play eval | `agents/ppo/train.py:540`–`542` |
+| `eval/vs_imported/*` | only the frozen ghosts imported with `ghosts_from` (`IMPORTED_SOURCE`, `frozen_prob=1.0`). A fixed opponent set, comparable across runs that import the same pool | when the pool holds frozen ghosts | `agents/ppo/train.py:543`–`547` |
+| `eval/h2h_p0_vs_p1/*` | policy 1's ghosts: policy 1 first plays `eval.episodes` games vs random teams on seeds `seed + 15000 + i`, and every team it fought with becomes a ghost. Policy 0 then plays its eval games against that pool | `n_policies > 1` | `agents/ppo/train.py:548`–`549`, `agents/ppo/evaluation/evaluate.py:226` |
 
 Against a pool of its own recent teams, `eval/vs_ghosts/battle_win_rate` drifts toward ~50% by
 design. Use `eval/bench/*` to compare strength over time and across runs.
@@ -313,8 +341,8 @@ design. Use `eval/bench/*` to compare strength over time and across runs.
 ## `pbt/*`: population-based training
 
 Logged only with `pbt.enabled`, at the updates where the PBT step runs (every `pbt.interval`
-updates, `agents/ppo/train.py:432`), after the PPO step and before that update's evaluation. Built
-by `pbt_metrics` (`agents/ppo/train.py:491`) from `population_fitness`
+updates, `agents/ppo/train.py:423`), after the PPO step and before that update's evaluation. Built
+by `pbt_metrics` (`agents/ppo/train.py:471`) from `population_fitness`
 (`agents/ppo/selfplay/pbt.py:189`). The fitness is measured **before** the exploit step (the weights
 that earned it); the genes and `parent` are **after** it. Every game uses fixed seeds, so steps are
 comparable over time. The same values, plus every member's lineage and the exploit events, are in
@@ -327,10 +355,10 @@ comparable over time. The same values, plus every member's lineage and the explo
 | `pbt/p{i}/ts_conservative` | `ts_mu − 3 · ts_sigma` | TrueSkill points | as above | `agents/ppo/selfplay/pbt.py:223` |
 | `pbt/p{i}/fitness` | main members: `bench_win_rate + trueskill_weight · ts_conservative / 50` (no benchmark: the TrueSkill term alone). The exploiter: `vs_leader_win_rate`. The bottom `truncation` share of main members by this value is replaced | dimensionless | as above | `agents/ppo/selfplay/pbt.py:180` |
 | `pbt/p{i}/vs_leader_win_rate` | exploiter only: its game win rate against the leader's ghosts | fraction 0–1 | `pbt.h2h_episodes` games | `agents/ppo/selfplay/pbt.py:228`–`230` |
-| `pbt/p{i}/<gene>` | member *i*'s gene after the step (`lr`, `entropy_coef`, `clip_eps`, `gae_lambda`, `ghost_history_prob`, as listed in `pbt.genes`) | the gene's | (a value) | `agents/ppo/train.py:500` |
-| `pbt/p{i}/parent` | the member whose weights *i* last copied; −1 if it never copied any | member id | (a value) | `agents/ppo/train.py:501` |
-| `pbt/leader` | the main member with the highest fitness (ties: the lower id). The exploiter trains against its ghosts until the next step | member id | (a value) | `agents/ppo/train.py:493` |
-| `pbt/exploits` | members replaced at this step | count | (a count) | `agents/ppo/train.py:494` |
+| `pbt/p{i}/<gene>` | member *i*'s gene after the step (`lr`, `entropy_coef`, `clip_eps`, `gae_lambda`, `ghost_history_prob`, as listed in `pbt.genes`) | the gene's | (a value) | `agents/ppo/train.py:480` |
+| `pbt/p{i}/parent` | the member whose weights *i* last copied; −1 if it never copied any | member id | (a value) | `agents/ppo/train.py:481` |
+| `pbt/leader` | the main member with the highest fitness (ties: the lower id). The exploiter trains against its ghosts until the next step | member id | (a value) | `agents/ppo/train.py:473` |
+| `pbt/exploits` | members replaced at this step | count | (a count) | `agents/ppo/train.py:474` |
 
 `train/p{i}/*` and `loss/p{i}/*` keep their meaning: policy *i* is member *i*. After an exploit,
 member *i* plays with the donor's weights, so its curves jump.
@@ -348,10 +376,10 @@ each measured just before its optimizer step. An iteration's states are `--n-env
 | `distill/ce` | cross-entropy of the student's masked policy to the bot's action, `-mean(log π(a_bot∣s))` | nats | bot | `agents/ppo/analysis/cloning.py:115` |
 | `distill/value_mse` | checkpoint: mean squared gap between the student's and the teacher's V(s). Bot: between V(s) and the discounted return, on random samples from the bot's finished games; missing until one has finished | reward² | both | `agents/ppo/analysis/distill.py:82`, `agents/ppo/analysis/cloning.py:120` |
 | `distill/agree` | share of states where the student's most likely action is the teacher's (checkpoint: its most likely one; bot: the one it would play) | fraction 0–1 | both | `agents/ppo/analysis/distill.py:83`, `agents/ppo/analysis/cloning.py:116` |
-| `distill/beta` | the chance this iteration that a step (checkpoint) or a game that starts now (bot) is the teacher's | fraction 0–1 | both | `agents/ppo/analysis/distill.py:218` |
-| `distill/teacher_share` | share of the iteration's env steps the bot really played. It lags beta, because a game keeps its player | fraction 0–1 | bot | `agents/ppo/analysis/distill.py:220` |
-| `distill/value_samples` | (state, return) pairs held for the value loss, at most 20,000 (`VALUE_BUFFER`) | count | bot | `agents/ppo/analysis/distill.py:221` |
-| `eval/teacher_battle_win_rate` | the teacher's `eval/battle_win_rate` on the student's eval games, logged once, at iteration 0 | fraction 0–1 | both | `agents/ppo/analysis/distill.py:181` |
+| `distill/beta` | the chance this iteration that a step (checkpoint) or a game that starts now (bot) is the teacher's | fraction 0–1 | both | `agents/ppo/analysis/distill.py:219` |
+| `distill/teacher_share` | share of the iteration's env steps the bot really played. It lags beta, because a game keeps its player | fraction 0–1 | bot | `agents/ppo/analysis/distill.py:221` |
+| `distill/value_samples` | (state, return) pairs held for the value loss, at most 20,000 (`VALUE_BUFFER`) | count | bot | `agents/ppo/analysis/distill.py:222` |
+| `eval/teacher_battle_win_rate` | the teacher's `eval/battle_win_rate` on the student's eval games, logged once, at iteration 0 | fraction 0–1 | both | `agents/ppo/analysis/distill.py:182` |
 
 The student's `eval/*` keys have the definitions above. With `--ghosts-from` the opponents are those ghosts
 instead of random teams.
