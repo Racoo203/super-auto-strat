@@ -9,6 +9,7 @@ pytest.importorskip("torch")  # agents.baselines.play uses agents.ppo.evaluation
 from agents.baselines import make_bot  # noqa: E402
 from agents.baselines.base import REROLL, buy_pet  # noqa: E402
 from agents.baselines.bots import GreedyBot  # noqa: E402
+from agents.baselines.play import main  # noqa: E402
 from agents.baselines.search import BattleScorer, SearchBot, clone_game, ghost_panel, state_key  # noqa: E402
 from agents.ppo.evaluation.evaluate import Policy, play_episode  # noqa: E402
 from sap.env import SapEnv  # noqa: E402
@@ -197,3 +198,18 @@ def test_plan_respects_the_action_limit():
 def test_bad_options_are_rejected():
     with pytest.raises(ValueError, match="at least"):
         SearchBot(beam=0)
+
+
+# --- CLI ---------------------------------------------------------------------------------------
+def test_cli_passes_the_search_options_and_prints_the_speed(tmp_path, capsys):
+    path = pool_of((1, Team("g", [Pet("Fish", 3, 6)]))).save(tmp_path / "ghosts.jsonl")
+    args = ["--games", "1", "--beam", "2", "--depth", "4", "--k-ghosts", "1", "--ghosts", str(path), "--budget-ms", "50"]
+    assert main(["--bot", "search", *args]) == 0
+    out = capsys.readouterr().out
+    assert "search: 1 games" in out and "actions/sec" in out and "ms per turn" in out
+
+
+def test_cli_rejects_search_options_for_other_bots(capsys):
+    with pytest.raises(SystemExit):
+        main(["--bot", "greedy", "--games", "1", "--k-ghosts", "4"])
+    assert "--k-ghosts only work with --bot search" in capsys.readouterr().err
