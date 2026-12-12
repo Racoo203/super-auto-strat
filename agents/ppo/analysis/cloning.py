@@ -1,5 +1,5 @@
-"""Behaviour cloning from a bot: the parts shared by distill.py (a scripted bot as teacher) and expert.py
-(the search guided by the student itself).
+"""Behaviour cloning from a bot: the parts that distill.py and expert.py share.
+The bot is a scripted one in distill.py, and the search guided by the student itself in expert.py.
 
     BotGames       plays the games and returns every state with the bot's action as its label
     ValueBuffer    the value targets: states of the teacher's finished games with their returns
