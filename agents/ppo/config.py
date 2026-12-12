@@ -80,6 +80,15 @@ class PPOParams:
     value_coef: float = 0.5    # c1
     entropy_coef: float = 0.01  # c2
     normalize_advantage: bool = True  # per-minibatch (adv - mean) / std, before the policy loss
+    # --- staying near a warm start (needs run.init_from; docs/training.md "Behaviour-cloning warm start") ---
+    bc_kl_coef: float = 0.0   # weight of KL(run.init_from's policy || policy) at update 0; 0 = off
+    bc_kl_updates: int = 200  # N: the weight falls linearly and is 0 from update N on
+
+    def bc_kl_coef_at(self, update: int) -> float:
+        """The weight of the KL-to-teacher penalty at `update`: bc_kl_coef * (1 - update / N), then 0."""
+        if self.bc_kl_coef <= 0:
+            return 0.0
+        return self.bc_kl_coef * max(0.0, 1.0 - update / self.bc_kl_updates)
 
     def effective(self) -> "PPOParams":
         """The params the update really uses: `algo` overrides the settings that define it. "a2c" and
@@ -241,6 +250,13 @@ class ExperimentConfig:
             raise ValueError(f"ppo.algo must be one of {ALGOS}, got {self.ppo.algo!r}")
         if self.ppo.gamma_mode not in GAMMA_MODES:
             raise ValueError(f"ppo.gamma_mode must be one of {GAMMA_MODES}, got {self.ppo.gamma_mode!r}")
+        if self.ppo.bc_kl_coef < 0:
+            raise ValueError(f"ppo.bc_kl_coef must be >= 0, got {self.ppo.bc_kl_coef}")
+        if self.ppo.bc_kl_coef:
+            if not self.run.init_from:
+                raise ValueError("ppo.bc_kl_coef needs run.init_from: the penalty keeps the policy near that checkpoint's")
+            if self.ppo.bc_kl_updates < 1:
+                raise ValueError(f"ppo.bc_kl_updates must be >= 1 with ppo.bc_kl_coef, got {self.ppo.bc_kl_updates}")
 
     # --- flat dict: old checkpoints, Optuna params ----------------------------------
     def to_flat(self) -> dict:

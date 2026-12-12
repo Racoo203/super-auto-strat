@@ -85,7 +85,7 @@ Read these in order the first time. After that, jump to whatever you need.
 | Guide | What you'll learn |
 |---|---|
 | [The engine and environment](docs/engine.md) | install, play, drive the game and the Gym env from Python |
-| [Training](docs/training.md) | `run.py` and its flags, what a run writes to disk, resuming, watching replays |
+| [Training](docs/training.md) | `run.py` and its flags, what a run writes to disk, resuming, a warm start from a scripted bot, watching replays |
 | [Monitoring](docs/monitoring.md) | the dashboards, and which metrics actually matter |
 | [Tuning](docs/tuning.md) | hyperparameter search → validation → launching the final run |
 | [Analysis and data reuse](docs/analysis.md) | the HTML report, DataFrames, ghost pools, distillation, datasets |

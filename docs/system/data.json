@@ -1497,6 +1497,22 @@
      "comment": "per-minibatch (adv - mean) / std, before the policy loss",
      "section": "loss weights (paper: L = L_clip - c1 * L_vf + c2 * S)",
      "line": 82
+    },
+    {
+     "key": "ppo.bc_kl_coef",
+     "type": "float",
+     "default": 0.0,
+     "comment": "weight of KL(run.init_from's policy || policy) at update 0; 0 = off",
+     "section": "staying near a warm start (needs run.init_from; docs/training.md \"Behaviour-cloning warm start\")",
+     "line": 84
+    },
+    {
+     "key": "ppo.bc_kl_updates",
+     "type": "int",
+     "default": 200,
+     "comment": "N: the weight falls linearly and is 0 from update N on",
+     "section": "staying near a warm start (needs run.init_from; docs/training.md \"Behaviour-cloning warm start\")",
+     "line": 85
     }
    ]
   },
@@ -1504,7 +1520,7 @@
    "group": "selfplay",
    "class": "SelfPlayConfig",
    "doc": "Opponents (agents/ppo/selfplay/pool.py, sap/ghosts.py).",
-   "line": 95,
+   "line": 104,
    "fields": [
     {
      "key": "selfplay.opponent",
@@ -1512,7 +1528,7 @@
      "default": "ghosts",
      "comment": "\"ghosts\": fight teams the policies built (self-play); \"random\": random teams",
      "section": "",
-     "line": 97
+     "line": 106
     },
     {
      "key": "selfplay.n_policies",
@@ -1520,7 +1536,7 @@
      "default": 1,
      "comment": "1: shared-policy self-play; P > 1: P agents, env i played by policy i % P",
      "section": "",
-     "line": 98
+     "line": 107
     },
     {
      "key": "selfplay.opponents",
@@ -1528,7 +1544,7 @@
      "default": "others",
      "comment": "P > 1: \"others\" = only other policies' ghosts, \"all\" = anyone's",
      "section": "",
-     "line": 99
+     "line": 108
     },
     {
      "key": "selfplay.ghost_recent",
@@ -1536,7 +1552,7 @@
      "default": 32,
      "comment": "newest ghosts kept per round",
      "section": "",
-     "line": 100
+     "line": 109
     },
     {
      "key": "selfplay.ghost_history",
@@ -1544,7 +1560,7 @@
      "default": 64,
      "comment": "older ghosts kept per round (reservoir: a league of past policies)",
      "section": "",
-     "line": 101
+     "line": 110
     },
     {
      "key": "selfplay.ghost_history_prob",
@@ -1552,7 +1568,7 @@
      "default": 0.2,
      "comment": "chance an opponent comes from the older reservoir",
      "section": "",
-     "line": 102
+     "line": 111
     },
     {
      "key": "selfplay.random_opponent_prob",
@@ -1560,7 +1576,7 @@
      "default": 0.05,
      "comment": "chance of a random team anyway (a fixed reference point)",
      "section": "",
-     "line": 103
+     "line": 112
     },
     {
      "key": "selfplay.ghosts_from",
@@ -1568,7 +1584,7 @@
      "default": [],
      "comment": "saved ghost pools (run dirs or ghosts/*.jsonl) loaded as frozen, never-evicted opponents",
      "section": "",
-     "line": 105
+     "line": 114
     },
     {
      "key": "selfplay.ghost_frozen_prob",
@@ -1576,7 +1592,7 @@
      "default": 0.2,
      "comment": "chance an opponent comes from those frozen imports (if any)",
      "section": "",
-     "line": 106
+     "line": 115
     },
     {
      "key": "selfplay.sampling",
@@ -1584,7 +1600,7 @@
      "default": "uniform",
      "comment": "how a ghost is picked within the chosen group (agents/ppo/selfplay/pfsp.py): \"uniform\" = any matching ghost; \"pfsp\" = by source, weighted (1 - win rate vs it)^pfsp_power",
      "section": "",
-     "line": 109
+     "line": 118
     },
     {
      "key": "selfplay.pfsp_power",
@@ -1592,7 +1608,7 @@
      "default": 2.0,
      "comment": "p: higher = focus harder on the sources the policy loses to (0 = uniform per source)",
      "section": "",
-     "line": 110
+     "line": 119
     },
     {
      "key": "selfplay.pfsp_ema",
@@ -1600,7 +1616,7 @@
      "default": 0.05,
      "comment": "step of the running win rate per battle (per policy, source, round bucket)",
      "section": "",
-     "line": 111
+     "line": 120
     }
    ]
   },
@@ -1608,7 +1624,7 @@
    "group": "eval",
    "class": "EvalConfig",
    "doc": "Evaluation and the run's objective (agents/ppo/train.py, evaluation/benchmark.py).",
-   "line": 115,
+   "line": 124,
    "fields": [
     {
      "key": "eval.every",
@@ -1616,7 +1632,7 @@
      "default": 25,
      "comment": "updates between evaluations (0 = never); also saves replays",
      "section": "",
-     "line": 117
+     "line": 126
     },
     {
      "key": "eval.episodes",
@@ -1624,7 +1640,7 @@
      "default": 200,
      "comment": "games per evaluation, for each kind (vs random teams, vs the benchmark, with ghosts vs the pool). 200: a game win rate over fewer games is too noisy to rank trials by.",
      "section": "",
-     "line": 120
+     "line": 129
     },
     {
      "key": "eval.benchmark",
@@ -1632,7 +1648,7 @@
      "default": "",
      "comment": "benchmark file (agents/ppo/evaluation/benchmark.py, e.g. benchmarks/bench-v1.jsonl). Set: the objective is eval/bench/win_rate (games won against it). Empty: the old eval/battle_win_rate vs random teams.",
      "section": "",
-     "line": 123
+     "line": 132
     },
     {
      "key": "eval.greedy",
@@ -1640,7 +1656,7 @@
      "default": false,
      "comment": "evaluate with argmax actions instead of sampling",
      "section": "",
-     "line": 124
+     "line": 133
     }
    ]
   },
@@ -1648,7 +1664,7 @@
    "group": "env",
    "class": "EnvConfig",
    "doc": "SapEnv keyword arguments (sap/env/sap_env.py), used for training and every evaluation.",
-   "line": 128,
+   "line": 137,
    "fields": [
     {
      "key": "env.win_reward",
@@ -1656,7 +1672,7 @@
      "default": 1.0,
      "comment": "",
      "section": "",
-     "line": 130
+     "line": 139
     },
     {
      "key": "env.loss_reward",
@@ -1664,7 +1680,7 @@
      "default": -1.0,
      "comment": "",
      "section": "",
-     "line": 131
+     "line": 140
     },
     {
      "key": "env.draw_reward",
@@ -1672,7 +1688,7 @@
      "default": 0.0,
      "comment": "",
      "section": "",
-     "line": 132
+     "line": 141
     },
     {
      "key": "env.invalid_action_penalty",
@@ -1680,7 +1696,7 @@
      "default": -0.05,
      "comment": "",
      "section": "",
-     "line": 133
+     "line": 142
     },
     {
      "key": "env.max_shop_actions",
@@ -1688,7 +1704,7 @@
      "default": 30,
      "comment": "the round ends automatically after this many shop actions (was 50)",
      "section": "",
-     "line": 134
+     "line": 143
     },
     {
      "key": "env.max_rounds",
@@ -1696,7 +1712,7 @@
      "default": 40,
      "comment": "",
      "section": "",
-     "line": 135
+     "line": 144
     }
    ]
   },
@@ -1704,7 +1720,7 @@
    "group": "pbt",
    "class": "PBTConfig",
    "doc": "Population-based training (agents/ppo/selfplay/pbt.py, docs/decisions/0004-pbt.md).\n\nWith enabled, the run trains population (+1 with exploiter) policies, each with its own genes.\nEvery `interval` updates the bottom `truncation` share copies a random top member's weights,\noptimizer state and genes, then multiplies each gene by a random choice of perturb_factors\n(clipped to bounds). Fitness = benchmark game win rate + trueskill_weight * (mu - 3 sigma) / 50\nfrom in-population head-to-heads.",
-   "line": 154,
+   "line": 163,
    "fields": [
     {
      "key": "pbt.enabled",
@@ -1712,7 +1728,7 @@
      "default": false,
      "comment": "",
      "section": "",
-     "line": 162
+     "line": 171
     },
     {
      "key": "pbt.population",
@@ -1720,7 +1736,7 @@
      "default": 4,
      "comment": "members ranked by fitness (the exploiter, if any, comes on top)",
      "section": "",
-     "line": 163
+     "line": 172
     },
     {
      "key": "pbt.interval",
@@ -1728,7 +1744,7 @@
      "default": 50,
      "comment": "updates between exploit/explore steps",
      "section": "",
-     "line": 164
+     "line": 173
     },
     {
      "key": "pbt.truncation",
@@ -1736,7 +1752,7 @@
      "default": 0.25,
      "comment": "share of members replaced (bottom) / used as donors (top); >= 1 each",
      "section": "",
-     "line": 165
+     "line": 174
     },
     {
      "key": "pbt.perturb_factors",
@@ -1747,7 +1763,7 @@
      ],
      "comment": "",
      "section": "",
-     "line": 166
+     "line": 175
     },
     {
      "key": "pbt.genes",
@@ -1761,7 +1777,7 @@
      ],
      "comment": "",
      "section": "",
-     "line": 167
+     "line": 176
     },
     {
      "key": "pbt.bounds",
@@ -1790,7 +1806,7 @@
      },
      "comment": "gene -> [low, high]",
      "section": "",
-     "line": 168
+     "line": 177
     },
     {
      "key": "pbt.bench_episodes",
@@ -1798,7 +1814,7 @@
      "default": 100,
      "comment": "benchmark games per member per step (eval.benchmark)",
      "section": "",
-     "line": 169
+     "line": 178
     },
     {
      "key": "pbt.h2h_episodes",
@@ -1806,7 +1822,7 @@
      "default": 50,
      "comment": "games per ordered pair of members (and for the exploiter vs the leader)",
      "section": "",
-     "line": 170
+     "line": 179
     },
     {
      "key": "pbt.trueskill_weight",
@@ -1814,7 +1830,7 @@
      "default": 1.0,
      "comment": "weight of the scaled TrueSkill term in the fitness",
      "section": "",
-     "line": 171
+     "line": 180
     },
     {
      "key": "pbt.exploiter",
@@ -1822,7 +1838,7 @@
      "default": false,
      "comment": "one extra policy trained only against the leader's ghosts",
      "section": "",
-     "line": 172
+     "line": 181
     }
    ]
   }
@@ -1940,6 +1956,18 @@
     },
     {
      "keys": [
+      "loss/bc_kl"
+     ],
+     "definition": "KL(teacher ‖ policy) over the legal actions, the teacher being the frozen `run.init_from` network: how far the policy has moved from its warm start. Only while the penalty is on (`ppo.bc_kl_coef` > 0 and update < `ppo.bc_kl_updates`)"
+    },
+    {
+     "keys": [
+      "loss/bc_kl_coef"
+     ],
+     "definition": "the penalty's coefficient at this update, `bc_kl_coef × (1 − update / bc_kl_updates)` (a value, not a mean). Missing once it has reached 0"
+    },
+    {
+     "keys": [
       "loss/explained_var"
      ],
      "definition": "`1 − Var(R − V) / Var(R)` over the **whole rollout buffer** (this policy's columns), using the values stored during the rollout, not the updated network. NaN if `Var(R) = 0`"
@@ -2043,7 +2071,7 @@
      "keys": [
       "eval/battle_win_rate"
      ],
-     "definition": "Σ wins / Σ (wins + losses + draws). **The objective only when no benchmark is set** (`LEGACY_OBJECTIVE`, `agents/ppo/train.py:96`; `objective_for`, `agents/ppo/train.py:99`); otherwise a sanity floor"
+     "definition": "Σ wins / Σ (wins + losses + draws). **The objective only when no benchmark is set** (`LEGACY_OBJECTIVE`, `agents/ppo/train.py:100`; `objective_for`, `agents/ppo/train.py:103`); otherwise a sanity floor"
     },
     {
      "keys": [
@@ -2110,7 +2138,7 @@
      "keys": [
       "eval/bench/win_rate"
      ],
-     "definition": "share of benchmark games that reached `WIN_TARGET` wins. **The objective** (`BENCH_OBJECTIVE`, `agents/ppo/train.py:93`): reported to Optuna and used to pick `best.pt` (`agents/ppo/train.py:429`)"
+     "definition": "share of benchmark games that reached `WIN_TARGET` wins. **The objective** (`BENCH_OBJECTIVE`, `agents/ppo/train.py:97`): reported to Optuna and used to pick `best.pt` (`agents/ppo/train.py:464`)"
     },
     {
      "keys": [
@@ -2204,6 +2232,59 @@
      "definition": "members replaced at this step"
     }
    ]
+  },
+  {
+   "section": "`distill/*`: distillation and behaviour cloning",
+   "metrics": [
+    {
+     "keys": [
+      "distill/kl"
+     ],
+     "definition": "KL(teacher ‖ student) over the legal actions"
+    },
+    {
+     "keys": [
+      "distill/ce"
+     ],
+     "definition": "cross-entropy of the student's masked policy to the bot's action, `-mean(log π(a_bot∣s))`"
+    },
+    {
+     "keys": [
+      "distill/value_mse"
+     ],
+     "definition": "checkpoint: mean squared gap between the student's and the teacher's V(s). Bot: between V(s) and the discounted return, on random samples from the bot's finished games; missing until one has finished"
+    },
+    {
+     "keys": [
+      "distill/agree"
+     ],
+     "definition": "share of states where the student's most likely action is the teacher's (checkpoint: its most likely one; bot: the one it would play)"
+    },
+    {
+     "keys": [
+      "distill/beta"
+     ],
+     "definition": "the chance this iteration that a step (checkpoint) or a game that starts now (bot) is the teacher's"
+    },
+    {
+     "keys": [
+      "distill/teacher_share"
+     ],
+     "definition": "share of the iteration's env steps the bot really played. It lags beta, because a game keeps its player"
+    },
+    {
+     "keys": [
+      "distill/value_samples"
+     ],
+     "definition": "(state, return) pairs held for the value loss, at most 20,000 (`VALUE_BUFFER`)"
+    },
+    {
+     "keys": [
+      "eval/teacher_battle_win_rate"
+     ],
+     "definition": "the teacher's `eval/battle_win_rate` on the student's eval games, logged once, at iteration 0"
+    }
+   ]
   }
  ],
  "packages": [
@@ -2220,12 +2301,16 @@
    "doc": "The scripted bots. Each one lists the moves it wants, best first; Bot.act plays the first legal"
   },
   {
+   "path": "agents/baselines/labels.py",
+   "doc": "BotLabels: an env wrapper that asks a scripted bot what it would do in every state."
+  },
+  {
    "path": "agents/baselines/play.py",
    "doc": "Play a scripted bot against random teams and report its win rates; optionally save its teams."
   },
   {
    "path": "agents/baselines/registry.py",
-   "doc": "Bots by name: what `--bot <name>`, `bot:<name>` in the league and benchmark specs look up."
+   "doc": "Bots by name: what `--bot <name>`, `bot:<name>` in the league and benchmark specs look up, and the command-line options of the search bot."
   },
   {
    "path": "agents/baselines/search.py",
@@ -2238,6 +2323,10 @@
   {
    "path": "agents/ppo/analysis/__init__.py",
    "doc": "Looking at what was collected: replays and ghost pools as DataFrames (tables), HTML reports"
+  },
+  {
+   "path": "agents/ppo/analysis/cloning.py",
+   "doc": "Behaviour cloning from a scripted bot: the parts distill.py needs when its teacher is a bot."
   },
   {
    "path": "agents/ppo/analysis/datasets.py",
@@ -2317,7 +2406,7 @@
   },
   {
    "path": "agents/ppo/core/losses.py",
-   "doc": "Policy losses (PPO's clipped surrogate, the vanilla policy gradient), value loss and entropy."
+   "doc": "Policy losses (PPO's clipped surrogate, the vanilla policy gradient), value loss, entropy and the"
   },
   {
    "path": "agents/ppo/core/network.py",

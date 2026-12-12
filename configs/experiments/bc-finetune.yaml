@@ -1,0 +1,19 @@
+# PPO from a behaviour-cloned start (docs/training.md, "Behaviour-cloning warm start").
+#
+#   python -m agents.ppo.distill --teacher bot:greedy --name bc-greedy-s0 --hidden 2048 1024 512
+#   python -m agents.ppo.run --config configs/experiments/bc-finetune.yaml --name bc-ppo-s0 --resume \
+#       run.init_from=runs/bc-greedy-s0/checkpoints/best.pt
+#
+# Everything but the starting weights and the KL penalty comes from the PPO baseline, so this run and
+# baseline-selfplay.yaml differ only in the warm start. The student above has the baseline's network.
+
+defaults:
+  - baseline-selfplay.yaml
+
+run:
+  init_from: runs/bc-greedy/checkpoints/best.pt
+
+ppo:
+  # A starting point, not tuned: stay near the clone while the value head settles, then let PPO go.
+  bc_kl_coef: 0.2
+  bc_kl_updates: 200  # 205k env steps

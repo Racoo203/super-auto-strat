@@ -162,11 +162,11 @@ re-export their modules' names.
 | `core/network.py` | `ActorCritic`: shared MLP trunk → action logits + value V(s). Illegal actions get logit −1e9 *before* the softmax. `ARCHS` registry for other networks: `simba` (`SimbaActorCritic`), `entity` (`EntityActorCritic`) |
 | `core/entity.py` | the parts of the `entity` network: a transformer over one token per pet and item slot, and pointer-style action logits ([ADR 0006](decisions/0006-entity-encoder.md)) |
 | `core/diagnostics.py` | network capacity: dormant units, effective rank, parameter count (`diag/*`) |
-| `core/envs.py` | N `SapEnv`s in parallel (one process each by default) |
+| `core/envs.py` | N `SapEnv`s in parallel (one process each by default), optionally wrapped (`agents/baselines/labels.py`: a scripted bot's action for every state) |
 | `core/rollout.py` | play T steps in every env with the current policy, filling the buffer, including each step's discount (`step_gammas`) |
 | `core/buffer.py` | the (T, N) rollout storage and minibatching |
 | `core/advantages.py` | GAE (a pure function), with a scalar gamma or a (T, N) tensor of per-step discounts |
-| `core/losses.py` | policy loss by `ppo.algo` (PPO's clipped surrogate, or the vanilla policy gradient of the `reinforce` / `a2c` baselines), value loss, entropy bonus |
+| `core/losses.py` | policy loss by `ppo.algo` (PPO's clipped surrogate, or the vanilla policy gradient of the `reinforce` / `a2c` baselines), value loss, entropy bonus, KL to a teacher policy |
 | `core/policies.py` | `PolicySet`: which policy plays which env (seat) |
 | `core/tracking.py` | per-episode stats for logging |
 | `core/checkpoints.py` | save / load / prune checkpoints |
@@ -184,7 +184,8 @@ re-export their modules' names.
  3. push        every env gets a fresh GhostOpponent over the updated pool     selfplay/pool.py
  4. GAE         advantages and returns, discounted per round   core/advantages.py
  5. PPO step    4 epochs of minibatch gradient steps, per policy               train.py: ppo_update
-                (ppo.algo reinforce / a2c: one step on the whole batch)
+                (ppo.algo reinforce / a2c: one step on the whole batch;
+                ppo.bc_kl_coef: a decaying KL penalty to the warm start's policy)
  6. log         train/*, loss/*, diag/*, ghosts/*, perf/sps → TensorBoard + metrics    experiments.py
  7. every 25 updates (eval.every):
       evaluate  200 games vs random teams (fixed seeds) → eval/*, replays/     evaluation/evaluate.py
@@ -307,7 +308,7 @@ ability behaves in `sap/abilities.py` needs a bump too.
 | `analysis/tables.py` | replays and ghost pools as pandas DataFrames (`from agents.ppo.analysis import load_run`) | |
 | `analysis/report.py` | one self-contained HTML report per run | `python -m agents.ppo.report` |
 | `analysis/datasets.py` | logged rollouts and a battle table for other models | `python -m agents.ppo.datasets` |
-| `analysis/distill.py` | train a new network to imitate a trained one | `python -m agents.ppo.distill` |
+| `analysis/distill.py` | train a new network to imitate a trained one, or a scripted bot (`analysis/cloning.py`) | `python -m agents.ppo.distill` |
 
 The notebook walkthrough is `notebooks/PPO.ipynb`; it changes to the repo root in its first cell.
 Tests mirror the layers: `tests/engine/`, `tests/env/`, `tests/agent/` and `tests/parity/`.

@@ -50,6 +50,7 @@ class StackerBot(Bot):
     def reset(self) -> None:
         self._round = None
         self._rerolls = 0
+        self._rerolled = False  # the last action was a reroll
 
     def core(self, env: SapEnv) -> list[int]:
         team = env.game.team
@@ -60,8 +61,13 @@ class StackerBot(Bot):
         if env.game.round != self._round:
             self._round, self._rerolls = env.game.round, 0
         action = super().act(env, obs, mask)
-        self._rerolls += action == REROLL
+        self._rerolled = action == REROLL
+        self._rerolls += self._rerolled
         return action
+
+    def overruled(self) -> None:
+        self._rerolls -= self._rerolled
+        self._rerolled = False
 
     def preferences(self, env: SapEnv) -> Iterable[int]:
         store, team = env.game.store, env.game.team
@@ -88,14 +94,20 @@ class BuyOneBot(Bot):
 
     def reset(self) -> None:
         self._bought_round = None
+        self._bought = False  # the last action was the buy
 
     def act(self, env, obs, mask):
+        self._bought = False
         if env.game.round == self._bought_round:
             return END_TURN
         action = super().act(env, obs, mask)
         if action != END_TURN:
-            self._bought_round = env.game.round
+            self._bought_round, self._bought = env.game.round, True
         return action
+
+    def overruled(self) -> None:
+        if self._bought:
+            self.reset()
 
     def preferences(self, env: SapEnv) -> Iterable[int]:
         slots = [s for s, p in enumerate(env.game.store.pet_slots) if p is not None]

@@ -99,6 +99,8 @@ python -m agents.ppo.run --config configs/experiments/baseline-selfplay.yaml --n
 - Watch `distill/kl` falling and `distill/agree` (student argmax = teacher argmax) rising. The
   student's `eval/battle_win_rate` approaches the teacher's (`eval/teacher_battle_win_rate`, logged
   at the first iteration). Runs are trials in the Optuna study `distill`.
+- `--teacher bot:greedy` (or `bot:search`, any scripted bot) clones a bot instead of a checkpoint, as a warm
+  start for PPO: [training.md](training.md#behaviour-cloning-warm-start).
 - New architectures go in `agents/ppo/core/network.py`: add a constructor to `ARCHS` and pass `--arch`
   to distill (`run.arch=` to `run.py`).
 
@@ -108,7 +110,7 @@ python -m agents.ppo.run --config configs/experiments/baseline-selfplay.yaml --n
 takes the network shape from the checkpoint unless a config file or override sets `run.hidden`,
 `run.arch` or `run.shared_trunk`. A checkpoint
 whose network doesn't fit fails with a pointer to `distill`. Use it to fine-tune a distilled student,
-or to restart training with different hyperparameters without losing what was learned.
+or a cloned bot ([training.md](training.md#behaviour-cloning-warm-start)), or to restart training with different hyperparameters without losing what was learned.
 
 ### Logged rollouts: offline RL and sequence models
 

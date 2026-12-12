@@ -59,8 +59,8 @@ reports their win rates against random teams and can save their teams as a ghost
 
 The turn-search bot: `search` in `agents/baselines/` plans each shop turn by beam search on copies of
 the game and keeps the end team that wins the most simulated battles against ghosts. It is the
-strongest non-learning reference, plays in the league as `bot:search`, and is the planned teacher for
-`train/bc-pretrain` and `train/expert-iteration`
+strongest non-learning reference, plays in the league as `bot:search`, is a teacher for `train/bc-pretrain`
+(below), and is the planned one for `train/expert-iteration`
 ([training.md](training.md#the-turn-search-bot)): branch
 [`eval/turn-search-bot`](plans/eval-turn-search-bot.md).
 
@@ -134,3 +134,10 @@ over one token per slot) and reads each action's logit off the slots it names. `
 `configs/sweeps/entity.yaml` compares it with the MLP and SimBa sizes, and still has to be run on the server
 ([ADR 0006](decisions/0006-entity-encoder.md)): branch
 [`arch/entity-encoder`](plans/arch-entity-encoder.md).
+
+The behaviour-cloning warm start: `python -m agents.ppo.distill --teacher bot:greedy` (or `bot:search`)
+clones a scripted bot into a network, with the bot labelling the student's own states and the value head
+learning the bot's returns. `ppo.bc_kl_coef` then keeps PPO near that clone for its first updates, decaying
+to 0. The 3-seed comparison with PPO from scratch still has to be run on the server
+([training.md](training.md#behaviour-cloning-warm-start)): branch
+[`train/bc-pretrain`](plans/train-bc-pretrain.md).
