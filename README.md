@@ -120,7 +120,7 @@ Read these in order the first time. After that, jump to whatever you need.
 | `agents/ppo/` | the PPO agent: `config.py`, `train.py`, `experiments.py`, and the subpackages `core/` (network, rollout, losses…), `selfplay/`, `evaluation/` (evaluate, benchmark, ratings, league, validate), `analysis/` (report, datasets, distill), `cli/` (run, tune, watch, replay). `python -m agents.ppo.<name>` works for every command. Its `__init__.py` lists every module |
 | `configs/` | YAML experiment configs: `base.yaml`, `experiments/*.yaml` (`CONFIG` in `.env`), `tune/*.yaml` (fixed settings + search space) |
 | `benchmarks/` | frozen benchmark ghost pools that runs are ranked against (`eval.benchmark`), with their engine version and contents ([benchmarks/README.md](benchmarks/README.md)) |
-| `agents/baselines/` | scripted reference players (`greedy`, `stacker`, `buy_one`) and their CLI, `python -m agents.baselines.play` ([docs/training.md](docs/training.md#scripted-baseline-bots)) |
+| `agents/baselines/` | scripted reference players (`greedy`, `stacker`, `buy_one`, and `search`, which plans each turn with simulated battles) and their CLI, `python -m agents.baselines.play` ([docs/training.md](docs/training.md#scripted-baseline-bots)) |
 | `notebooks/` | `PPO.ipynb`, the walkthrough of the PPO code and plotting runs |
 | `tests/` | the pytest suite, run by CI on every push (`.github/workflows/ci.yml`): `tests/engine/`, `tests/env/`, `tests/agent/`, and `tests/parity/`, which checks the engine against the real game's Turtle Pack ([docs/fidelity.md](docs/fidelity.md#parity-tests)) |
 | `docs/` | the guides listed above |

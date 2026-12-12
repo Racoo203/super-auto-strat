@@ -283,7 +283,7 @@ On the server, run these inside `make shell`. Or copy the run to the laptop firs
 
 ## Scripted baseline bots
 
-`agents/baselines/` holds three players that don't learn. They are fixed reference opponents: the
+`agents/baselines/` holds four players that don't learn. They are fixed reference opponents: the
 same seed always gives the same game, so their results don't drift over time.
 
 | Bot | Strategy | Role |
@@ -291,9 +291,10 @@ same seed always gives the same game, so their results don't drift over time.
 | `greedy` | merge duplicates on the team; buy shop pets that stack onto a duplicate; buy the strongest pet (attack + health) into a free slot; when the team is full and the shop's best pet beats the weakest team pet, sell the weakest; spend leftover gold on food for the front pet; end turn | a strong, simple reference (the planned ratings anchor) |
 | `stacker` | levels its 1–2 core pets (highest level, then xp): stacks copies and duplicates onto them first, fills empty slots, then rerolls (at most 4 times per turn, only while a copy would still be affordable) looking for more copies; food goes on the best core pet; never sells | a levelling-focused style |
 | `buy_one` | buys one pet per turn (leftmost affordable, else stacked onto a duplicate), nothing else | a weak floor |
+| `search` | plans the whole turn by beam search and keeps the end team that wins the most simulated battles ([below](#the-turn-search-bot)) | the strongest non-learning reference, but slow |
 
-Each bot lists the actions it wants in order of preference. It plays the first one that
-`info["action_mask"]` allows, and ends the turn when none is allowed, so it never takes an illegal
+The first three list the actions they want in order of preference. They play the first one that
+`info["action_mask"]` allows, and end the turn when none is allowed. No bot ever takes an illegal
 action. The bots implement the `Policy` protocol (`agents/ppo/evaluation/evaluate.py:71`), and
 `play_episode` accepts either a network or a `Policy` (`agents/ppo/evaluation/evaluate.py:96`). Anything built
 on it (`evaluate`, `ghosts_from`, `watch`) can therefore take a bot. A bot's step records show its
@@ -322,6 +323,51 @@ from sap.env import SapEnv
 
 rec = play_episode(make_bot("greedy"), SapEnv(), seed=0, record_frames=False)
 ```
+
+### The turn-search bot
+
+`search` (`agents/baselines/search.py`) plans a whole shop turn on copies of the game, then plays the
+plan one action at a time:
+
+1. **Beam search** over the legal buy, sell, combine and food actions: `--beam` nodes per depth (16),
+   at most `--depth` actions (12). A cheap estimate ranks the nodes: team stats, tiers, experience,
+   levels and perks, plus what the unspent gold could still buy. The greedy bot's turn is always a
+   candidate too.
+2. **Battles** score the end teams. Each candidate gets its end-of-turn abilities, then fights ghosts
+   from rounds ±1 of the pool given by `--ghosts`; the score is the mean of +1 win, 0 draw, −1 loss.
+   Every candidate fights 8 ghosts and the best 6 fight all `--k-ghosts` (32). Equal scores go to the
+   team with the better estimate.
+3. **Lineup.** The best two try other orders with `move` actions, judged by the same battles. Moves
+   are kept out of the beam because their permutations would crowd out purchases.
+4. **Reroll.** From a few states that can still pay for a reroll and a pet, it rerolls a copy, lets
+   the greedy bot finish the turn, and averages 4 such samples. If that beats the best plan, the plan
+   ends in a reroll.
+
+It plans again at the start of a round, after a reroll, and whenever the game is not in the state
+the plan expected (a random ability or a level-up pet came out differently). It never freezes.
+
+**It does not see the future.** Copies draw from their own random generator, so the bot can't know
+what the real reroll, level-up or random ability will give.
+
+**It is reproducible**: the ghosts, the battle seeds and the luck on copies are all fixed by `seed`.
+The exception is `--budget-ms`, a limit on thinking time per turn. The bot then plays the best plan
+found in time, which depends on the machine. The default is no limit.
+
+**It only looks at this turn.** The score is the next battle, so it doesn't save up for a later
+round, except through the tie-break on team strength.
+
+```bash
+python -m agents.baselines.play --bot search --beam 16 --ghosts benchmarks/bench-v1.jsonl --games 20
+python -m agents.baselines.play --bot search --budget-ms 500 --games 20
+python -m agents.ppo.league add bot:search
+```
+
+The CLI also prints actions per second and milliseconds per turn, counting only the bot's own
+thinking. `bot:search` in the league and in `python -m agents.ppo.benchmark eval` uses the default
+settings, with `bench-v1` as its ghosts. Scores and speed are in
+[metrics.md](metrics.md#the-turn-search-bots-scores). In Python, `make_bot("search", beam=8,
+ghosts=pool)` takes a path or a `GhostPool`, and `SearchBot.plan(game)` returns the plan without
+playing it.
 
 ## Analysing runs in `notebooks/PPO.ipynb` or a notebook
 

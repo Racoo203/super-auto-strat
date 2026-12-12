@@ -33,6 +33,7 @@ Guide: [training.md](training.md)
 | `python -m agents.ppo.replay runs/<run>` | laptop | summary of the latest evaluation games; `-e 0 --play` steps through one |
 | `python -m agents.ppo.watch runs/<run> --delay 0.5` | laptop | watch the policy play a fresh game live |
 | `python -m agents.baselines.play --bot greedy --games 300 --seed 0 [--save-ghosts <path>.jsonl]` | laptop | a scripted bot (`greedy`, `stacker`, `buy_one`) vs random teams: game and battle win rate; optionally its teams as a ghost pool ([training.md](training.md#scripted-baseline-bots)) |
+| `python -m agents.baselines.play --bot search --beam 16 --ghosts benchmarks/bench-v1.jsonl --games 20 [--budget-ms 500]` | laptop | the turn-search bot: strong, but about 3 s per turn without a budget ([training.md](training.md#the-turn-search-bot)) |
 | `tensorboard --logdir runs` | laptop | training curves at http://localhost:6006 |
 | `optuna-dashboard sqlite:///runs/optuna.db` | laptop | every run as a trial at http://localhost:8080 |
 | `python -m agents.ppo.report runs/<run> [runs/<other>]` | laptop | HTML report: curves, win rate by round, pet meta, action mix, ghost pool |
@@ -112,7 +113,7 @@ Guide: [analysis.md](analysis.md#reusing-the-data-for-training)
 | `python -m agents.ppo.run --name <new> eval.benchmark=benchmarks/bench-v1.jsonl` | laptop or server | train with the benchmark objective (`eval/bench/win_rate`); `configs/base.yaml` already sets it |
 | `python -m agents.ppo.benchmark build --out benchmarks/bench-vN.jsonl [--checkpoint runs/<run>]` | laptop | build a new benchmark file (never overwrites; adds a row to `benchmarks/README.md`) |
 | `python -m agents.ppo.benchmark eval benchmarks/bench-v1.jsonl bot:greedy` | laptop or server | score a bot or a checkpoint against a benchmark |
-| `python -m agents.ppo.league add runs/<run> bot:stacker [--name <id>]` | laptop or server | register players in the ratings league (`runs/league/`, or `--dir`); `bot:greedy` = 1000 is the anchor |
+| `python -m agents.ppo.league add runs/<run> bot:search [--name <id>]` | laptop or server | register players in the ratings league (`runs/league/`, or `--dir`); `bot:greedy` = 1000 is the anchor |
 | `python -m agents.ppo.league play --games 50` | laptop or server | play each new player against the anchor and its 6 nearest-rated players, then write `ratings.csv` and `winrate_matrix.csv` ([metrics.md](metrics.md#ratings-league)) |
 | `python -m agents.ppo.league ratings` | laptop or server | refit and rewrite the ratings without playing |
 | `python -m agents.ppo.distill --teacher runs/<run>/checkpoints/best.pt --name <student> --hidden 512 256` | laptop or server | distill a trained policy into a new network |

@@ -57,6 +57,13 @@ reports their win rates against random teams and can save their teams as a ghost
 ([training.md](training.md#scripted-baseline-bots)): branch
 [`eval/scripted-bots`](plans/eval-scripted-bots.md).
 
+The turn-search bot: `search` in `agents/baselines/` plans each shop turn by beam search on copies of
+the game and keeps the end team that wins the most simulated battles against ghosts. It is the
+strongest non-learning reference, plays in the league as `bot:search`, and is the planned teacher for
+`train/bc-pretrain` and `train/expert-iteration`
+([training.md](training.md#the-turn-search-bot)): branch
+[`eval/turn-search-bot`](plans/eval-turn-search-bot.md).
+
 The benchmark objective: `benchmarks/bench-v1.jsonl` is a frozen pool of the scripted bots' teams
 (500 games each), and `eval.benchmark` makes the game win rate against it (`eval/bench/win_rate`) the
 objective that Optuna and `best.pt` follow. The battle win rate against random teams stays as a

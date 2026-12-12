@@ -180,6 +180,61 @@ How to read these against a policy's `eval/*`:
 - **buy_one is the floor.** A trained policy below buy_one has not learned to shop.
 - **Expect changes with the engine.** Re-measure after every `ENGINE_VERSION` bump.
 
+### The turn-search bot's scores
+
+`search` ([training.md](training.md#the-turn-search-bot)) is too strong for random teams to say
+anything, so its reference is the benchmark. It scores its plans against a ghost pool of its own, and
+the default pool is `bench-v1`, which is also the opponent here. That gives it a look at the test.
+The fair number uses a separate pool, built from the same three bots on env seeds 5000–5499:
+
+```bash
+python -m agents.ppo.benchmark build --out scout.jsonl --seed 5000 --no-readme
+```
+
+`bench-v1`, default settings, `ENGINE_VERSION` 3. **The `search` rows are partial**: the first 35
+benchmark games (seeds 10000–10034). The `greedy` row is the first 100 (seeds 10000–10099):
+
+| Bot | Plans against | Games | `eval/bench/win_rate` | `eval/bench/battle_win_rate` | r1-4 | r5-8 | r9+ | `eval/bench/rounds` |
+|---|---|---|---|---|---|---|---|---|
+| `search` | separate pool (the fair one) | 35 | 1.000 | 0.895 | 0.857 | 0.886 | 0.955 | 11.2 |
+| `search` | `bench-v1` itself | 35 | 1.000 | 0.873 | 0.800 | 0.886 | 0.942 | 11.5 |
+| `greedy` | | 100 | 0.770 | 0.666 | 0.598 | 0.642 | 0.738 | 13.1 |
+
+- **`search` won all 35 games with either pool**, so use `eval/bench/battle_win_rate` to compare it
+  with anything strong: the game win rate is at its ceiling.
+- **Planning against the benchmark's own ghosts shows no advantage so far.** The two rows differ by
+  less than 35 games can resolve.
+
+Still to run: the full 100 games per row, about an hour each on one core. The `bench-v1` row:
+
+```bash
+python -m agents.ppo.benchmark eval benchmarks/bench-v1.jsonl bot:search --episodes 100
+```
+
+The fair row, with the `scout.jsonl` built above:
+
+```python
+from agents.baselines import make_bot
+from agents.ppo.evaluation.benchmark import evaluate_benchmark, load_benchmark
+
+pool, _ = load_benchmark("benchmarks/bench-v1.jsonl")
+metrics, _ = evaluate_benchmark(make_bot("search", ghosts="scout.jsonl"), pool, 100)
+print(metrics)
+```
+
+Speed, from `python -m agents.baselines.play --bot search` on one laptop core that other jobs were
+also using:
+
+| Settings | Actions/sec | ms per turn (mean) | ms per turn (max) |
+|---|---|---|---|
+| defaults, 5 games | 2.4 | 2600 | 8000 |
+| `--budget-ms 500`, 3 games | 11.2 | 510 | 520 |
+
+- **Actions/sec** = actions chosen / seconds spent inside `Bot.act`, the end of turn included. The
+  env's steps and real battles are not counted.
+- **ms per turn** = seconds spent inside `Bot.act` in one round. A plan covers several actions, so
+  most of a turn's time falls on its first action.
+
 ## Self-play evaluations
 
 These run at the same time as `eval/*`, only when `opponent="ghosts"`
