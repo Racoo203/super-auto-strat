@@ -16,6 +16,8 @@ import torch
 from torch import nn
 from torch.distributions import Categorical
 
+from .entity import POOLED, TOKENS, make_encoder, make_pointer_head, value_layer
+
 MASKED_LOGIT = -1e9  # not -inf: -inf gives 0 * -inf = NaN in the entropy
 
 
@@ -28,8 +30,7 @@ class ActorCritic(nn.Module):
         super().__init__()
         self.n_states, self.n_actions = n_states, n_actions
         self.trunk, last = self.make_trunk(n_states, hidden)
-        self.policy_head = nn.Linear(last, n_actions)  # pi(.|s) as logits
-        self.value_head = nn.Linear(last, 1)           # V(s): one number per state
+        self.policy_head, self.value_head = self.make_heads(last, n_actions)
         self.value_trunk = None if shared_trunk else self.make_trunk(n_states, hidden)[0]
 
     def make_trunk(self, n_states: int, hidden: tuple[int, ...]) -> tuple[nn.Module, int]:
@@ -39,6 +40,10 @@ class ActorCritic(nn.Module):
             layers += [nn.Linear(last, h), nn.ReLU()]
             last = h
         return nn.Sequential(*layers), last
+
+    def make_heads(self, last: int, n_actions: int) -> tuple[nn.Module, nn.Module]:
+        """pi(.|s) as logits, and V(s): one number per state."""
+        return nn.Linear(last, n_actions), nn.Linear(last, 1)
 
     def forward(self, obs: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """obs: (B, n_states) -> logits (B, n_actions), value (B,)."""
@@ -145,6 +150,29 @@ class SimbaActorCritic(ActorCritic):
         self.obs_norm.update(obs)
 
 
+class EntityActorCritic(ActorCritic):
+    """A transformer over the pets and items, with pointer-style action logits (entity.py).
+    hidden has one entry per transformer layer, all equal to the width: (128, 128) is width 128 with
+    2 layers. shared_trunk=False gives the value head an encoder of its own. Only fits SapEnv's
+    observations and actions."""
+
+    def __init__(self, n_states: int, n_actions: int, hidden: tuple[int, ...] = (128, 128),
+                 shared_trunk: bool = True):
+        super().__init__(n_states, n_actions, hidden, shared_trunk)
+
+    def make_trunk(self, n_states: int, hidden: tuple[int, ...]) -> tuple[nn.Module, int]:
+        return make_encoder(n_states, hidden)
+
+    def make_heads(self, last: int, n_actions: int) -> tuple[nn.Module, nn.Module]:
+        return make_pointer_head(last, n_actions), value_layer(last)
+
+    def forward(self, obs: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        z = self.trunk(obs)  # (B, N_TOKENS, width)
+        z_value = z if self.value_trunk is None else self.value_trunk(obs)
+        pooled = z_value[..., TOKENS[POOLED], :].squeeze(-2)
+        return self.policy_head(z), self.value_head(pooled).squeeze(-1)
+
+
 # Architectures by RunConfig.arch. A new one only needs a constructor
 # `(n_states, n_actions, run_cfg) -> nn.Module` exposing forward(obs) -> (logits, value),
 # distribution(obs, mask), act(obs, mask), observe(obs), n_states and n_actions like ActorCritic
@@ -157,6 +185,7 @@ def _from_run_config(cls):
 ARCHS = {
     "mlp": _from_run_config(ActorCritic),
     "simba": _from_run_config(SimbaActorCritic),
+    "entity": _from_run_config(EntityActorCritic),
 }
 
 

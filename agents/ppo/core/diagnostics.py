@@ -71,7 +71,8 @@ def network_diagnostics(model: nn.Module, obs: torch.Tensor, prefix: str = "diag
     dormant/l{i}    dormant fraction of the i-th hidden layer (policy / shared trunk, input first)
     dormant/v{i}    the same for a separate value trunk (run.shared_trunk=false)
     dormant_frac    dormant units / units, over all those layers
-    srank           effective rank of the policy head's input (the last hidden layer)
+    srank           effective rank of the policy head's input (the last hidden layer). Layers applied to
+                    every entity (arch "entity") count each entity of each observation as one sample
     srank_frac      srank / min(samples, width): comparable between widths
     srank_value{,_frac}   the same for the value head's input, if it has its own trunk
     params          trainable parameters
@@ -99,6 +100,7 @@ def network_diagnostics(model: nn.Module, obs: torch.Tensor, prefix: str = "diag
         ranked["srank_value"] = heads.get("value_head")
     for key, z in ranked.items():
         if z is not None:
+            z = z.flatten(0, -2)  # (samples, width)
             rank = effective_rank(z)
             out[f"{prefix}{key}"] = float(rank)
             out[f"{prefix}{key}_frac"] = rank / min(z.shape)
