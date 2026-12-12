@@ -102,14 +102,3 @@ class BuyOneBot(Bot):
         yield from (buy_pet(s) for s in slots)
         yield from self.stacks(env)
         yield END_TURN
-
-
-BOTS: dict[str, type[Bot]] = {"greedy": GreedyBot, "stacker": StackerBot, "buy_one": BuyOneBot}
-
-
-def make_bot(name: str) -> Bot:
-    """A new bot by name (see BOTS)."""
-    try:
-        return BOTS[name]()
-    except KeyError:
-        raise ValueError(f"unknown bot {name!r}; choose from {sorted(BOTS)}") from None

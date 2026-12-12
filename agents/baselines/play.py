@@ -19,7 +19,7 @@ from sap.env import SapEnv
 from sap.ghosts import Ghost, GhostPool
 
 from .base import BOT_SOURCE
-from .bots import BOTS, make_bot
+from .registry import BOTS, make_bot
 
 
 def play(bot_name: str, games: int, seed: int = 0, env_kwargs: dict | None = None,
