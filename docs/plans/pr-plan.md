@@ -55,7 +55,7 @@ Status checked 2026-12-11 against local `main` at `cde349b` (merge commits #1 to
 - [x] 11. `selfplay/pfsp` (merged, #11)
 - [x] 12. `train/pbt` (pending)
 - [x] 13. `env/round-discount` (pending, do this before any new long training run)
-- [ ] 14. `eval/turn-search-bot` (pending)
+- [x] 14. `eval/turn-search-bot` (pending; the 100-game benchmark scores still have to be run)
 - [x] 15. `train/vanilla-pg-baseline` (pending; the 3-seed comparison still has to be run)
 - [x] 16. `analysis/capacity-diagnostics` (pending; the sweep still has to be run)
 - [ ] 17. `arch/entity-encoder` (pending)

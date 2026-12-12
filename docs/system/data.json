@@ -2224,6 +2224,14 @@
    "doc": "Play a scripted bot against random teams and report its win rates; optionally save its teams."
   },
   {
+   "path": "agents/baselines/registry.py",
+   "doc": "Bots by name: what `--bot <name>`, `bot:<name>` in the league and benchmark specs look up."
+  },
+  {
+   "path": "agents/baselines/search.py",
+   "doc": "The one-turn search bot: plans a whole shop turn on copies of the game, scores the end teams in"
+  },
+  {
    "path": "agents/ppo/__init__.py",
    "doc": "PPO, one concept per module, grouped by role:"
   },

@@ -124,6 +124,20 @@ def test_changed_checkpoint_is_refused(tmp_path):
         league.load_model("run/best@00000000")
 
 
+def test_the_search_bot_plays_in_the_league(tmp_path, monkeypatch):
+    from agents.baselines import BOTS, SearchBot
+
+    class SmallSearchBot(SearchBot):  # the same bot with fast settings
+        def __init__(self):
+            super().__init__(beam=2, depth=4, k_ghosts=2)
+
+    monkeypatch.setitem(BOTS, "search", SmallSearchBot)
+    league = League(tmp_path)
+    assert league.add("bot:search").kind == "bot"
+    rows = league.play_pairing("bot:search", "bot:greedy", games=1)
+    assert [(r["player"], r["opponent"]) for r in rows] == [("bot:search", "bot:greedy"), ("bot:greedy", "bot:search")]
+
+
 def test_real_pairing_between_bots_records_every_game_and_battle(tmp_path):
     league = League(tmp_path)
     league.add("bot:buy_one")

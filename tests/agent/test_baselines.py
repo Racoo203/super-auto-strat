@@ -13,8 +13,10 @@ from sap.env import SapEnv  # noqa: E402
 from sap.ghosts import GhostPool  # noqa: E402
 from sap.version import ENGINE_VERSION  # noqa: E402
 
+SCRIPTED = sorted(set(BOTS) - {"search"})  # search is slower: tests/agent/test_search_bot.py
 
-@pytest.mark.parametrize("name", sorted(BOTS))
+
+@pytest.mark.parametrize("name", SCRIPTED)
 def test_bot_takes_only_legal_actions_and_finishes_every_game(name):
     bot = make_bot(name)
     assert isinstance(bot, Policy)
@@ -34,7 +36,7 @@ def test_bot_takes_only_legal_actions_and_finishes_every_game(name):
         assert env.game.is_over
 
 
-@pytest.mark.parametrize("name", sorted(BOTS))
+@pytest.mark.parametrize("name", SCRIPTED)
 def test_bot_is_deterministic_per_seed(name):
     a, _ = play(name, 3, seed=7)
     b, _ = play(name, 3, seed=7)
