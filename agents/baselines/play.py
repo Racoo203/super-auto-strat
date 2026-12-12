@@ -24,10 +24,7 @@ from sap.env import SapEnv
 from sap.ghosts import Ghost, GhostPool
 
 from .base import BOT_SOURCE, Bot
-from .registry import BOTS, make_bot
-
-
-SEARCH_OPTIONS = ("beam", "depth", "k_ghosts", "ghosts", "budget_ms")
+from .registry import BOTS, add_search_options, make_bot, search_options
 
 
 class TimedBot:
@@ -77,16 +74,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--games", type=int, default=300)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--save-ghosts", metavar="PATH", help="write the bot's teams as a GhostPool .jsonl")
-    s = ap.add_argument_group("search bot")
-    s.add_argument("--beam", type=int, help="plans kept per search depth (default 16)")
-    s.add_argument("--depth", type=int, help="most buy/sell/combine/food actions in a plan (default 12)")
-    s.add_argument("--k-ghosts", type=int, help="ghosts each finalist team fights (default 32)")
-    s.add_argument("--ghosts", metavar="PATH", help="ghost pool to score teams against (default benchmarks/bench-v1.jsonl)")
-    s.add_argument("--budget-ms", type=float, help="thinking time per turn (default 0: no limit)")
+    add_search_options(ap)
     args = ap.parse_args(argv)
-    options = {k: v for k in SEARCH_OPTIONS if (v := getattr(args, k)) is not None}
-    if options and args.bot != "search":
-        ap.error("--" + ", --".join(k.replace("_", "-") for k in options) + " only work with --bot search")
+    options = search_options(ap, args, args.bot, "--bot search")
 
     bot = TimedBot(make_bot(args.bot, **options))
     records, pool = play(args.bot, args.games, args.seed, ghosts_path=args.save_ghosts, bot=bot)
