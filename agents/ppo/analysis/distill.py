@@ -47,7 +47,7 @@ from sap.ghosts import GhostOpponent, GhostPool
 
 from ..core.checkpoints import load_checkpoint, save_checkpoint
 from ..config import GAMMA_MODES, ExperimentConfig, PPOParams, RunConfig, get_device
-from .cloning import BotGames, ValueBuffer, cloning_loss
+from .cloning import BotGames, ValueBuffer, cloning_loss, fit
 from .datasets import load_rollouts
 from ..core.envs import make_vec_env
 from ..evaluation.evaluate import evaluate, save_replays, summarize_records
@@ -199,23 +199,14 @@ def distill(
                     idx = torch.as_tensor(rng.choice(len(r_obs), size=min(len(r_obs), cfg.batch_size), replace=False))
                     s_obs, s_mask = r_obs[idx].to(device), r_mask[idx].to(device)
                 student.observe(s_obs)
-                stats: dict[str, list[float]] = {}
-                for _ in range(cfg.ppo.n_epochs):
-                    perm = torch.randperm(len(s_obs), device=device)
-                    for start in range(0, len(s_obs), cfg.ppo.minibatch_size):
-                        mb = perm[start:start + cfg.ppo.minibatch_size]
-                        if bot:
-                            loss, st = cloning_loss(student, s_obs[mb], s_mask[mb], s_labels[mb],
-                                                    values.sample(len(mb), device), value_coef)
-                        else:
-                            loss, st = distill_loss(student, teacher, s_obs[mb], s_mask[mb], value_coef)
-                        opt.zero_grad()
-                        loss.backward()
-                        torch.nn.utils.clip_grad_norm_(student.parameters(), cfg.ppo.max_grad_norm)
-                        opt.step()
-                        for k, v in st.items():
-                            stats.setdefault(k, []).append(v)
-                metrics = {k: float(np.mean(v)) for k, v in stats.items()}
+
+                def loss_fn(mb):
+                    if bot:
+                        return cloning_loss(student, s_obs[mb], s_mask[mb], s_labels[mb],
+                                            values.sample(len(mb), device), value_coef)
+                    return distill_loss(student, teacher, s_obs[mb], s_mask[mb], value_coef)
+
+                metrics = fit(student, opt, len(s_obs), loss_fn, cfg.ppo, device)
                 metrics["distill/beta"] = b
                 if bot:
                     metrics["distill/teacher_share"] = teacher_share
@@ -234,9 +225,9 @@ def distill(
                         save_checkpoint(ckpt_dir / "best.pt", student, opt, cfg, it, run=run.name, teacher=str(teacher_path), **ev)
                 run.log(it, metrics)
                 if log_fn:
-                    fit = f"ce {metrics['distill/ce']:.4f}" if bot else f"kl {metrics['distill/kl']:.4f}"
+                    policy_fit = f"ce {metrics['distill/ce']:.4f}" if bot else f"kl {metrics['distill/kl']:.4f}"
                     value_mse = metrics.get("distill/value_mse", float("nan"))  # a bot: none until a game of its own ends
-                    line = (f"iter {it:4d} | {fit} | agree {metrics['distill/agree']:.0%} | "
+                    line = (f"iter {it:4d} | {policy_fit} | agree {metrics['distill/agree']:.0%} | "
                             f"value mse {value_mse:.4f} | beta {b:.2f}")
                     if OBJECTIVE in metrics:
                         line += f" | EVAL battles {metrics[OBJECTIVE]:.0%}"

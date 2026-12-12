@@ -2434,6 +2434,43 @@
      "definition": "the teacher's `eval/battle_win_rate` on the student's eval games, logged once, at iteration 0"
     }
    ]
+  },
+  {
+   "section": "`exit/*`: expert iteration",
+   "metrics": [
+    {
+     "keys": [
+      "exit/policy_win_rate",
+      "exit/search_win_rate"
+     ],
+     "definition": "games won / games"
+    },
+    {
+     "keys": [
+      "exit/policy_battle_win_rate",
+      "exit/search_battle_win_rate"
+     ],
+     "definition": "battles won / battles fought, over all the games"
+    },
+    {
+     "keys": [
+      "exit/gap"
+     ],
+     "definition": "`exit/search_battle_win_rate − exit/policy_battle_win_rate`. The run stops once it has been below `--tolerance` for `--patience` iterations in a row (`gap_closed`, `agents/ppo/analysis/expert.py:105`). Negative: the policy does better without searching"
+    },
+    {
+     "keys": [
+      "exit/game_gap"
+     ],
+     "definition": "the same difference in games won. It reaches 0 as soon as both win every game, so it doesn't stop the run"
+    },
+    {
+     "keys": [
+      "exit/value_weight"
+     ],
+     "definition": "the weight on the value head in this iteration's search evaluation, and for labelling in the next iteration: 0 until `--value-warmup` value samples were held once, then `--value-weight`"
+    }
+   ]
   }
  ],
  "packages": [
@@ -2503,7 +2540,7 @@
   },
   {
    "path": "agents/ppo/analysis/cloning.py",
-   "doc": "Behaviour cloning from a scripted bot: the parts distill.py needs when its teacher is a bot."
+   "doc": "Behaviour cloning from a bot: the parts that distill.py and expert.py share."
   },
   {
    "path": "agents/ppo/analysis/datasets.py",
@@ -2512,6 +2549,14 @@
   {
    "path": "agents/ppo/analysis/distill.py",
    "doc": "Policy distillation: move what a trained policy knows into a new network (another size or"
+  },
+  {
+   "path": "agents/ppo/analysis/expert.py",
+   "doc": "Expert iteration: a search guided by the network teaches the network, over and over."
+  },
+  {
+   "path": "agents/ppo/analysis/guided_search.py",
+   "doc": "The turn-search bot guided by a network: the expert of expert iteration (expert.py)."
   },
   {
    "path": "agents/ppo/analysis/report.py",
@@ -2636,6 +2681,10 @@
   {
    "path": "agents/ppo/experiments.py",
    "doc": "Run tracking: one Optuna trial per training run, plus TensorBoard curves and a metrics file."
+  },
+  {
+   "path": "agents/ppo/expert.py",
+   "doc": "`python -m agents.ppo.expert`: the code lives in agents/ppo/analysis/expert.py."
   },
   {
    "path": "agents/ppo/league.py",

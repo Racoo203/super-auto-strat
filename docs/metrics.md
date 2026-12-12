@@ -373,16 +373,38 @@ each measured just before its optimizer step. An iteration's states are `--n-env
 | Key | Definition | Unit | Teacher | `file:line` |
 |---|---|---|---|---|
 | `distill/kl` | KL(teacher ‖ student) over the legal actions | nats | checkpoint | `agents/ppo/analysis/distill.py:81` |
-| `distill/ce` | cross-entropy of the student's masked policy to the bot's action, `-mean(log π(a_bot∣s))` | nats | bot | `agents/ppo/analysis/cloning.py:115` |
-| `distill/value_mse` | checkpoint: mean squared gap between the student's and the teacher's V(s). Bot: between V(s) and the discounted return, on random samples from the bot's finished games; missing until one has finished | reward² | both | `agents/ppo/analysis/distill.py:82`, `agents/ppo/analysis/cloning.py:120` |
-| `distill/agree` | share of states where the student's most likely action is the teacher's (checkpoint: its most likely one; bot: the one it would play) | fraction 0–1 | both | `agents/ppo/analysis/distill.py:83`, `agents/ppo/analysis/cloning.py:116` |
-| `distill/beta` | the chance this iteration that a step (checkpoint) or a game that starts now (bot) is the teacher's | fraction 0–1 | both | `agents/ppo/analysis/distill.py:219` |
-| `distill/teacher_share` | share of the iteration's env steps the bot really played. It lags beta, because a game keeps its player | fraction 0–1 | bot | `agents/ppo/analysis/distill.py:221` |
-| `distill/value_samples` | (state, return) pairs held for the value loss, at most 20,000 (`VALUE_BUFFER`) | count | bot | `agents/ppo/analysis/distill.py:222` |
+| `distill/ce` | cross-entropy of the student's masked policy to the bot's action, `-mean(log π(a_bot∣s))` | nats | bot | `agents/ppo/analysis/cloning.py:118` |
+| `distill/value_mse` | checkpoint: mean squared gap between the student's and the teacher's V(s). Bot: between V(s) and the discounted return, on random samples from the bot's finished games; missing until one has finished | reward² | both | `agents/ppo/analysis/distill.py:82`, `agents/ppo/analysis/cloning.py:123` |
+| `distill/agree` | share of states where the student's most likely action is the teacher's (checkpoint: its most likely one; bot: the one it would play) | fraction 0–1 | both | `agents/ppo/analysis/distill.py:83`, `agents/ppo/analysis/cloning.py:119` |
+| `distill/beta` | the chance this iteration that a step (checkpoint) or a game that starts now (bot) is the teacher's | fraction 0–1 | both | `agents/ppo/analysis/distill.py:210` |
+| `distill/teacher_share` | share of the iteration's env steps the bot really played. It lags beta, because a game keeps its player | fraction 0–1 | bot | `agents/ppo/analysis/distill.py:212` |
+| `distill/value_samples` | (state, return) pairs held for the value loss, at most 20,000 (`VALUE_BUFFER`) | count | bot | `agents/ppo/analysis/distill.py:213` |
 | `eval/teacher_battle_win_rate` | the teacher's `eval/battle_win_rate` on the student's eval games, logged once, at iteration 0 | fraction 0–1 | both | `agents/ppo/analysis/distill.py:182` |
 
 The student's `eval/*` keys have the definitions above. With `--ghosts-from` the opponents are those ghosts
 instead of random teams.
+
+## `exit/*`: expert iteration
+
+Logged by `python -m agents.ppo.expert` ([training.md](training.md#expert-iteration)), once per iteration. Both
+players play the same `--search-episodes` (50) games: the seeds and opponents of `eval/bench/*` with a benchmark, else
+those of `eval/*`. *Policy* is the raw network, *search* the turn search guided by that same network.
+
+| Key | Definition | Unit | `file:line` |
+|---|---|---|---|
+| `exit/policy_win_rate`, `exit/search_win_rate` | games won / games | fraction 0–1 | `agents/ppo/analysis/expert.py:164` |
+| `exit/policy_battle_win_rate`, `exit/search_battle_win_rate` | battles won / battles fought, over all the games | fraction 0–1 | `agents/ppo/analysis/expert.py:164` |
+| `exit/gap` | `exit/search_battle_win_rate − exit/policy_battle_win_rate`. The run stops once it has been below `--tolerance` for `--patience` iterations in a row (`gap_closed`, `agents/ppo/analysis/expert.py:105`). Negative: the policy does better without searching | fraction | `agents/ppo/analysis/expert.py:166` |
+| `exit/game_gap` | the same difference in games won. It reaches 0 as soon as both win every game, so it doesn't stop the run | fraction | `agents/ppo/analysis/expert.py:167` |
+| `exit/value_weight` | the weight on the value head in this iteration's search evaluation, and for labelling in the next iteration: 0 until `--value-warmup` value samples were held once, then `--value-weight` | weight | `agents/ppo/analysis/expert.py:252` |
+
+The run also logs these, with the definitions above:
+- `distill/ce`, `distill/agree`, `distill/value_mse`, `distill/teacher_share` and `distill/value_samples`, where the
+  bot is the guided search; `distill/beta` is constant.
+- `eval/*` and, with `--benchmark`, `eval/bench/*` of the raw policy over `--eval-episodes` games, after every
+  iteration.
+- `perf/sps`: env steps labelled per second. Here it covers only the playing and labelling, not the training or
+  the evaluations (`agents/ppo/analysis/expert.py:244`).
 
 ## Ratings league
 

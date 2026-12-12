@@ -13,11 +13,15 @@ Pieces:
                random draws (rerolls, level-up pets, random abilities) the real game will make
   state_key    the contents of team and shop as a hashable value (pets compare by identity)
   BattleScorer mean battle outcome of a team against a fixed panel of ghosts near its round
+
+A subclass can guide the search with what it knows about actions and end states: SearchBot.action_prior
+and SearchBot.leaf_bonus, both unused here (agents/ppo/analysis/guided_search.py uses them).
 """
 
 import copy
 import random
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -170,12 +174,16 @@ def potential(game: Game) -> float:
 # --- the bot -------------------------------------------------------------------------------------
 @dataclass
 class Node:
-    """A state reached on a copy: `keys[i]` is the state before `actions[i]`, keys[-1] the end."""
+    """A state reached on a copy: `keys[i]` is the state before `actions[i]`, keys[-1] the end.
+    `prior` is the sum of SearchBot.action_prior over the actions, `bonus` SearchBot.leaf_bonus of the
+    state once it was asked for."""
 
     game: Game
     actions: tuple[int, ...]
     keys: tuple[tuple, ...]
     last_action: int | None = None  # for the rule against undoing the previous action
+    prior: float = 0.0
+    bonus: float | None = None
 
     def child(self, action: int, rng: random.Random) -> "Node":
         game = clone_game(self.game, rng)
@@ -185,7 +193,8 @@ class Node:
 
 @dataclass
 class Plan:
-    """Actions to play, the state expected before each one, and the expected battle score.
+    """Actions to play, the state expected before each one, and the expected battle score (plus the
+    leaf bonus, if the search is guided).
     `keys` is one longer than `actions` (the state the turn should end in), except for a plan that
     ends in a reroll: nobody knows the state after it."""
 
@@ -266,6 +275,23 @@ class SearchBot(Bot):
             self._scorers[round_] = BattleScorer(panel, self.seed)
         return self._scorers[round_]
 
+    # --- hooks for a guided search -----------------------------------------------------------------
+    def action_prior(self, nodes: list[Node]) -> list[Sequence[float]] | None:
+        """For each beam node, points per action index: added, summed along the plan, to the cheap
+        estimate that decides which nodes the beam keeps. Only legal beam actions are read. None: no prior."""
+        return None
+
+    def leaf_bonus(self, nodes: list[Node]) -> list[float] | None:
+        """For each end state (the shop is done, the battle not fought yet), points added to its battle
+        score (-1 .. 1) wherever end states are compared. Must not depend on what else is in `nodes`.
+        None: the battles alone decide."""
+        return None
+
+    def _add_bonus(self, nodes: list[Node]) -> None:
+        new = [n for n in nodes if n.bonus is None]
+        for node, bonus in zip(new, (self.leaf_bonus(new) if new else None) or [0.0] * len(new), strict=True):
+            node.bonus = bonus
+
     # --- planning --------------------------------------------------------------------------------
     def plan(self, game: Game, last_action: int | None = None, max_actions: int = 30, salt: int = 0,
              deadline: float | None = None) -> Plan:
@@ -290,10 +316,13 @@ class SearchBot(Bot):
 
         def best_first(nodes: list[Node], n_ghosts: int | None) -> list[tuple[tuple, Node]]:
             scored = []
+            if not late():
+                self._add_bonus(nodes)
             for node in nodes:
                 if late():
                     break
-                rank = (scorer.score(node.game, n_ghosts), team_value(node.game.team), -len(node.actions))
+                score = scorer.score(node.game, n_ghosts) + (node.bonus or 0.0)
+                rank = (score, team_value(node.game.team), -len(node.actions))
                 scored.append((rank, node))
             return sorted(scored, key=lambda x: x[0], reverse=True)
 
@@ -315,7 +344,8 @@ class SearchBot(Bot):
         kept, level, seen = [root], [root], {root.keys[-1]}
         for d in range(1, min(self.depth, max_actions) + 1):
             children = []
-            for node in level:
+            prior = None if late() else self.action_prior(level)
+            for i, node in enumerate(level):
                 if late():
                     break
                 for action in BEAM_ACTIONS:
@@ -323,8 +353,10 @@ class SearchBot(Bot):
                         child = node.child(action, random.Random(luck + d))
                         if child.keys[-1] not in seen:
                             seen.add(child.keys[-1])
+                            if prior is not None:
+                                child.prior = node.prior + float(prior[i][action])
                             children.append(child)
-            level = sorted(children, key=lambda n: -(team_value(n.game.team) + potential(n.game)))[: self.beam]
+            level = sorted(children, key=lambda n: -(team_value(n.game.team) + potential(n.game) + n.prior))[: self.beam]
             if not level:
                 break
             kept += level
@@ -347,7 +379,7 @@ class SearchBot(Bot):
         keep the best while it wins more battles."""
         for _ in range(self.lineup_moves):
             rank, node = ranked
-            if rank[0] >= 1.0 or len(node.actions) >= max_actions:
+            if rank[0] - (node.bonus or 0.0) >= 1.0 or len(node.actions) >= max_actions:
                 break  # already beats the whole panel, or no actions left
             rng = random.Random(luck)  # moving a pet draws nothing
             moved = [node.child(a, rng) for a in MOVES if is_legal(node.game, a, node.last_action)]
@@ -366,15 +398,17 @@ class SearchBot(Bot):
         able.sort(key=lambda n: -(team_value(n.game.team) + 2.0 * n.game.store.credits))
         best = None
         for node in able[: self.reroll_states]:
-            scores, values = [], []
+            ends, scores, values = [], [], []
             for i in range(self.reroll_samples):
                 if late():
                     return best
                 rolled = node.child(REROLL, random.Random(luck + 1000 + i))
                 end = self._greedy(rolled, luck + 1000 * (i + 1), max_actions)
+                ends.append(end)
                 scores.append(scorer.score(end.game))
                 values.append(team_value(end.game.team))
-            rank = (sum(scores) / len(scores), sum(values) / len(values))
+            self._add_bonus(ends)
+            rank = (sum(s + e.bonus for s, e in zip(scores, ends)) / len(ends), sum(values) / len(values))
             if best is None or rank > best[0]:
                 best = (rank, node)
         return best

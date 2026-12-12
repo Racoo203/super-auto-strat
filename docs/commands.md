@@ -122,6 +122,7 @@ Guide: [analysis.md](analysis.md#reusing-the-data-for-training)
 | `python -m agents.ppo.league ratings` | laptop or server | refit and rewrite the ratings without playing |
 | `python -m agents.ppo.distill --teacher runs/<run>/checkpoints/best.pt --name <student> --hidden 512 256` | laptop or server | distill a trained policy into a new network |
 | `python -m agents.ppo.distill --teacher bot:greedy --name <student> --hidden 2048 1024 512` | laptop or server | clone a scripted bot into a network ([training.md](training.md#behaviour-cloning-warm-start)); `bot:search` is slow |
+| `python -m agents.ppo.expert --init-from runs/<student>/checkpoints/best.pt --name <run> --benchmark benchmarks/bench-v1.jsonl [--resume]` | server shell | expert iteration: the network learns from a search guided by itself, until the search adds nothing. Slow; read its run condition first ([training.md](training.md#expert-iteration)) |
 | `python -m agents.ppo.run --config configs/experiments/bc-finetune.yaml --name <ft> --resume run.init_from=runs/<student>/checkpoints/best.pt` | laptop or server | PPO from that clone, with a KL penalty toward it for the first 200 updates |
 | `python -m agents.ppo.run --config configs/experiments/baseline-selfplay.yaml --name <ft> run.init_from=<ckpt>` | laptop or server | warm-start PPO from a checkpoint (weights only) |
 | `python -m agents.ppo.run ... run.log_rollouts_every=10` | laptop or server | also keep raw rollouts for offline RL |

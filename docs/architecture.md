@@ -143,13 +143,13 @@ agents/ppo/
   core/         the algorithm's building blocks (below)
   selfplay/     ghost-pool glue (pool.py)
   evaluation/   evaluate, benchmark, ratings, league, validate
-  analysis/     tables (DataFrames), report, datasets, distill
+  analysis/     tables (DataFrames), report, datasets, distill, expert iteration
   cli/          run, tune, watch, replay
   run.py, tune.py, ...   thin entry points, so `python -m agents.ppo.<name>` keeps working
 ```
 
 Each documented command (`run`, `tune`, `validate`, `watch`, `replay`, `report`, `datasets`,
-`distill`, `benchmark`, `league`) has a thin `agents/ppo/<name>.py` that runs the real module and,
+`distill`, `expert`, `benchmark`, `league`) has a thin `agents/ppo/<name>.py` that runs the real module and,
 when imported, is that module. `agents.ppo` re-exports the main names (`train`,
 `ExperimentConfig`, `ActorCritic`, ...), and `agents.ppo.analysis` / `agents.ppo.selfplay`
 re-export their modules' names.
@@ -341,6 +341,23 @@ ability behaves in `sap/abilities.py` needs a bump too.
 | `analysis/report.py` | one self-contained HTML report per run | `python -m agents.ppo.report` |
 | `analysis/datasets.py` | logged rollouts and a battle table for other models | `python -m agents.ppo.datasets` |
 | `analysis/distill.py` | train a new network to imitate a trained one, or a scripted bot (`analysis/cloning.py`) | `python -m agents.ppo.distill` |
+| `analysis/guided_search.py` | `GuidedSearchBot`: the turn-search bot with the policy as action prior and V(s) added to its battle scores | |
+| `analysis/expert.py` | expert iteration: the guided search teaches the network it is guided by, repeatedly ([below](#expert-iteration)) | `python -m agents.ppo.expert` |
+
+#### Expert iteration
+
+```
+ env workers (one search + one CPU copy of the network each)       trainer
+   GuidedSearchBot labels every state  ── obs, mask, label ──►  cloning.BotGames → cloning.fit
+   set_network, then label again       ◄── new weights ───────  (cross-entropy, value MSE)
+   evaluate_search: its share of the games ── records ───────►  gap to the raw policy → stop?
+```
+
+- `SearchBot` (`agents/baselines/search.py`) has two hooks, `action_prior` and `leaf_bonus`, that do nothing by
+  default. `GuidedSearchBot` fills them in on the PPO side, so `agents/baselines/` still doesn't import torch.
+- The worker side is `ExpertEnv`, a `BotLabels` wrapper whose bot is the guided search. The trainer reaches it
+  through `envs.call`. Weights travel as NumPy arrays, and each worker process uses one torch thread.
+- The games, value targets, loss and training steps are the ones `distill.py` uses for a bot teacher.
 
 The notebook walkthrough is `notebooks/PPO.ipynb`; it changes to the repo root in its first cell.
 Tests mirror the layers: `tests/engine/`, `tests/env/`, `tests/agent/` and `tests/parity/`.

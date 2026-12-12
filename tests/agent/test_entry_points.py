@@ -16,6 +16,7 @@ ENTRY_POINTS = {
     "run": "cli.run", "tune": "cli.tune", "watch": "cli.watch", "replay": "cli.replay", "sweep": "cli.sweep",
     "validate": "evaluation.validate", "benchmark": "evaluation.benchmark", "league": "evaluation.league",
     "report": "analysis.report", "datasets": "analysis.datasets", "distill": "analysis.distill",
+    "expert": "analysis.expert",
 }
 
 

@@ -39,6 +39,7 @@ The words this project uses, in plain terms. Grouped by topic, alphabetical with
 | **Eval (evaluation)** | every 25 updates, 200 games on fixed seeds against random teams and, with `eval.benchmark` set, 200 against the benchmark. The benchmark games are the yardstick used to compare runs |
 | **Benchmark** | a frozen ghost pool built once from fixed players (scripted bots, optionally checkpoints) and never edited: `benchmarks/*.jsonl`. Valid for one engine version |
 | **Objective** | the single number a run is judged by: its best `eval/bench/win_rate` (games won against the benchmark), or `eval/battle_win_rate` when no benchmark is set |
+| **Expert iteration** | training a network to imitate a search that the network itself guides, and repeating with the better network: `python -m agents.ppo.expert` |
 | **Policy** | the network's way of choosing actions. With `n_policies > 1`, several separate networks train at once |
 | **PPO** | Proximal Policy Optimization, the RL algorithm used here. Written from scratch in `agents/ppo/` |
 | **Replay buffer** | DQN's store of past steps, sampled at random for its gradient steps. Not to be confused with a *replay*, a recorded eval game |
@@ -56,7 +57,7 @@ The words this project uses, in plain terms. Grouped by topic, alphabetical with
 | **Optuna** | the library that records every run (and runs the hyperparameter search) in `runs/optuna.db` |
 | **Pruning** | stopping a tuning trial early because it is doing worse than the others at the same point |
 | **Replay** | a recorded eval game, with every decision, saved under `runs/<run>/replays/` |
-| **Study** | a named group of trials: `ppo` (normal runs), `ppo-tune` (search), `ppo-validate` (seeded reruns), `ppo-sweep` (sweeps), `distill`, `dqn` |
+| **Study** | a named group of trials: `ppo` (normal runs), `ppo-tune` (search), `ppo-validate` (seeded reruns), `ppo-sweep` (sweeps), `distill`, `dqn`, `expert` |
 | **Trial** | one entry in a study. Each launch of a run is a new trial, so a restarted run has several |
 | **TensorBoard** | the dashboard that plots the per-update metrics of every run |
 

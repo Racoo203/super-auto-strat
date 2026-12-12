@@ -1,6 +1,9 @@
 """The one-turn search bot (agents/baselines/search.py): copies, scoring, planning, CLI."""
 
 import random
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -198,6 +201,60 @@ def test_plan_respects_the_action_limit():
 def test_bad_options_are_rejected():
     with pytest.raises(ValueError, match="at least"):
         SearchBot(beam=0)
+
+
+# --- the hooks of a guided search ------------------------------------------------------------------
+# (env seed, round reached by the greedy bot, small settings?) -> the plan and its score, recorded before
+# SearchBot had hooks. They change only with the engine, bench-v1 or the search itself.
+PLANS = {
+    (0, 1, True): ((1, 130), 0.0), (0, 4, True): ((75, 14, 20, 0), 0.25), (0, 8, True): ((47, 23, 42, 108), 0.75),
+    (1, 4, True): ((15, 76, 4, 73, 0, 42, 104), 1.0), (1, 8, True): ((47, 130), 1.0), (2, 1, True): ((1, 0, 2), 0.0),
+    (3, 4, True): ((43, 76, 1, 109), 0.75), (4, 1, True): ((130,), 0.0), (5, 4, True): ((47, 18, 74, 0, 105), 0.75),
+    (7, 8, True): ((10, 76, 1, 26, 52, 106, 100), 1.0), (0, 2, False): ((0, 1, 42, 110, 116), 0.78125),
+    (0, 6, False): ((43, 15, 3, 47, 116), 0.4375), (1, 6, False): ((72, 42, 3, 48), 0.96875),
+}
+
+
+@pytest.mark.parametrize(("seed", "round_", "small"), PLANS)
+def test_unused_hooks_leave_every_plan_as_it_was(seed, round_, small):
+    env, greedy = SapEnv(), GreedyBot()
+    _, info = env.reset(seed=seed)
+    while env.game.round < round_:
+        *_, info = env.step(greedy.act(env, None, info["action_mask"]))
+    plan = SearchBot(**(SMALL if small else {})).plan(env.game)
+    assert (plan.actions, plan.score) == PLANS[seed, round_, small]
+
+
+def one_pet_shop():
+    """Gold for one pet: the Pig has the most stats, the Beaver is the one that beats a 3/6."""
+    return game_with([], [Pet("Pig", 1, 12), Pet("Beaver", 6, 4)], credits=3)
+
+
+def test_an_action_prior_decides_what_the_beam_keeps():
+    class Prior(SearchBot):
+        def action_prior(self, nodes):
+            return [[100.0 if a == buy_pet(1) else 0.0 for a in range(len(ACTIONS))] for _ in nodes]
+
+    ghosts = pool_of((1, Team("g", [Pet("Fish", 3, 6)])))
+    assert SearchBot(beam=1, ghosts=ghosts).plan(one_pet_shop()).actions == (buy_pet(0),)  # never sees the Beaver
+    plan = Prior(beam=1, ghosts=ghosts).plan(one_pet_shop())
+    assert plan.actions == (buy_pet(1),) and plan.score == 1.0
+
+
+def test_a_leaf_bonus_is_added_to_the_battle_score():
+    class LikesBeavers(SearchBot):
+        def leaf_bonus(self, nodes):
+            return [0.25 * any(p.name == "Beaver" for p in n.game.team) for n in nodes]
+
+    ghosts = pool_of((1, Team("g", [Pet("Fish", 1, 1)])))  # both pets win
+    assert SearchBot(ghosts=ghosts).plan(one_pet_shop()).actions == (buy_pet(0),)
+    plan = LikesBeavers(ghosts=ghosts).plan(one_pet_shop())
+    assert plan.actions == (buy_pet(1),) and plan.score == 1.25
+
+
+def test_the_scripted_bots_do_not_need_torch():
+    code = "import sys; sys.modules['torch'] = None; import agents.baselines; agents.baselines.make_bot('search')"
+    subprocess.run([sys.executable, "-c", code], check=True, cwd=Path(__file__).resolve().parents[2])
 
 
 # --- CLI ---------------------------------------------------------------------------------------

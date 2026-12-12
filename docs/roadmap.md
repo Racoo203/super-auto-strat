@@ -148,3 +148,10 @@ evaluation and checkpoints are PPO's, so its ratings are comparable. It is to be
 policy-gradient comparison shows the on-policy family stalling, which is not established yet; no run has been
 done ([training.md](training.md#the-masked-dqn-baseline)): branch
 [`train/masked-dqn-baseline`](plans/train-masked-dqn-baseline.md).
+
+Expert iteration: `python -m agents.ppo.expert` guides the turn-search bot with the current network (its policy
+ranks the beam, its value head helps score the end teams), trains the network on the search's actions and game
+outcomes, and repeats until the search no longer beats the raw policy. It is to be run only once
+`bot:search` clearly beats PPO in the league, which has not been checked yet; no run has been done
+([training.md](training.md#expert-iteration)): branch
+[`train/expert-iteration`](plans/train-expert-iteration.md).

@@ -662,6 +662,164 @@ for arm, cloning in CLONING.items():
 | `kl` | pending | pending |
 | `nokl` | pending | pending |
 
+## Expert iteration
+
+`python -m agents.ppo.expert` lets a network learn from its own search, as AlphaZero does, but without a
+full game tree. The expert is the [turn-search bot](#the-turn-search-bot) guided by the current network. The network
+learns to play the search's actions directly; the better network then guides a better search; repeat.
+
+**Only run it once the search bot clearly beats PPO in the league.** If it doesn't, searching a turn is not worth
+much over the policy, and there is little to learn from it. That has not been checked yet, so no run has been done:
+
+```bash
+python -m agents.ppo.league --dir runs/league-exit add runs/final/checkpoints/best.pt bot:search
+python -m agents.ppo.league --dir runs/league-exit play --games 50
+```
+
+"Clearly" means that in `runs/league-exit/ratings.csv` the `ci_low` of `bot:search` is above the `ci_high` of the best
+PPO checkpoint (here the run `final`). If the intervals overlap, play more games (a new `--dir` with a larger `--games`).
+
+```bash
+python -m agents.ppo.distill --teacher bot:search --name bc-search --hidden 2048 1024 512     # optional start
+python -m agents.ppo.expert --init-from runs/bc-search/checkpoints/best.pt --name exit --resume \
+  --benchmark benchmarks/bench-v1.jsonl --ghosts scout.jsonl --ghosts-from runs/final
+python -m agents.ppo.expert --name exit-scratch --hidden 512 256 --benchmark benchmarks/bench-v1.jsonl   # from scratch
+```
+
+`--init-from` takes any policy checkpoint and its network sizes. Without it the network starts untrained.
+Two flags look alike: `--ghosts` is the pool the *search* scores its plans against, `--ghosts-from` the
+opponents of the training games (default: random teams). The default `--ghosts` is `bench-v1`. When that is also the
+benchmark, the search sees the test, so build a separate `scout.jsonl`
+([metrics.md](metrics.md#the-turn-search-bots-scores)).
+
+### One iteration
+
+1. **Label.** Play `--n-steps` steps in each of `--n-envs` envs. The guided search labels every state with the
+   action it would play. With probability `--beta` (0.5) a game is played by the search, else by the policy, so
+   the labels also cover the states the policy's own mistakes lead to.
+2. **Train** with the code of [cloning](#step-1-clone-the-bot): cross-entropy of the policy to the labels, MSE of the
+   value head to discounted returns.
+3. **Update the expert.** The env workers get the new weights and label their current states again.
+4. **Evaluate** the raw policy and the search guided by the same policy on the same seeds, against `--benchmark`
+   (else random teams). Both win rates and the gap are logged as `exit/*`
+   ([metrics.md](metrics.md#exit-expert-iteration)).
+5. **Stop** when the gap in battles won has been below `--tolerance` (0.02) for `--patience` (3) iterations in a row, or
+   after `--iters` (100).
+
+- **Only finished games that the search played alone give value targets**, as in cloning. They say what the
+  expert's play is worth, which is what the search asks of the value head. So `--beta` stays constant and must be above 0;
+  in `distill` it falls to 0. A game that spans an iteration mixes two neighbouring experts.
+- **The gap is in battles, not games.** `search` wins every game it has played on `bench-v1`
+  ([scores](metrics.md#the-turn-search-bots-scores)), so a gap in games could close while the policy still loses many more
+  battles. `exit/game_gap` is logged too.
+- **The gap is noisy.** 50 games are about 600 battles, a standard error of some 0.03 for the difference, more
+  than the default tolerance. That is why it takes several iterations in a row. `--search-episodes` buys precision.
+- **The raw policy samples** its actions, like a PPO evaluation; the search doesn't. Some of the gap is only that.
+  `--greedy` evaluates the policy's most likely action instead.
+- **What the search never does, the policy unlearns.** It does not freeze, so the policy won't either.
+
+### How the network guides the search
+
+`GuidedSearchBot` (`agents/ppo/analysis/guided_search.py`) is `SearchBot` with two hooks filled in. With both weights
+at 0 it plans exactly like `bot:search`.
+
+| | Where it counts | What is added | Flags |
+|---|---|---|---|
+| Policy | which plans the beam keeps | `prior-weight × ln p` per action, to an estimate in stat points. `p` is the policy mixed with a uniform share `explore`, so an action the policy never takes is expensive but not excluded | `--prior-weight` (1), `--explore` (0.05) |
+| Value | every comparison of end states: candidates, lineups, rerolls | `value-weight × (V(end) − V(start of the plan))`, to the battle score in [−1, 1] | `--value-weight` (0.2), `--value-clip` (1), `--value-warmup` |
+
+- **Scale of V.** V(s) is a discounted sum of the rewards of all battles to come, so it is not in [−1, 1]. Only
+  the difference between end states of one turn matters: it is divided by the reward of a won battle and
+  clipped to ±`value-clip` battles. At the default weight, one more battle won later on is worth 0.2 points.
+- **A bad value head is worse than none.** Many end teams tie in the battles; without V the stronger-looking team
+  wins the tie, with any weight above 0 V decides it. In a first check, a small network after six short
+  iterations from scratch (3,072 states) lowered the search's share of battles won on `bench-v1` from 0.83 to
+  0.77 even at weight 0.05, and to 0.70 at 0.5 (40 games each, a small search, one network). So V stays out of the search until
+  `--value-warmup` value samples have been collected: 10,000 from scratch, 0 with `--init-from`, whose V is
+  trained already. Whether that is enough is **not established**. If `exit/search_battle_win_rate` falls when
+  `exit/value_weight` switches on, use `--value-weight 0`.
+- **When V is read.** At the end of the shop, before end-of-turn abilities and the battle: the state in which the
+  policy would end the turn, which is what V was trained on. V therefore includes the coming battle as well.
+- **No look into the future.** The network sees planned copies, which draw their own luck, encoded as the env
+  would encode them. Plans are reproducible, except with `--budget-ms`.
+
+The weights are starting points, not tuned.
+
+### Output and resuming
+
+An ordinary run in the Optuna study `expert`. `latest.pt` is saved after every iteration, `best.pt` whenever the
+**raw policy's** objective improves (`eval/bench/win_rate` with a benchmark), and `update_XXXX.pt` every
+`--checkpoint-every` iterations, all kept, for a league. They load everywhere a PPO checkpoint does, `run.init_from` included.
+The search's evaluation games are in `replays/search/`.
+
+`--resume` continues from the last finished iteration, with the network, optimizer, the gaps so far, the best
+objective and whether the value head already guides the search, and does nothing if the run has finished or
+stopped. Give it the same arguments: only `--iters`, `--tolerance` and `--patience` may change. The value samples are not saved, so until a search game ends again
+only the policy is trained.
+
+### Speed
+
+Milliseconds per label at the default `--beam 4 --k-ghosts 16`, one bot on one laptop core (rough: 60 labels each,
+untrained networks, which also lead to different games; the mean of two runs, or both where they disagree
+because other jobs had started):
+
+| Search | The bot plays | A student that plays like `greedy` | A student that plays at random |
+|---|---|---|---|
+| `bot:search`, no network | 136 | 292 | 56 |
+| guided, network 512 256 | 173 | 412 | 68 |
+| guided, network 2048 1024 512 | 104 | 402, 527 | 82, 138 |
+
+Undisturbed, the network added up to about 40% to a label; most of the time still goes into battles. The envs step in lockstep, so with
+the defaults (128 steps) expect about a minute of labelling per iteration. The evaluation
+comes on top: a game of the guided search took 7 s on one core, and its 50 games are spread over the workers,
+while the raw policy's games run in the main process. To spend less: a smaller search (`--beam`, `--depth`, `--k-ghosts`), or fewer
+`--n-steps` on more `--n-envs`, up to one per core.
+
+### Protocol
+
+1. Check the condition above.
+2. Clone the search bot, then iterate, for three seeds:
+
+   ```bash
+   python -m agents.ppo.benchmark build --out scout.jsonl --seed 5000 --no-readme
+   for s in 0 1 2; do
+     python -m agents.ppo.distill --teacher bot:search --ghosts scout.jsonl --name bc-search-s$s --seed $s --hidden 2048 1024 512
+     python -m agents.ppo.expert --init-from runs/bc-search-s$s/checkpoints/best.pt --name exit-s$s --seed $s --resume \
+       --benchmark benchmarks/bench-v1.jsonl --ghosts scout.jsonl --ghosts-from runs/final --eval-episodes 200
+   done
+   ```
+3. Rate the raw policies next to the clones, the search bot and PPO:
+
+   ```bash
+   python -m agents.ppo.league --dir runs/league-exit add runs/bc-search-s*/checkpoints/best.pt runs/exit-s*/checkpoints/best.pt
+   python -m agents.ppo.league --dir runs/league-exit play --games 50
+   ```
+
+The guided search is not a league player: a checkpoint alone doesn't say how it was searched. Measure it in Python:
+
+```python
+from agents.ppo import load_checkpoint
+from agents.ppo.analysis.guided_search import GuidedSearchBot
+from agents.ppo.evaluation.benchmark import evaluate_benchmark, load_benchmark
+from agents.ppo.evaluation.evaluate import head_to_head, summarize_records
+
+model, _, _ = load_checkpoint("runs/exit-s0/checkpoints/best.pt", device="cpu")
+ppo, _, _ = load_checkpoint("runs/final/checkpoints/best.pt", device="cpu")
+bot = GuidedSearchBot(model, beam=4, k_ghosts=16, ghosts="scout.jsonl")
+pool, _ = load_benchmark("benchmarks/bench-v1.jsonl")
+print(evaluate_benchmark(bot, pool, 50)[0])
+print(summarize_records(head_to_head(bot, ppo, 50)))    # its games against PPO's ghosts, as the league plays them
+```
+
+**Results: pending.** Nothing has been run; it needs the GPU server, and first the condition above.
+
+| Player | `eval/bench/win_rate` (3 seeds) | `eval/bench/battle_win_rate` | League rating |
+|---|---|---|---|
+| `bc-search` (the start) | pending | pending | pending |
+| `exit`, raw policy | pending | pending | pending |
+| `exit`, guided search | pending | pending | not in the league |
+| iterations until the gap closed | pending | | |
+
 ## Inspecting play
 
 | Question | Tool |
