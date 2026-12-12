@@ -12,7 +12,8 @@ to pick its actions without searching, and a better policy makes a better search
      with probability --beta, else the policy does, which leads to the states the policy's own mistakes cause;
   2. train (cloning.fit, as distill.py does for a bot teacher): cross-entropy of the policy to the search's
      actions, MSE of the value head to Monte-Carlo returns;
-  3. send the new weights to the env workers: from here on the search is guided by the updated network;
+  3. send the new weights to the env workers: from here on the search is guided by the updated network. Its value
+     head counts only once it has had --value-warmup samples to learn from, because a bad V is worse than none;
   4. evaluate the raw policy and the search guided by that same policy on the same games (fixed seeds, against
      --benchmark, else random teams) and log both and their gap (exit/*, docs/metrics.md);
   5. stop once the gap in battles won has been below --tolerance for --patience iterations in a row: the search
@@ -30,8 +31,8 @@ every label of an iteration comes from one network.
 The output is an ordinary run (study "expert"): runs/<name>/ with metrics.jsonl, TensorBoard, replays and
 checkpoints: latest.pt every iteration, best.pt by the raw policy's objective (game win rate on the benchmark),
 update_XXXX.pt every --checkpoint-every iterations for a league. They load like any PPO checkpoint. --resume
-continues from latest.pt: network, optimizer, the gaps so far and the best objective. The value samples are not
-saved: until a search game ends again, only the policy is trained.
+continues from latest.pt: network, optimizer, the gaps so far, the best objective and whether the value head
+already guides the search. The value samples are not saved: until a search game ends again, only the policy is trained.
 """
 
 import argparse
@@ -80,9 +81,10 @@ class ExpertParams:
     value_buffer: int = 20_000   # newest (state, return) samples kept
     # --- how the network guides the search (guided_search.py) ---
     prior_weight: float = 1.0
-    value_weight: float = 0.5
+    value_weight: float = 0.2
     explore: float = 0.05
     value_clip: float = 1.0
+    value_warmup: int = 10_000   # value samples collected before V guides the search (0 = from the start)
     # --- when to stop ---
     search_episodes: int = 50    # games per evaluation of the guided search; the first of the raw policy's
     tolerance: float = 0.02      # a gap in battles won below this counts as closed ...
@@ -91,6 +93,8 @@ class ExpertParams:
     def validate(self, cfg: ExperimentConfig) -> None:
         if not 0 < self.beta <= 1:
             raise ValueError(f"beta must be in (0, 1], got {self.beta}: without games of the search there are no value targets")
+        if not 0 <= self.value_warmup <= self.value_buffer:
+            raise ValueError(f"value_warmup must be between 0 and value_buffer ({self.value_buffer}), got {self.value_warmup}")
         if self.patience < 1:
             raise ValueError(f"patience must be at least 1, got {self.patience}")
         if not 1 <= self.search_episodes <= cfg.eval.episodes:
@@ -117,12 +121,14 @@ class ExpertEnv(BotLabels):
     def __init__(self, env, model, options: dict, one_thread: bool):
         if one_thread:  # a worker process: N of them share the cores
             torch.set_num_threads(1)
-        self.model, self.search_options = model, options
+        self.model, self.search_options = model, dict(options)
         super().__init__(env, GuidedSearchBot(model, **options))
         self.rank = 0  # which worker this is; the trainer sets it
 
-    def set_network(self, weights: dict[str, np.ndarray]) -> int:
-        """Search with these weights from now on. Returns the current state's new label."""
+    def set_network(self, weights: dict[str, np.ndarray], value_weight: float) -> int:
+        """Search with this network, and this weight on its value head, from now on. Returns the current
+        state's new label."""
+        self.search_options["value_weight"] = self.bot.value_weight = value_weight
         self.model.load_state_dict({k: torch.from_numpy(v) for k, v in weights.items()})
         self.bot.reset()  # the rest of a plan made with the old weights
         base = self.unwrapped
@@ -194,8 +200,10 @@ def expert_iteration(cfg: ExperimentConfig, run_name: str | None = None, params:
         loaded: list[dict] = []
         start = _resume_from(ckpt_dir, [model], [opt], device, cfg.run.allow_engine_mismatch, loaded) if resume else 0
         gaps: list[float] = []
+        value_on = params.value_warmup == 0  # does V guide the search yet?
         if start:
-            gaps, run.best_value = list(loaded[0]["expert"]["gaps"]), loaded[0]["expert"]["best"]
+            state = loaded[0]["expert"]
+            gaps, run.best_value, value_on = list(state["gaps"]), state["best"], state["value_on"]
             run.set_user_attr("resumed_from_update", start)
         elif cfg.run.init_from:
             load_weights(cfg.run.init_from, [model], device, cfg.run.allow_engine_mismatch)
@@ -204,9 +212,10 @@ def expert_iteration(cfg: ExperimentConfig, run_name: str | None = None, params:
 
         def save(name: str, **extra) -> None:
             save_checkpoint(ckpt_dir / f"{name}.pt", model, opt, cfg, done, run=run.name, **extra,
-                            expert={"settings": settings(params, search), "gaps": gaps, "best": run.best_value})
+                            expert={"settings": settings(params, search), "gaps": gaps, "best": run.best_value,
+                                    "value_on": value_on})
 
-        options = {**search, "prior_weight": params.prior_weight, "value_weight": params.value_weight,
+        options = {**search, "prior_weight": params.prior_weight, "value_weight": params.value_weight * value_on,
                    "explore": params.explore, "value_clip": params.value_clip, "value_scale": cfg.env.win_reward}
         worker_model = copy.deepcopy(model).cpu().eval()  # a copy in sync envs too: training must not change it
         n_envs = cfg.run.n_envs
@@ -236,9 +245,12 @@ def expert_iteration(cfg: ExperimentConfig, run_name: str | None = None, params:
                 model.observe(s_obs)
                 metrics = fit(model, opt, len(s_obs), lambda mb: cloning_loss(
                     model, s_obs[mb], s_mask[mb], labels[mb], values.sample(len(mb), device), params.value_coef), cfg.ppo, device)
-                games.labels = np.asarray(envs.call("set_network", network_weights(model)))
+                value_on = value_on or len(values) >= params.value_warmup
+                value_weight = params.value_weight * value_on
+                games.labels = np.asarray(envs.call("set_network", network_weights(model), value_weight))
                 metrics.update({"distill/beta": params.beta, "distill/teacher_share": share,
-                                "distill/value_samples": float(len(values)), "perf/sps": sps})
+                                "distill/value_samples": float(len(values)), "exit/value_weight": value_weight,
+                                "perf/sps": sps})
 
                 replays = run.dir / "replays"
                 ev, _ = run_evals([model], cfg, it, replays, bench_pool=bench_pool, env_kwargs=cfg.env_kwargs())
@@ -330,6 +342,8 @@ def parser() -> argparse.ArgumentParser:
     g.add_argument("--value-weight", type=float, default=d.value_weight, help=f"points of battle score per battle of V (default {d.value_weight})")
     g.add_argument("--explore", type=float, default=d.explore, help=f"uniform share mixed into the prior (default {d.explore})")
     g.add_argument("--value-clip", type=float, default=d.value_clip, help=f"largest difference in V that counts, in battles (default {d.value_clip})")
+    g.add_argument("--value-warmup", type=int, default=None, help="value samples (states of games the search played) before V guides "
+                   f"the search (default 0 with --init-from, else {d.value_warmup})")
     add_search_options(ap, **SEARCH_DEFAULTS)
     return ap
 
@@ -342,6 +356,8 @@ def main(argv=None) -> None:
     net = {"arch": "mlp", "hidden": (512, 256)}
     if args.init_from:
         net = checkpoint_network(args.init_from)
+    if args.value_warmup is None:
+        args.value_warmup = 0 if args.init_from else ExpertParams.value_warmup
     net.update({k: v for k, v in (("arch", args.arch), ("hidden", args.hidden)) if v is not None})
     cfg = ExperimentConfig.from_flat(
         **net, init_from=args.init_from, n_updates=args.iters, lr=args.lr, gamma=args.gamma, gamma_mode=args.gamma_mode,

@@ -15,6 +15,8 @@ end states of one turn matter. Subtracting V(start) leaves the choice alone and 
 value_scale is the reward of a won battle (EnvConfig.win_reward), so a bonus of 1 * value_weight means "one more
 battle won, now or later". The clip stops a wrong V from outvoting the battles. V(end) includes the coming battle,
 which the battle score has already counted: value_weight says how much to trust the network, not a discount.
+Many end states tie in the battles. SearchBot then prefers the stronger-looking team; with any value_weight above 0
+V decides instead, so a badly trained value head makes the search worse even at a small weight.
 
 What the network sees. The state at the end of the shop, before end-of-turn abilities and the battle: what
 the policy sees when it ends the turn, so V was trained on such states. The copies are encoded as SapEnv
@@ -52,7 +54,7 @@ class GuidedSearchBot(SearchBot):
 
     name = "guided_search"
 
-    def __init__(self, model, *, prior_weight: float = 1.0, value_weight: float = 0.5, explore: float = 0.05,
+    def __init__(self, model, *, prior_weight: float = 1.0, value_weight: float = 0.2, explore: float = 0.05,
                  value_scale: float = 1.0, value_clip: float = 1.0, **search):
         super().__init__(**search)
         if prior_weight < 0 or value_weight < 0:

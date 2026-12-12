@@ -55,7 +55,7 @@ def test_the_loop_stops_after_a_small_gap_for_patience_iterations(gaps, closed):
     assert gap_closed(gaps, tolerance=0.02, patience=3) is closed
 
 
-@pytest.mark.parametrize("bad", [{"beta": 0.0}, {"patience": 0}, {"search_episodes": 3}, {"search_episodes": 0}])
+@pytest.mark.parametrize("bad", [{"beta": 0.0}, {"patience": 0}, {"value_warmup": 30_000}, {"search_episodes": 3}, {"search_episodes": 0}])
 def test_bad_settings_are_refused(tmp_path, bad):
     with pytest.raises(ValueError, match=next(iter(bad))):
         expert_iteration(tiny_cfg(tmp_path), "bad", ExpertParams(**{"search_episodes": 2, **bad}), log_fn=None)
@@ -76,7 +76,7 @@ def test_new_weights_reach_the_worker_processes():
     envs, options = labelled_envs(old, async_envs=True)
     try:
         before = envs.get_attr("bot_action")
-        after = envs.call("set_network", network_weights(new))
+        after = envs.call("set_network", network_weights(new), 0.2)
         assert envs.get_attr("bot_action") == after
         # the labels are what a search with the new network picks, here in this process
         for model, labels in ((old, before), (new, after)):
@@ -97,7 +97,7 @@ def test_new_weights_replace_a_plan_made_with_the_old_ones():
     envs, _ = labelled_envs(net(0), async_envs=False)
     env = envs.envs[0]
     plan = env.bot._plan
-    label = envs.call("set_network", network_weights(net(1)))[0]
+    label = envs.call("set_network", network_weights(net(1)), 0.2)[0]
     assert env.bot._plan is not plan and env.bot._step == 1
     assert label == env.bot._plan.actions[0] == env.bot_action
 
@@ -147,6 +147,21 @@ def test_a_tiny_run_from_scratch_then_resumed_then_as_a_warm_start(tmp_path):
     expected = load_checkpoint(start)[0].state_dict()
     assert all(torch.allclose(a, expected[k], atol=1e-6) for k, a in out.model.state_dict().items())
     assert str(start) in logs[-2]
+
+
+def test_the_value_head_guides_the_search_only_after_its_warmup(tmp_path):
+    params = ExpertParams(beta=1.0, search_episodes=2, tolerance=-9.0, value_weight=0.3, value_warmup=60)
+    res = expert_iteration(tiny_cfg(tmp_path, n_steps=30, n_updates=4), "warmup", params, search=SEARCH, log_fn=None)
+    m = rows(res.run_dir)
+    assert [r["exit/value_weight"] for r in m] == [0.3 if r["distill/value_samples"] >= 60 else 0.0 for r in m]
+    assert m[0]["exit/value_weight"] == 0.0 and m[-1]["exit/value_weight"] == 0.3
+    # a resumed run starts with an empty value buffer but doesn't warm up again
+    expert_iteration(tiny_cfg(tmp_path, n_steps=2, n_updates=5), "warmup", params, search=SEARCH, resume=True, log_fn=None)
+    assert rows(res.run_dir)[-1]["exit/value_weight"] == 0.3 and rows(res.run_dir)[-1]["distill/value_samples"] < 60
+
+    envs, _ = labelled_envs(net(0), async_envs=False)
+    envs.call("set_network", network_weights(net(0)), 0.0)
+    assert all(env.bot.value_weight == env.search_options["value_weight"] == 0.0 for env in envs.envs)
 
 
 def test_the_run_stops_by_itself_once_the_gap_is_closed(tmp_path):
