@@ -8,6 +8,7 @@ An ExperimentConfig groups the settings of one training run:
     eval      EvalConfig       evaluation cadence, games, benchmark (the objective)
     env       EnvConfig        SapEnv keyword arguments: rewards, penalty, episode limits
     pbt       PBTConfig        population-based training (off by default)
+    dqn       DQNConfig        the DQN baseline's hyperparameters (agents/dqn; PPO runs ignore them)
 
 Before the split all of these were fields of one flat PPOConfig. Checkpoints and run dirs saved then
 hold that flat dict; FLAT_KEYS maps each old name to its new place, and from_dict / from_flat read
@@ -181,11 +182,50 @@ class PBTConfig:
     exploiter: bool = False        # one extra policy trained only against the leader's ghosts
 
 
+@dataclass
+class DQNConfig:
+    """n-step double DQN (agents/dqn/, docs/training.md "The masked DQN baseline"). Only
+    `python -m agents.dqn.run` reads this group. It takes the steps per update, gamma and gamma_mode
+    from the ppo group, so both algorithms see the same env steps per update and the same returns."""
+    n_step: int = 5                # rewards summed before bootstrapping (fewer if the game ends first)
+    # --- replay (agents/dqn/replay.py) ---
+    buffer_size: int = 200_000     # transitions kept, all envs together; about 2.5 kB each, so 0.5 GB of RAM
+    learning_starts: int = 20_000  # transitions in the buffer before the first gradient step (again after --resume)
+    # --- optimisation ---
+    lr: float = 1e-4
+    batch_size: int = 256          # transitions per gradient step
+    train_every: int = 16          # env steps (all envs together) per gradient step
+    target_update_every: int = 1000  # gradient steps between copies of the online network into the target network
+    max_grad_norm: float = 10.0
+    # --- exploration: with probability epsilon a uniformly random LEGAL action, else the best one ---
+    epsilon_start: float = 1.0
+    epsilon_end: float = 0.05
+    epsilon_decay_steps: int = 500_000  # env steps over which epsilon falls linearly from start to end
+
+    def epsilon_at(self, env_steps: int) -> float:
+        """Epsilon after `env_steps` env steps (all envs together)."""
+        done = min(1.0, env_steps / self.epsilon_decay_steps) if self.epsilon_decay_steps else 1.0
+        return self.epsilon_start + done * (self.epsilon_end - self.epsilon_start)
+
+    def validate(self) -> None:
+        for name in ("n_step", "buffer_size", "learning_starts", "batch_size", "train_every", "target_update_every"):
+            if getattr(self, name) < 1:
+                raise ValueError(f"dqn.{name} must be >= 1, got {getattr(self, name)}")
+        for name in ("lr", "max_grad_norm"):
+            if getattr(self, name) <= 0:
+                raise ValueError(f"dqn.{name} must be > 0, got {getattr(self, name)}")
+        if not 0 <= self.epsilon_end <= self.epsilon_start <= 1:
+            raise ValueError("dqn needs 0 <= epsilon_end <= epsilon_start <= 1, got "
+                             f"{self.epsilon_end} and {self.epsilon_start}")
+        if self.epsilon_decay_steps < 0:
+            raise ValueError(f"dqn.epsilon_decay_steps must be >= 0, got {self.epsilon_decay_steps}")
+
+
 ALGOS = ("ppo", "reinforce", "a2c")  # PPOParams.algo (agents/ppo/core/losses.py policy_loss)
 GAMMA_MODES = ("round", "step")  # PPOParams.gamma_mode (agents/ppo/core/rollout.py step_gammas)
 
 GROUPS = {"run": RunConfig, "ppo": PPOParams, "selfplay": SelfPlayConfig, "eval": EvalConfig, "env": EnvConfig,
-          "pbt": PBTConfig}
+          "pbt": PBTConfig, "dqn": DQNConfig}
 
 # Old flat PPOConfig field name -> "group.field". Every leaf has exactly one flat name, so
 # from_flat / to_flat are inverses; the flat names are also the Optuna param names.
@@ -195,7 +235,7 @@ FLAT_KEYS: dict[str, str] = {
     "eval_episodes": "eval.episodes",
     "benchmark": "eval.benchmark",
     "eval_greedy": "eval.greedy",
-    **{f"pbt_{f.name}": f"pbt.{f.name}" for f in fields(PBTConfig)},
+    **{f"{g}_{f.name}": f"{g}.{f.name}" for g in ("pbt", "dqn") for f in fields(GROUPS[g])},
 }
 PATH_TO_FLAT = {path: flat for flat, path in FLAT_KEYS.items()}
 _TUPLE_FIELDS = {"run.hidden", "selfplay.ghosts_from", "pbt.perturb_factors", "pbt.genes"}
@@ -209,6 +249,7 @@ class ExperimentConfig:
     eval: EvalConfig = field(default_factory=EvalConfig)
     env: EnvConfig = field(default_factory=EnvConfig)
     pbt: PBTConfig = field(default_factory=PBTConfig)
+    dqn: DQNConfig = field(default_factory=DQNConfig)
 
     @property
     def batch_size(self) -> int:
@@ -257,6 +298,7 @@ class ExperimentConfig:
                 raise ValueError("ppo.bc_kl_coef needs run.init_from: the penalty keeps the policy near that checkpoint's")
             if self.ppo.bc_kl_updates < 1:
                 raise ValueError(f"ppo.bc_kl_updates must be >= 1 with ppo.bc_kl_coef, got {self.ppo.bc_kl_updates}")
+        self.dqn.validate()
 
     # --- flat dict: old checkpoints, Optuna params ----------------------------------
     def to_flat(self) -> dict:
