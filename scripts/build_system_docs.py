@@ -192,7 +192,8 @@ def metrics_data() -> list[dict]:
 
 def _tracked(*paths: str) -> list[str]:
     out = subprocess.run(["git", "ls-files", "--", *paths], cwd=ROOT, capture_output=True, text=True, check=True)
-    return sorted(out.stdout.split())
+    # During a merge, git lists a conflicted file once per stage; the set keeps one.
+    return sorted(set(out.stdout.split()))
 
 
 def packages_data() -> list[dict]:

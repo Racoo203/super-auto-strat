@@ -19,9 +19,8 @@ league and the YAML configs are done (see "Already done").
 
 ## Later: scale the training
 
-| Branch | What it does | Depends on |
-|---|---|---|
-| [`train/pbt`](plans/train-pbt.md) | population-based training over the multi-policy setup | ratings league, OmegaConf configs, PFSP |
+Population-based training is done (see "Already done"). Every branch of the PR plan is merged;
+new work starts with a new brief in `docs/plans/`.
 
 ## Already done
 

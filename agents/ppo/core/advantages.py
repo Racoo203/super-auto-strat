@@ -9,7 +9,7 @@ def compute_gae(
     dones: torch.Tensor,
     last_value: torch.Tensor,
     gamma: float | torch.Tensor,
-    gae_lambda: float,
+    gae_lambda: float | torch.Tensor,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """GAE(gamma, lambda). Returns (advantages, returns), both shaped like `rewards`.
 

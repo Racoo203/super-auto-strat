@@ -36,6 +36,12 @@ The ghost pool is saved at each eval and on exit (ghosts/latest.jsonl, plus ghos
 at each eval) and restored on resume, with the PFSP win-rate table (ghosts/pfsp.json;
 cfg.selfplay.sampling="pfsp" draws opponents by it, selfplay/pfsp.py). cfg.run.log_rollouts_every > 0 keeps every k-th rollout as
 rollouts/update_XXXX.npz (agents/ppo/analysis/datasets.py). cfg.run.init_from warm-starts every policy.
+With cfg.pbt.enabled (population-based training, selfplay/pbt.py) the policies are a population
+(plus an exploiter with cfg.pbt.exploiter), each with its own genes (lr, entropy_coef, clip_eps,
+gae_lambda, ghost_history_prob). Every cfg.pbt.interval updates the members are scored (benchmark
+game win rate + in-population TrueSkill), the worst copy the best and perturb their genes; the
+step is appended to runs/<run>/pbt.jsonl, logged as pbt/*, and every latest*.pt is saved with its
+member (genes, lineage), which --resume restores.
 Checkpoints: latest.pt / best.pt are policy 0; other policies get latest_p1.pt, best_p1.pt, ...
 cfg.run.keep_checkpoints caps how many numbered update_XXXX.pt checkpoints are kept per policy.
 If training crashes or is interrupted, latest.pt is still written and the trial is marked FAIL.
@@ -44,6 +50,7 @@ starting over (see agents/ppo/cli/run.py for a script that can relaunch with --r
 A non-finite loss (training diverged) raises instead of quietly burning the rest of n_updates.
 """
 
+import json
 import random
 import time
 import warnings
@@ -69,6 +76,7 @@ from .core.losses import entropy_bonus, ppo_clip_loss, value_loss
 from .core.network import ActorCritic, build_model
 from .core.policies import PolicySet, seat_policies
 from .core.rollout import collect_rollout
+from .selfplay import pbt
 from .selfplay.pfsp import PFSP_FILE, WinRateTable, pfsp_entropy
 from .selfplay.pool import (
     harvest, import_ghosts, make_pool, opponent_sources, push_opponents, random_opponent_fraction,
@@ -151,11 +159,21 @@ def ppo_update(model, optimizer, buffer: RolloutBuffer, params: PPOParams, envs=
     return out
 
 
+def seat_gae_lambda(params: list[PPOParams], seat_policy: np.ndarray, device=None) -> float | torch.Tensor:
+    """GAE lambda for compute_gae: a float when every policy shares one, else a (N,) tensor
+    holding each seat's policy's lambda (compute_gae broadcasts it over the env columns)."""
+    lambdas = [p.gae_lambda for p in params]
+    if len(set(lambdas)) == 1:
+        return lambdas[0]
+    return torch.tensor([lambdas[int(p)] for p in seat_policy], dtype=torch.float32, device=device)
+
+
 def _resume_from(ckpt_dir: Path, models: list[ActorCritic], optimizers: list, device,
-                 allow_engine_mismatch: bool = False) -> int:
+                 allow_engine_mismatch: bool = False, loaded: list | None = None) -> int:
     """Load each policy's latest.pt in place (model + optimizer state). Returns the update to
     resume from (one past the highest `update` recorded), or 0 if no checkpoint exists yet.
-    Refuses checkpoints from a different engine unless allow_engine_mismatch."""
+    Refuses checkpoints from a different engine unless allow_engine_mismatch. `loaded` (a list)
+    receives each policy's checkpoint dict (PBT reads its members from them)."""
     starts = []
     for p, (model, opt) in enumerate(zip(models, optimizers)):
         stem = "latest" if p == 0 else f"latest_p{p}"
@@ -168,6 +186,8 @@ def _resume_from(ckpt_dir: Path, models: list[ActorCritic], optimizers: list, de
         if ckpt.get("optimizer") is not None:
             opt.load_state_dict(ckpt["optimizer"])
         starts.append(ckpt["update"] + 1)
+        if loaded is not None:
+            loaded.append(ckpt)
     return max(starts)
 
 
@@ -204,11 +224,14 @@ def train(
         raise ValueError(f"cfg.selfplay.sampling must be one of {SAMPLING_MODES}, not {cfg.selfplay.sampling!r}")
     if cfg.selfplay.pfsp_power < 0:
         raise ValueError(f"cfg.selfplay.pfsp_power must be >= 0, not {cfg.selfplay.pfsp_power}")
+    use_pbt = cfg.pbt.enabled
+    if use_pbt:
+        pbt.validate(cfg)
     device = get_device()
     torch.manual_seed(cfg.run.seed)
     env_kwargs = {**cfg.env_kwargs(), **(env_kwargs or {})}
     selfplay = cfg.selfplay.opponent == "ghosts"
-    n_policies = cfg.selfplay.n_policies if selfplay else 1
+    n_policies = (pbt.n_members(cfg.pbt) if use_pbt else cfg.selfplay.n_policies) if selfplay else 1
 
     # lazy: keeps `python -m agents.ppo.benchmark` from being imported twice (agents/ppo/__init__ imports train)
     from .evaluation.benchmark import evaluate_benchmark, load_benchmark
@@ -217,7 +240,7 @@ def train(
     bench_pool = bench_header = None
     if cfg.eval.benchmark:  # before the Run opens: a refused benchmark leaves no trial or run dir behind
         bench_pool, bench_header = load_benchmark(cfg.eval.benchmark)
-    elif cfg.eval.every:
+    elif cfg.eval.every or use_pbt:
         msg = (f"no benchmark set (eval.benchmark): ranking the run by {LEGACY_OBJECTIVE} "
                "vs random teams, which saturates; see benchmarks/README.md")
         warnings.warn(msg, UserWarning, stacklevel=2)
@@ -244,8 +267,36 @@ def train(
         buffer = RolloutBuffer(cfg.ppo.n_steps, cfg.run.n_envs, n_states, n_actions, device)
         tracker = EpisodeTracker(cfg.run.n_envs)
         ckpt_dir = run.dir / "checkpoints"
+        # Per-policy hyperparameters: all cfg.ppo / cfg.selfplay unless PBT gives members their own.
+        ppo_params: list[PPOParams] = [cfg.ppo] * n_policies
+        opponent_overrides: dict[int, dict] = {}  # push_opponents per_policy (history_prob, sources)
 
-        start_update = _resume_from(ckpt_dir, models, optimizers, device, cfg.run.allow_engine_mismatch) if resume else 0
+        def push() -> None:
+            push_opponents(envs, policies.seat_policy, pool, cfg.selfplay, win_rates, per_policy=opponent_overrides)
+
+        # PBT (selfplay/pbt.py): one Member per policy, its genes feeding ppo_params / the overrides
+        members = pbt.init_members(cfg) if use_pbt else []
+        leader = 0  # the best main member at the last PBT step; the exploiter trains against it
+
+        def apply_members() -> None:
+            for m in members:
+                ppo_params[m.index] = m.ppo_params(cfg.ppo)
+                pbt.apply_genes(m, optimizers[m.index])
+                over = {"history_prob": m.history_prob(cfg.selfplay.ghost_history_prob)}
+                if m.exploiter:
+                    over["sources"] = {leader}
+                opponent_overrides[m.index] = over
+
+        loaded: list[dict] = []
+        start_update = _resume_from(ckpt_dir, models, optimizers, device, cfg.run.allow_engine_mismatch,
+                                    loaded) if resume else 0
+        if use_pbt and start_update:
+            if all("pbt" in c for c in loaded):
+                members = [pbt.Member.from_dict(c["pbt"]) for c in loaded]
+                leader = int(loaded[0].get("pbt_leader", 0))
+            elif log_fn:
+                log_fn("warning: the checkpoints hold no PBT members; starting from fresh genes")
+        apply_members()  # after the optimizer state is loaded: it carries the old lr
         if start_update:
             run.set_user_attr("resumed_from_update", start_update)
         elif cfg.run.init_from:  # warm start: weights only, fresh optimizer, update 0
@@ -261,7 +312,7 @@ def train(
             if start_update and (ghost_dir / PFSP_FILE).exists():
                 win_rates = WinRateTable.load(ghost_dir / PFSP_FILE, ema=cfg.selfplay.pfsp_ema)
             if len(pool):
-                push_opponents(envs, policies.seat_policy, pool, cfg.selfplay, win_rates)
+                push()
 
         def save_pool(update: int | None = None) -> None:
             if not selfplay or not len(pool):
@@ -277,7 +328,27 @@ def train(
 
         def save(name: str, p: int, **extra) -> None:
             stem = name if p == 0 else f"{name}_p{p}"
+            if members:
+                extra = {**extra, "pbt": members[p].to_dict(), "pbt_leader": leader}
             save_checkpoint(ckpt_dir / f"{stem}.pt", models[p], optimizers[p], cfg, done, run=run.name, policy=p, **extra)
+
+        def pbt_interval(update: int) -> dict[str, float]:
+            """Score the members, exploit/explore, log pbt.jsonl, and save so weights and genes match."""
+            nonlocal leader
+            scores = pbt.population_fitness(models, members, cfg, bench_pool, env_kwargs)
+            events = pbt.pbt_step(members, scores["fitness"], models, optimizers, update, cfg)
+            leader = scores["leader"]
+            apply_members()
+            if len(pool):
+                push()
+            row = {"update": update, "leader": leader, "fitness": scores["parts"], "events": events,
+                   "members": [m.to_dict() for m in members]}
+            with open(run.dir / PBT_LOG, "a", encoding="utf-8") as f:
+                f.write(json.dumps(row) + "\n")
+            for p in range(n_policies):
+                save("latest", p)
+            save_pool()
+            return pbt_metrics(members, scores, events)
 
         if log_fn:
             mode = f"self-play, {n_policies} polic{'y' if n_policies == 1 else 'ies'}" if selfplay else "vs random teams"
@@ -296,16 +367,17 @@ def train(
                 if selfplay:  # this rollout's teams become the next rollout's opponents
                     win_rates.update_battles(battles, policies.seat_policy)  # before the push: PFSP uses them
                     harvest(envs, policies.seat_policy, pool, pool_rng)
-                    push_opponents(envs, policies.seat_policy, pool, cfg.selfplay, win_rates)
+                    push()
                 buffer.advantages, buffer.returns = compute_gae(
-                    buffer.rewards, buffer.values, buffer.dones, last_value, buffer.gammas, cfg.ppo.gae_lambda
+                    buffer.rewards, buffer.values, buffer.dones, last_value, buffer.gammas,
+                    seat_gae_lambda(ppo_params, policies.seat_policy, device),
                 )
 
                 metrics: dict[str, float] = {}
                 for p in range(n_policies):
                     pre = "" if p == 0 else f"p{p}/"
                     seats = None if n_policies == 1 else policies.seats(p)
-                    losses = ppo_update(models[p], optimizers[p], buffer, cfg.ppo, envs=seats)
+                    losses = ppo_update(models[p], optimizers[p], buffer, ppo_params[p], envs=seats)
                     metrics.update({k.replace("loss/", f"loss/{pre}", 1): v for k, v in losses.items()})
                     mine = [e for e in episodes if policies.seat_policy[e.env] == p]
                     metrics.update(summarize_episodes(mine, prefix=f"train/{pre}"))
@@ -314,6 +386,8 @@ def train(
                                                     [r.forced for r in my_rounds], prefix=f"train/{pre}"))
                 done = update
                 metrics["perf/sps"] = cfg.batch_size / (time.time() - t0)
+                if use_pbt and (update + 1) % cfg.pbt.interval == 0:
+                    metrics.update(pbt_interval(update))
                 if selfplay:
                     metrics["ghosts/pool_size"] = float(len(pool))
                     if battles:
@@ -351,7 +425,7 @@ def train(
                     prune_checkpoints(ckpt_dir, keep=cfg.run.keep_checkpoints)
 
                 run.log(update, metrics)
-                if log_fn and (update % log_every == 0 or "eval/win_rate" in metrics):
+                if log_fn and (update % log_every == 0 or "eval/win_rate" in metrics or "pbt/leader" in metrics):
                     log_fn(_progress_line(update, metrics))
         finally:
             try:
@@ -363,6 +437,23 @@ def train(
                     save_pool()
 
     return TrainResult(run.name, run.dir, run.best_value, models[0], models)
+
+
+PBT_LOG = "pbt.jsonl"  # runs/<run>/pbt.jsonl: one row per PBT step
+
+
+def pbt_metrics(members: list[pbt.Member], scores: dict, events: list[dict]) -> dict[str, float]:
+    """pbt/p{i}/* (fitness and its parts, genes, parent), pbt/leader and pbt/exploits."""
+    out = {"pbt/leader": float(scores["leader"]),
+           "pbt/exploits": float(sum(e["event"] == "exploit" for e in events))}
+    for m in members:
+        pre = f"pbt/p{m.index}/"
+        for k, v in scores["parts"][m.index].items():
+            if v is not None:
+                out[pre + k] = float(v)
+        out.update({pre + g: float(v) for g, v in m.genes.items()})
+        out[pre + "parent"] = float(m.parent)
+    return out
 
 
 def selfplay_evals(
@@ -431,4 +522,6 @@ def _progress_line(update: int, m: dict) -> str:
         parts.append(f"vs imported: battles {m['eval/vs_imported/battle_win_rate']:.0%}")
     if "eval/h2h_p0_vs_p1/win_rate" in m:
         parts.append(f"p0 vs p1: battles {m['eval/h2h_p0_vs_p1/battle_win_rate']:.0%}")
+    if "pbt/leader" in m:
+        parts.append(f"PBT leader p{int(m['pbt/leader'])}, {int(m['pbt/exploits'])} replaced")
     return " | ".join(parts)

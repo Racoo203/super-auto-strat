@@ -9,7 +9,7 @@ search see [tuning.md](tuning.md).
 
 ## Configuration
 
-A run's settings are an `ExperimentConfig` (`agents/ppo/config.py`) of five groups. Every field
+A run's settings are an `ExperimentConfig` (`agents/ppo/config.py`) of six groups. Every field
 has a comment there.
 
 | Group | Class | Holds |
@@ -19,6 +19,7 @@ has a comment there.
 | `selfplay` | `SelfPlayConfig` | opponents: `opponent`, `n_policies`, `opponents`, ghost pool sizes and probabilities, `ghosts_from`, and how a ghost is picked: `sampling` (`uniform` or `pfsp`), `pfsp_power`, `pfsp_ema` (below) |
 | `eval` | `EvalConfig` | `every`, `episodes`, `benchmark` (the objective), `greedy` |
 | `env` | `EnvConfig` | `SapEnv` arguments for training and every evaluation: `win_reward`, `loss_reward`, `draw_reward`, `invalid_action_penalty`, `max_shop_actions`, `max_rounds` |
+| `pbt` | `PBTConfig` | population-based training, off by default: `enabled`, `population`, `interval`, `truncation`, `perturb_factors`, `genes`, `bounds`, `bench_episodes`, `h2h_episodes`, `trueskill_weight`, `exploiter` ([below](#population-based-training)) |
 
 Experiments are YAML files under `configs/`, loaded with OmegaConf (not Hydra):
 
@@ -44,6 +45,7 @@ are relative to the working directory, not to the YAML file.
 | `configs/base.yaml` | settings every experiment shares (`eval.benchmark: benchmarks/bench-v1.jsonl`) |
 | `configs/experiments/baseline-selfplay.yaml` | the server's default long run: shared-policy self-play, 5000 updates |
 | `configs/tune/ppo-core.yaml` | the tuning trials' fixed settings and search space ([tuning.md](tuning.md)) |
+| `configs/pbt/pbt-4.yaml` | population-based training with four members ([below](#population-based-training)) |
 
 ## From Python
 
@@ -175,6 +177,7 @@ runs/
     ghosts/update_XXXX.jsonl    a snapshot of the pool at each eval
     ghosts/pfsp.json            PFSP win rates per (policy, source, round bucket), saved with latest.jsonl
     rollouts/update_XXXX.npz    with run.log_rollouts_every: raw PPO rollouts (agents/ppo/analysis/datasets.py)
+    pbt.jsonl                   with pbt.enabled: one line per PBT step (fitness, leader, exploits, genes, lineage)
     report.html                 written by `python -m agents.ppo.report runs/<run>`
     checkpoints/
       latest.pt                 newest weights + optimizer (each eval and on exit)
@@ -200,6 +203,10 @@ Logged metrics are listed in the `agents/ppo/train.py` docstring. Which ones to 
   the pool of the last eval. Runs from before pools were saved rebuild theirs within a few updates.
   The PFSP win rates are restored from `ghosts/pfsp.json` the same way (runs without one start
   every rate at 0.5).
+- With PBT, each `latest*.pt` also holds its member (genes, lineage, last fitness) and the
+  leader, and `--resume` restores them and puts each member's `lr` back into its optimizer. The
+  PBT step saves every `latest*.pt` right after it, so weights and genes always match. Its random
+  choices are seeded by `(run.seed, update)`, so a resumed run makes the same ones.
 - Not persisted: the RNG state.
 - Writes append to the same `runs/<name>/` directory. Each launch opens a **new** Optuna trial,
   because Optuna can't resume a trial. One long run with restarts shows up as several trials.
@@ -213,6 +220,51 @@ Logged metrics are listed in the `agents/ppo/train.py` docstring. Which ones to 
   is marked FAIL and the exit code is 130, so a restart-on-failure supervisor brings it back.
 - An Optuna storage error after startup (the study deleted in the dashboard, a locked `optuna.db`)
   logs a warning and training continues. Checkpoints, metrics and TensorBoard don't depend on Optuna.
+
+## Population-based training
+
+PBT (Jaderberg et al. 2017) tunes hyperparameters while the run trains, instead of across
+separate trials. It builds on the multi-policy setup: each policy is a **member** of a population
+with its own **genes**, and the members train side by side in one run, fighting each other's ghosts
+(`selfplay.opponents: others`). Why it is built this way: [ADR 0004](decisions/0004-pbt.md).
+
+```bash
+python -m agents.ppo.run --config configs/pbt/pbt-4.yaml --name pbt-4 --resume
+python -m agents.ppo.run --config configs/pbt/pbt-4.yaml --name pbt-4x --resume pbt.exploiter=true
+```
+
+- **Genes** (`pbt.genes`): `lr`, `entropy_coef`, `clip_eps`, `gae_lambda` (each member's own
+  `PPOParams`; `lr` sits in its optimizer) and `selfplay.ghost_history_prob` (each member's own
+  opponents). Member 0 starts from the config's values. The others start from one perturbation of
+  them, so the population is diverse from update 0.
+- **Every `pbt.interval` updates** (default 50), after the PPO step:
+  1. **Fitness** of each main member = its game win rate against `eval.benchmark`
+     (`pbt.bench_episodes` games) + `pbt.trueskill_weight × (μ − 3σ) / 50`, where μ and σ are its
+     TrueSkill from a round robin among the members: every ordered pair, A against B's ghosts,
+     `pbt.h2h_episodes` games each (as in the [ratings league](metrics.md#ratings-league)). The
+     ratings are fresh at every step. Without a benchmark the fitness is the TrueSkill term alone,
+     with a warning.
+  2. **Exploit**: the bottom `pbt.truncation` share (default 0.25, at least one member) copies the
+     weights, the optimizer state and the genes of a random member of the top share.
+  3. **Explore**: each copied gene is multiplied by a random choice of `pbt.perturb_factors`
+     (0.8 or 1.2), then clipped to `pbt.bounds`.
+- **Exploiter** (`pbt.exploiter: true`): one more policy, trained only against the current
+  leader's ghosts (the main member with the best fitness). Its fitness is its game win rate against
+  the leader's ghosts; it is never copied over or copied from, and it re-perturbs its own genes when
+  its fitness did not go up since the last step. The main members meet its ghosts like anyone else's.
+- **Sizes.** PBT trains `pbt.population` (+1 exploiter) policies: leave `selfplay.n_policies` at
+  1 or set it to that number. `run.n_envs` must give each policy at least one seat
+  (`pbt-4.yaml`: 8 envs, two seats each).
+- **Cost.** A step plays `population × bench_episodes` benchmark games, `population` ×
+  `h2h_episodes` ghost-building games and `population × (population − 1) × h2h_episodes` match
+  games: 1,200 games with the defaults, about as much as two regular evaluations.
+- **What it writes.** One line per step in `runs/<run>/pbt.jsonl`: the update, every member's
+  fitness and its parts, the leader, the exploit/explore events (old and new genes, donor), and
+  every member's genes and lineage (the events that made its current weights and genes, inherited
+  from the donor on exploit). The same numbers go to TensorBoard as `pbt/p{i}/*`
+  ([metrics.md](metrics.md#pbt-population-based-training)).
+- **Evaluation and `best.pt`** stay on policy 0. Policy 0 is a member like the others: when it
+  falls to the bottom it takes a better member's weights, so it tracks the population's best.
 
 ## Inspecting play
 
