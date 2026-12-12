@@ -162,6 +162,7 @@ def ppo_update(model, optimizer, buffer: RolloutBuffer, params: PPOParams, envs=
     y, v = buffer.returns[:, cols].flatten(), buffer.values[:, cols].flatten()
     var_y = torch.var(y).item()
     out["loss/explained_var"] = float("nan") if var_y == 0 else 1 - torch.var(y - v).item() / var_y
+    model.observe(buffer.obs[:, cols])  # running observation statistics, only now: see RunningNorm
     return out
 
 

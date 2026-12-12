@@ -46,6 +46,10 @@ class ActorCritic(nn.Module):
         z_value = z if self.value_trunk is None else self.value_trunk(obs)
         return self.policy_head(z), self.value_head(z_value).squeeze(-1)
 
+    def observe(self, obs: torch.Tensor) -> None:
+        """Take in a batch of training observations (..., n_states) for running statistics. Called
+        after each PPO update. Nothing to do here; SimbaActorCritic updates its observation norm."""
+
     def distribution(
         self, obs: torch.Tensor, action_mask: torch.Tensor
     ) -> tuple[Categorical, torch.Tensor]:
@@ -66,12 +70,93 @@ class ActorCritic(nn.Module):
         return action, dist.log_prob(action), value
 
 
+class RunningNorm(nn.Module):
+    """Normalise each feature by its running mean and variance, clipped to +-clip (rare one-hot
+    features have almost no variance). The statistics are buffers, so checkpoints, resumes and PBT
+    copies carry them. They change only in update(), never in forward(): PPO compares log-probs from
+    the rollout with new ones on the same states, which must see the same inputs."""
+
+    def __init__(self, n_features: int, eps: float = 1e-5, clip: float = 10.0):
+        super().__init__()
+        self.eps, self.clip = eps, clip
+        self.register_buffer("mean", torch.zeros(n_features))
+        self.register_buffer("var", torch.ones(n_features))
+        self.register_buffer("count", torch.zeros((), dtype=torch.long))
+
+    @torch.no_grad()
+    def update(self, x: torch.Tensor) -> None:
+        """Merge a batch (..., n_features) into the statistics (Chan et al.'s parallel variance)."""
+        x = x.reshape(-1, x.shape[-1])
+        n, old = len(x), int(self.count)
+        if n == 0:
+            return
+        w = n / (old + n)  # the batch's weight; 1 for the first batch, which replaces the (0, 1) start
+        mean, var = x.mean(0), x.var(0, correction=0)
+        delta = mean - self.mean
+        self.var.copy_((1 - w) * self.var + w * var + w * (1 - w) * delta**2)
+        self.mean.add_(w * delta)
+        self.count.add_(n)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return ((x - self.mean) / torch.sqrt(self.var + self.eps)).clamp(-self.clip, self.clip)
+
+
+class SimbaBlock(nn.Module):
+    """x + MLP(LayerNorm(x)), the MLP widening 4x and back. The identity path keeps a linear route
+    from the input to the heads: the "simplicity bias" that lets SimBa grow without overfitting."""
+
+    def __init__(self, width: int, expansion: int = 4):
+        super().__init__()
+        self.norm = nn.LayerNorm(width)
+        self.up = nn.Linear(width, expansion * width)
+        self.act = nn.ReLU()
+        self.down = nn.Linear(expansion * width, width)
+        for layer in (self.up, self.down):
+            nn.init.kaiming_normal_(layer.weight)
+            nn.init.zeros_(layer.bias)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return x + self.down(self.act(self.up(self.norm(x))))
+
+
+class SimbaActorCritic(ActorCritic):
+    """SimBa (Lee et al., ICLR 2025): running observation norm -> linear -> residual blocks -> LayerNorm.
+    hidden has one entry per block, all equal to the width: (256, 256) is width 256 with 2 blocks."""
+
+    def __init__(self, n_states: int, n_actions: int, hidden: tuple[int, ...] = (256, 256),
+                 shared_trunk: bool = True):
+        super().__init__(n_states, n_actions, hidden, shared_trunk)
+        self.obs_norm = RunningNorm(n_states)  # shared by both trunks
+
+    def make_trunk(self, n_states: int, hidden: tuple[int, ...]) -> tuple[nn.Module, int]:
+        if not hidden or len(set(hidden)) != 1:
+            raise ValueError("arch 'simba' needs run.hidden to list its width once per block, e.g. "
+                             f"[256, 256] for 2 blocks of width 256; got {list(hidden)}")
+        width = hidden[0]
+        embed = nn.Linear(n_states, width)
+        nn.init.orthogonal_(embed.weight)
+        nn.init.zeros_(embed.bias)
+        return nn.Sequential(embed, *(SimbaBlock(width) for _ in hidden), nn.LayerNorm(width)), width
+
+    def forward(self, obs: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        return super().forward(self.obs_norm(obs))
+
+    def observe(self, obs: torch.Tensor) -> None:
+        self.obs_norm.update(obs)
+
+
 # Architectures by RunConfig.arch. A new one only needs a constructor
 # `(n_states, n_actions, run_cfg) -> nn.Module` exposing forward(obs) -> (logits, value),
-# distribution(obs, mask) and act(obs, mask) like ActorCritic (subclassing it is the easy way).
+# distribution(obs, mask), act(obs, mask), observe(obs), n_states and n_actions like ActorCritic
+# (subclassing it is the easy way).
+def _from_run_config(cls):
+    return lambda n_states, n_actions, cfg: cls(
+        n_states, n_actions, hidden=tuple(cfg.hidden), shared_trunk=getattr(cfg, "shared_trunk", True))
+
+
 ARCHS = {
-    "mlp": lambda n_states, n_actions, cfg: ActorCritic(
-        n_states, n_actions, hidden=tuple(cfg.hidden), shared_trunk=getattr(cfg, "shared_trunk", True)),
+    "mlp": _from_run_config(ActorCritic),
+    "simba": _from_run_config(SimbaActorCritic),
 }
 
 
