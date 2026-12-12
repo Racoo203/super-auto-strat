@@ -12,3 +12,4 @@ its file, with its status set to "Superseded by NNNN".
 | [0003](0003-flat-mlp.md) | A flat observation vector and a shared-trunk MLP actor-critic | Accepted |
 | [0004](0004-pbt.md) | Population-based training over the multi-policy run | Accepted (`train/pbt`) |
 | [0005](0005-round-discount.md) | Discount once per round, not once per shop action | Accepted (`env/round-discount`) |
+| [0006](0006-entity-encoder.md) | An entity encoder with pointer-style action logits | Proposed (`arch/entity-encoder`): comparison pending, doesn't supersede 0003 yet |

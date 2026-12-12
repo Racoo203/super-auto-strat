@@ -6,7 +6,9 @@
 
 core/: the building blocks
 
-  network.py      ActorCritic (policy logits + V(s)), masked action sampling; SimbaActorCritic
+  network.py      ActorCritic (policy logits + V(s)), masked action sampling; SimbaActorCritic,
+                  EntityActorCritic
+  entity.py       entity encoder (a token per pet / item slot) and pointer-style action logits
   envs.py         N parallel environments (vector env)
   rollout.py      run pi_old for T steps into the buffer
   buffer.py       (T, N) rollout storage + minibatching

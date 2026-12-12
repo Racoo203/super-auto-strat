@@ -1,0 +1,28 @@
+# Entity encoder against the network sizes of the capacity sweep, at equal env steps.
+# (docs/decisions/0006-entity-encoder.md says what is compared and how to decide.)
+#
+#   python -m agents.ppo.sweep --config configs/sweeps/entity.yaml --dry-run
+#   python -m agents.ppo.sweep --config configs/sweeps/entity.yaml
+#   python scripts/capacity_report.py --config configs/sweeps/entity.yaml
+#
+# The fixed settings and the seeds are capacity.yaml's. Its variants are repeated here, because a file's
+# `variants:` replaces the one it inherits. Runs are named after this file, so the capacity sweep's runs
+# are not reused: once that sweep has picked a size, run only it and the entity network, with
+# `--only entity-128x2 <variant>` on both commands.
+
+defaults:
+  - capacity.yaml
+
+sweep:
+  variants:
+    # entity: the width, once per transformer layer
+    entity-128x2: {run: {arch: entity, hidden: [128, 128]}}
+    # as in capacity.yaml
+    mlp-256-256: {run: {arch: mlp, hidden: [256, 256]}}
+    mlp-512-512: {run: {arch: mlp, hidden: [512, 512]}}
+    mlp-1024-512: {run: {arch: mlp, hidden: [1024, 512]}}
+    mlp-2048-1024-512: {run: {arch: mlp, hidden: [2048, 1024, 512]}}
+    simba-256x2: {run: {arch: simba, hidden: [256, 256]}}
+    simba-256x4: {run: {arch: simba, hidden: [256, 256, 256, 256]}}
+    simba-512x2: {run: {arch: simba, hidden: [512, 512]}}
+    simba-512x4: {run: {arch: simba, hidden: [512, 512, 512, 512]}}

@@ -159,7 +159,8 @@ re-export their modules' names.
 | Module | Responsibility |
 |---|---|
 | `config.py` | `ExperimentConfig`: the groups `run`, `ppo` (`PPOParams`), `selfplay`, `eval`, `env`, every field with comments; `load_config` layers YAML files from `configs/` ([training.md](training.md#configuration)). `get_device()` |
-| `core/network.py` | `ActorCritic`: shared MLP trunk → action logits + value V(s). Illegal actions get logit −1e9 *before* the softmax. `ARCHS` registry for other networks: `simba` (`SimbaActorCritic`) |
+| `core/network.py` | `ActorCritic`: shared MLP trunk → action logits + value V(s). Illegal actions get logit −1e9 *before* the softmax. `ARCHS` registry for other networks: `simba` (`SimbaActorCritic`), `entity` (`EntityActorCritic`) |
+| `core/entity.py` | the parts of the `entity` network: a transformer over one token per pet and item slot, and pointer-style action logits ([ADR 0006](decisions/0006-entity-encoder.md)) |
 | `core/diagnostics.py` | network capacity: dormant units, effective rank, parameter count (`diag/*`) |
 | `core/envs.py` | N `SapEnv`s in parallel (one process each by default) |
 | `core/rollout.py` | play T steps in every env with the current policy, filling the buffer, including each step's discount (`step_gammas`) |

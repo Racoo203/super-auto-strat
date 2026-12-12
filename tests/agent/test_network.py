@@ -83,6 +83,7 @@ def test_simba_needs_one_width_per_block(hidden):
 
 
 def test_running_norm_matches_the_statistics_of_everything_it_saw():
+    torch.manual_seed(0)  # no value of x[:5] beyond the clip
     norm = RunningNorm(3)
     x = torch.randn(90, 3) * torch.tensor([1.0, 5.0, 0.1]) + torch.tensor([0.0, 2.0, -1.0])
     assert torch.allclose(norm(x[:5]), x[:5], atol=1e-3)  # nothing seen yet: the identity

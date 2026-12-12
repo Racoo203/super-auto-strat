@@ -36,7 +36,8 @@ from agents.ppo.train import BENCH_OBJECTIVE  # noqa: E402
 LAST_K = 3  # evals averaged into a run's final win rate, as in validate.py
 SMOOTH = 25  # updates in the running mean drawn for metrics logged every update
 # One hue per architecture; within it, light to dark = fewest to most parameters.
-RAMPS = [["#84b9f3", "#338ced", "#1b64be", "#0e3d7e"], ["#f5a27a", "#e76624", "#b04412", "#6e2806"]]
+RAMPS = [["#84b9f3", "#338ced", "#1b64be", "#0e3d7e"], ["#f5a27a", "#e76624", "#b04412", "#6e2806"],
+         ["#6fd9c0", "#00b894", "#008068", "#004d3e"]]
 MARKERS = ["o", "s", "^", "D"]
 CURVES = [
     (BENCH_OBJECTIVE, "Benchmark win rate"),
