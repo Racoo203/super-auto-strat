@@ -38,7 +38,9 @@ analysis/: looking at and reusing collected data
   report.py       one HTML page per run / comparison         (python -m agents.ppo.report)
   datasets.py     logged rollouts (.npz) + battle table export (python -m agents.ppo.datasets)
   distill.py      teacher (checkpoint or scripted bot) -> new network  (python -m agents.ppo.distill)
-  cloning.py      distill.py's parts for a bot teacher: labelled games, value targets, loss
+  cloning.py      distill.py's parts for a bot teacher: labelled games, value targets, loss, training steps
+  guided_search.py  the turn-search bot with the policy as action prior and V(s) on its end states
+  expert.py       expert iteration: that search teaches the network, repeat  (python -m agents.ppo.expert)
 
 cli/: terminal entry points
 
