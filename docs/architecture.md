@@ -261,6 +261,38 @@ so self-play needs no lobby or lockstep.
 - The pool is saved as JSON lines (`ghosts/latest.jsonl`) at each eval and on exit, and restored by
   `--resume`. `selfplay.ghosts_from` imports another run's pool as *frozen* ghosts.
 
+### The DQN baseline (`agents/dqn/`)
+
+A second way to learn, next to PPO, for when the on-policy methods stall
+([training.md](training.md#the-masked-dqn-baseline)). Only steps 1, 4 and 5 of the update differ:
+
+```
+ 1. play        128 steps in every env, epsilon-greedily over the legal actions    explore.py → replay.py
+                 meanwhile, once the buffer holds 20,000 transitions, every 16 env steps:
+                   one gradient step on 256 replayed transitions, toward the      losses.py
+                   n-step double-DQN target (legal next actions only)
+                   every 1000 of them: copy the network into the target network
+ 2. the rest    harvest, push, log, evaluate, save: PPO's own functions
+```
+
+| Module | Responsibility |
+|---|---|
+| `network.py` | `DuelingQNetwork` (`run.arch: dueling`): the dueling mean over legal actions; its `distribution()` is the greedy policy, so every tool that plays checkpoints plays it as intended |
+| `replay.py` | `ReplayBuffer`: a ring of (T, N) rows; n-step windows with per-step discounts that stop at the end of a game and never cross the write head |
+| `losses.py` | the masked double-DQN target, one optimizer step |
+| `explore.py` | epsilon-greedy over the legal actions |
+| `train.py` | the loop; `check_config` refuses settings that would do nothing |
+| `run.py` | the CLI, through `launch` of `agents/ppo/cli/run.py` |
+
+What it takes from `agents/ppo/`: `core/` (envs, tracking, checkpoints, diagnostics, `step_gammas`),
+`selfplay/pool.py`, `experiments.py`, and from `train.py` the objective, `open_benchmark`, `run_evals` and the
+resume helpers. `agents/ppo/core/network.py` builds the Q-network by name, importing it only when asked, so
+`load_checkpoint` can open a DQN checkpoint.
+
+**Autoreset.** When a game ends, the vector env already returns the next game's first state. The buffer
+stores each state once, so the row after a game's last step belongs to another game; the window's discount is
+0 there, and the target ignores that state.
+
 ### Engine version
 
 A checkpoint or ghost pool only means something under the rules it was made with. `sap/version.py`
@@ -365,6 +397,7 @@ Details of each file: [training.md](training.md#what-a-run-writes) and
 | add food or a perk | food: `ITEM_POOL` in `sap/items.py`. Perk: its data in `PERKS` (`sap/perks.py`); damage-changing perks are applied by the engine, other behaviour goes in an `@perk_ability` function in `sap/abilities.py` |
 | change what the agent sees | `sap/env/observation.py` (the observation size changes, so old checkpoints won't load) |
 | add an action | `sap/env/actions.py` and its legality in `sap/env/masking.py` (the action count changes, too) |
+| try another learning algorithm | follow `agents/dqn/`: its own loop around PPO's envs, ghost pool, `run_evals`, checkpoints and `Run`, a config group in `agents/ppo/config.py`, and a network in `ARCHS` |
 | try a new network | add a constructor to `ARCHS` in `agents/ppo/core/network.py`, then `run.arch=<name>` |
 | add a hyperparameter | a field in its group in `agents/ppo/config.py` (e.g. `PPOParams`), and its old flat name in `FLAT_KEYS` comes for free; it is then settable from YAML and as `group.key=value` |
 | set up an experiment | a YAML file in `configs/experiments/` with `defaults: [../base.yaml]` and the keys that differ; `python -m agents.ppo.run --config <file>` |

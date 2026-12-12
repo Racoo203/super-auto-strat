@@ -106,7 +106,7 @@ Read these in order the first time. After that, jump to whatever you need.
 | [Metrics reference](docs/metrics.md) | every logged metric: exact definition, unit, what it averages over, opponent, source line |
 | `make help` (on the server) | every Makefile target |
 | `python -m agents.ppo.run --help` | every training flag |
-| [`agents/ppo/config.py`](agents/ppo/config.py) | every training setting (groups `run`, `ppo`, `selfplay`, `eval`, `env`, `pbt`), with comments |
+| [`agents/ppo/config.py`](agents/ppo/config.py) | every training setting (groups `run`, `ppo`, `selfplay`, `eval`, `env`, `pbt`, `dqn`), with comments |
 | [`configs/`](configs/) | experiment files in YAML (`--config`): shared `base.yaml`, `experiments/`, `tune/` search spaces, `sweeps/` fixed variants × seeds, `pbt/` population-based training ([docs/training.md](docs/training.md#configuration)) |
 | [`sap/config.py`](sap/config.py) | every game balance constant |
 
@@ -118,6 +118,7 @@ Read these in order the first time. After that, jump to whatever you need.
 | `sap/` | the game engine: rules, shop, team, battle, pets, abilities, food, ghosts. Pet data in `sap/data/pets.csv`; the pinned wiki reference for parity tests in `sap/data/reference/` |
 | `sap/env/` | the Gymnasium environment `SuperAutoStrat-v0` |
 | `agents/ppo/` | the PPO agent: `config.py`, `train.py`, `experiments.py`, and the subpackages `core/` (network, rollout, losses…), `selfplay/`, `evaluation/` (evaluate, benchmark, ratings, league, validate), `analysis/` (report, datasets, distill), `cli/` (run, tune, sweep, watch, replay). `python -m agents.ppo.<name>` works for every command. Its `__init__.py` lists every module |
+| `agents/dqn/` | an optional value-based baseline, a masked n-step double DQN that shares PPO's env, opponents and evaluation: `python -m agents.dqn.run` ([docs/training.md](docs/training.md#the-masked-dqn-baseline)) |
 | `configs/` | YAML experiment configs: `base.yaml`, `experiments/*.yaml` (`CONFIG` in `.env`), `tune/*.yaml` (fixed settings + search space), `sweeps/*.yaml` (fixed settings + variants and seeds) |
 | `scripts/` | `capacity_report.py` (plots of the network-size sweep), `build_system_docs.py` (`make system-docs`) |
 | `benchmarks/` | frozen benchmark ghost pools that runs are ranked against (`eval.benchmark`), with their engine version and contents ([benchmarks/README.md](benchmarks/README.md)) |

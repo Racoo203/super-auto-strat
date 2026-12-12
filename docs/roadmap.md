@@ -141,3 +141,10 @@ learning the bot's returns. `ppo.bc_kl_coef` then keeps PPO near that clone for 
 to 0. The 3-seed comparison with PPO from scratch still has to be run on the server
 ([training.md](training.md#behaviour-cloning-warm-start)): branch
 [`train/bc-pretrain`](plans/train-bc-pretrain.md).
+
+The masked DQN baseline: `python -m agents.dqn.run` trains an n-step double DQN with a dueling network and
+illegal actions masked in the target, the dueling mean and the exploration. Env, ghosts, discounting,
+evaluation and checkpoints are PPO's, so its ratings are comparable. It is to be run only if the
+policy-gradient comparison shows the on-policy family stalling, which is not established yet; no run has been
+done ([training.md](training.md#the-masked-dqn-baseline)): branch
+[`train/masked-dqn-baseline`](plans/train-masked-dqn-baseline.md).

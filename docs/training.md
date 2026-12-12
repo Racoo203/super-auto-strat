@@ -9,7 +9,7 @@ search see [tuning.md](tuning.md).
 
 ## Configuration
 
-A run's settings are an `ExperimentConfig` (`agents/ppo/config.py`) of six groups. Every field
+A run's settings are an `ExperimentConfig` (`agents/ppo/config.py`) of seven groups. Every field
 has a comment there.
 
 | Group | Class | Holds |
@@ -20,6 +20,7 @@ has a comment there.
 | `eval` | `EvalConfig` | `every`, `episodes`, `benchmark` (the objective), `greedy` |
 | `env` | `EnvConfig` | `SapEnv` arguments for training and every evaluation: `win_reward`, `loss_reward`, `draw_reward`, `invalid_action_penalty`, `max_shop_actions`, `max_rounds` |
 | `pbt` | `PBTConfig` | population-based training, off by default: `enabled`, `population`, `interval`, `truncation`, `perturb_factors`, `genes`, `bounds`, `bench_episodes`, `h2h_episodes`, `trueskill_weight`, `exploiter` ([below](#population-based-training)) |
+| `dqn` | `DQNConfig` | the DQN baseline's hyperparameters, read only by `python -m agents.dqn.run` ([below](#the-masked-dqn-baseline)): `n_step`, `buffer_size`, `learning_starts`, `lr`, `batch_size`, `train_every`, `target_update_every`, `max_grad_norm`, `epsilon_start`, `epsilon_end`, `epsilon_decay_steps` |
 
 Experiments are YAML files under `configs/`, loaded with OmegaConf (not Hydra):
 
@@ -46,6 +47,7 @@ are relative to the working directory, not to the YAML file.
 | `configs/experiments/baseline-selfplay.yaml` | the server's default long run: shared-policy self-play, 5000 updates |
 | `configs/experiments/reinforce.yaml`, `a2c.yaml` | the same run with a vanilla policy gradient instead of PPO ([below](#is-ppo-worth-it-the-policy-gradient-baselines)) |
 | `configs/experiments/bc-finetune.yaml` | the same run from a behaviour-cloned start, with the KL penalty ([below](#behaviour-cloning-warm-start)) |
+| `configs/experiments/dqn.yaml` | the same run with a masked n-step double DQN, for `python -m agents.dqn.run` ([below](#the-masked-dqn-baseline)) |
 | `configs/tune/ppo-core.yaml` | the tuning trials' fixed settings and search space ([tuning.md](tuning.md)) |
 | `configs/sweeps/capacity.yaml` | the network-size sweep: 8 networks × 3 seeds ([below](#sweeps)) |
 | `configs/sweeps/entity.yaml` | the entity network against those 8, same settings and seeds ([below](#sweeps)) |
@@ -58,6 +60,7 @@ are relative to the working directory, not to the YAML file.
 | `run.arch=mlp` (default) | ReLU MLP; `run.hidden` lists its layer sizes |
 | `run.arch=simba` | SimBa (Lee et al., ICLR 2025): running observation normalisation, then residual blocks with LayerNorm. `run.hidden` is the width once per block: `'run.hidden=[256,256]'` is width 256 with 2 blocks. Unequal sizes are an error, so always set `run.hidden` with it |
 | `run.arch=entity` | a transformer over the pets and items: one token per team, shop pet and shop item slot plus one for the globals, and each action's logit read off the slots it names ([ADR 0006](decisions/0006-entity-encoder.md)). `run.hidden` is the width once per transformer layer: `'run.hidden=[128,128]'` is width 128 with 2 layers. Unequal sizes, or a width not divisible by its 4 heads, are an error, so always set `run.hidden` with it |
+| `run.arch=dueling` | the Q-network of the DQN baseline: the `mlp` trunk with a value head and an advantage head ([below](#the-masked-dqn-baseline)). `agents.ppo.run` and `distill` refuse to train it |
 | `run.shared_trunk=false` | the value head gets its own trunk of the same sizes (about twice the parameters), so the value loss no longer shapes the policy's features |
 
 SimBa's observation statistics are part of the checkpoint. They only change after each PPO update,
@@ -210,7 +213,7 @@ run (`--updates is gone: ... Use run.n_updates=<value>`).
 | `--keep-checkpoints` | `run.keep_checkpoints` (numbered checkpoints kept, 0 = all) | 3 |
 | `--runs-dir` | `run.runs_dir` | runs |
 | `--hidden N [N ...]` | `run.hidden`, a list: `'run.hidden=[512,256]'` | [2048, 1024, 512], or the `run.init_from` checkpoint's |
-| `--arch` | `run.arch` (`network.ARCHS` key: `mlp`, `simba`, `entity`) | mlp |
+| `--arch` | `run.arch` (`network.ARCHS` key: `mlp`, `simba`, `entity`; `dueling` is DQN's) | mlp |
 | `--init-from CKPT` | `run.init_from`: start every policy from these weights (fresh optimizer, update 0) | – |
 | `--ghosts-from RUN\|FILE` (repeatable) | `selfplay.ghosts_from`, a list: `'selfplay.ghosts_from=[runs/a,runs/b]'`. Saved ghost pools loaded as frozen opponents | [] |
 | `--ghost-frozen-prob` | `selfplay.ghost_frozen_prob`: chance an opponent is one of those frozen ghosts | 0.2 |
@@ -406,6 +409,120 @@ search:
     lr: {type: float, low: 1.0e-5, high: 1.0e-2, log: true}
     entropy_coef: {type: float, low: 0.0, high: 0.05}
 ```
+
+## The masked DQN baseline
+
+`agents/dqn/` is an off-policy, value-based baseline: an n-step double DQN with a dueling network. It learns
+Q(s, a), the return expected after action a, from a replay buffer, instead of a policy from fresh rollouts. The
+env, ghost opponents, discounting, evaluation, objective, checkpoints and tracking are PPO's own code, so
+its benchmark scores and league ratings are comparable with PPO's.
+
+**Only run it if the on-policy family stalls.** It is optional. Its condition is the comparison above,
+[PPO against REINFORCE and A2C](#is-ppo-worth-it-the-policy-gradient-baselines): if those runs show the
+on-policy methods stalling, their benchmark win rate flat while env steps go on, a method that reuses old data is
+worth its GPU time. That comparison has not been run, so the condition is not established and no DQN run has
+been done.
+
+```bash
+E=configs/experiments/dqn.yaml
+python -m agents.dqn.run --config $E --name dqn-s0 --resume
+python -m agents.dqn.run --config $E --name dqn-s0 --resume run.n_updates=8000   # extend it
+python -m agents.dqn.run --config $E --print-config
+```
+
+It takes the arguments of [`run.py`](#runpy-one-long-resumable-run) and writes the same run directory. Its runs
+go to the Optuna study `dqn`. On the server, start it from `make shell` (inside `tmux`): `make up`
+always runs `agents.ppo.run`. Sweeps, tuning, validation and PBT train with PPO only.
+
+### How it learns
+
+| Piece | What it does | Where |
+|---|---|---|
+| Dueling network | Q(s, a) = V(s) + A(s, a) − mean A(s, ·), the mean over the **legal** actions only: illegal ones never get a target, so their advantages are noise | `agents/dqn/network.py` |
+| Target | R + (discount) · Q_target(s′, a\*), where a\* is the online network's best **legal** action in s′ (double DQN) | `agents/dqn/losses.py` |
+| n-step return | R sums up to `dqn.n_step` rewards. The bootstrap discount is the product of the steps' own γ: with `ppo.gamma_mode: round`, `ppo.gamma` on a step that ended a round and 1 on a shop action ([ADR 0005](decisions/0005-round-discount.md)) | `agents/dqn/replay.py` |
+| End of a game | the window stops there and nothing is bootstrapped. A game cut off at `env.max_rounds` counts as ended, as in PPO's GAE | `agents/dqn/replay.py` |
+| Replay | uniform. Prioritised replay is left out on purpose: plain DQN should show promise first | `agents/dqn/replay.py` |
+| Exploration | with probability ε a uniformly random **legal** action, else the best one; ε falls linearly over env steps | `agents/dqn/explore.py` |
+
+- **Off-policy bias.** The n-step return has no correction for exploratory or outdated actions inside the
+  window, as in Rainbow. A larger `dqn.n_step` carries rewards back faster but is more biased toward what the
+  replayed policy did.
+- **Memory.** The replay buffer is in RAM, about 2.5 kB per transition (float16 observations, boolean
+  masks, each state stored once): 0.5 GB for the default 200,000.
+
+### How its checkpoints play
+
+`evaluate`, the benchmark, the league, `watch` and `replay` load a DQN checkpoint like any other. They sample from
+the network's action distribution by default, so a Q-network's distribution is **its greedy policy**: a softmax
+of Q / 0.001 over the legal actions (`GREEDY_TEMPERATURE`). An action 0.01 below the best is already
+e⁻¹⁰ times as likely, so only near-ties are drawn at random, and `--greedy` changes almost nothing. ε-greedy
+play happens only in the training games. The V(s) that `watch` shows is the best legal action's Q.
+
+PPO can't train this network, nor load its weights: the heads have different names, so the mistake is an
+error rather than a policy made of Q-values. A DQN checkpoint can be a `distill` teacher.
+
+### Settings
+
+| Key | What | Default |
+|---|---|---|
+| `dqn.n_step` | rewards summed before bootstrapping | 5 |
+| `dqn.buffer_size` | transitions kept, all envs together | 200,000 |
+| `dqn.learning_starts` | transitions in the buffer before the first gradient step | 20,000 |
+| `dqn.lr`, `dqn.batch_size` | Adam's step size, transitions per gradient step | 1e-4, 256 |
+| `dqn.train_every` | env steps per gradient step: 64 gradient steps per update of 1,024 | 16 |
+| `dqn.target_update_every` | gradient steps between copies of the network into the target network | 1,000 |
+| `dqn.max_grad_norm` | gradient clipping; the loss is Huber, linear past an error of 1 | 10 |
+| `dqn.epsilon_start`, `dqn.epsilon_end`, `dqn.epsilon_decay_steps` | ε at the start, at the end, and the env steps in between | 1, 0.05, 500,000 |
+
+These are starting points, not tuned. Which keys of the other groups count:
+
+| Group | Used | Refused if changed, because it would do nothing |
+|---|---|---|
+| `run` | all the others. `arch` must be `dueling`; `init_from` takes another DQN checkpoint | `log_rollouts_every` |
+| `ppo` | `n_steps` (per env and update), `gamma`, `gamma_mode` | every other key, e.g. `ppo.lr` |
+| `selfplay` | all the others. `opponents`, `pfsp_power` and `pfsp_ema` only matter with several policies or PFSP, as in PPO | `n_policies`, `sampling` |
+| `eval`, `env` | all | |
+| `pbt` | | `enabled` |
+
+### Resuming
+
+As in [Resume semantics](#resume-semantics): the network, optimizer and ghost pool come back, and so do the
+target network and the step counters, so ε continues where it was. **The replay buffer is not saved.** It refills with the
+resumed policy's play, and no gradient step is taken until it holds `dqn.learning_starts` transitions again
+(20 updates with the defaults). A run that restarts often therefore learns less per env step.
+
+### Protocol
+
+Three seeds at the env steps of the PPO baseline, against the `pg-baseline-selfplay-s*` runs of the
+comparison above:
+
+```bash
+for s in 0 1 2; do
+  python -m agents.dqn.run --config configs/experiments/dqn.yaml --name dqn-s$s --resume \
+    run.seed=$s run.checkpoint_every=1000 run.keep_checkpoints=0
+done
+python -m agents.ppo.league --dir runs/league-pg add runs/dqn-s*/checkpoints/update_*.pt
+python -m agents.ppo.league --dir runs/league-pg play --games 50
+```
+
+The curve script [above](#is-ppo-worth-it-the-policy-gradient-baselines) works with the run names changed.
+
+- **Env steps are matched, compute is not.** DQN takes 64 gradient steps of 256 transitions per update, PPO
+  16. Compare training time (`time` in `metrics.jsonl`) as well.
+- **DQN plays greedily, PPO samples.** Score PPO's final checkpoints with
+  `python -m agents.ppo.benchmark eval benchmarks/bench-v1.jsonl <ckpt> --greedy` too, so that a difference
+  isn't only PPO's sampling.
+- **Tune before concluding.** PPO's settings have had more attention. Try at least `dqn.lr` and
+  `dqn.n_step` in short runs first; `tune` can't search them.
+- Watch `dqn/q` and `dqn/target` ([metrics.md](metrics.md#dqn-the-masked-dqn-baseline)). If they keep rising
+  while the benchmark win rate doesn't, the network is overestimating.
+
+**Results: pending.** Nothing has been run; it needs the GPU server, and first the condition above.
+
+| Algo | `eval/bench/win_rate` at 1.0M / 3.1M / 5.1M env steps (3 seeds) | League rating at 1.0M / 3.1M / 5.1M |
+|---|---|---|
+| `dqn` | pending | pending |
 
 ## Behaviour-cloning warm start
 

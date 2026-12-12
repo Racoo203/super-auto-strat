@@ -255,7 +255,10 @@ summary { cursor: pointer; }
     GAE, runs several epochs of clipped PPO gradient steps per policy, and hands the teams that
     fought to the ghost pool. Every few updates it evaluates, saves checkpoints and keeps
     <code>best.pt</code> on the objective. The labels on the arrows are the config keys that
-    control each step, with their defaults.</p>
+    control each step, with their defaults. An optional value-based baseline in
+    <code>agents/dqn</code> replaces the rollout buffer, GAE and the PPO steps with replay and a masked
+    double-DQN target, and shares the rest
+    (<a href="../training.md#the-masked-dqn-baseline">training.md</a>).</p>
   <div class="kpis" id="train-kpis"></div>
   <div class="diagram" id="train-diagram"></div>
   <h3>What gets logged</h3>
@@ -409,6 +412,7 @@ const MAP = {
   ppo: ["Rollout + PPO<br><small>agents/ppo/core, train.py</small>", "training"],
   pool: ["Self-play + ghost pool<br><small>agents/ppo/selfplay, sap/ghosts.py</small>", "selfplay"],
   evalx: ["Evaluation, benchmark, league<br><small>agents/ppo/evaluation</small>", "selfplay"],
+  dqn: ["DQN baseline (optional)<br><small>agents/dqn</small>", "training"],
   bots: ["Scripted bots<br><small>agents/baselines</small>", "selfplay"],
   tune: ["Tuning + PBT, configs<br><small>cli/tune.py, configs/</small>", "config"],
   server: ["Server<br><small>compose.yaml, Makefile</small>", "config"],
@@ -420,6 +424,8 @@ function drawMap() {
   ${n("ppo")} -- "teams that fought" --> ${n("pool")}
   ${n("pool")} -- "opponent per battle" --> ${n("env")}
   ${n("ppo")} -- "checkpoints" --> ${n("evalx")}
+  ${n("env")} --> ${n("dqn")} -- "checkpoints" --> ${n("evalx")}
+  ${n("pool")} <-- "same opponents" --> ${n("dqn")}
   ${n("bots")} -- "benchmark ghosts, anchor" --> ${n("evalx")}
   ${n("evalx")} -- "objective" --> ${n("tune")}
   ${n("tune")} -- "configs" --> ${n("ppo")}

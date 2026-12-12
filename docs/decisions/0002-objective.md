@@ -32,7 +32,7 @@ games against the benchmark at every eval. Every battle is against one of its gh
 (`GhostOpponent(pool, frozen_prob=1.0)`), and the seeds are fixed and the same for every run. The
 objective is **`eval/bench/win_rate`, the share of games won** (`BENCH_OBJECTIVE`,
 `agents/ppo/train.py:97`; `objective_for`, `agents/ppo/train.py:103`). It is reported to Optuna as
-the trial value, and `best.pt` follows it (`agents/ppo/train.py:464`).
+the trial value, and `best.pt` follows it (`agents/ppo/train.py:444`).
 
 - Games won, not battles won: a game is the unit of success. Against strong ghosts the game win
   rate is far from saturation (`greedy` wins 0.765 of `bench-v1` games, `buy_one` none). The
