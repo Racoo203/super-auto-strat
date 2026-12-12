@@ -20,7 +20,7 @@ from agents.ppo import (  # noqa: E402
     ActorCritic, ExperimentConfig, PPOParams, RolloutBuffer, load_checkpoint, make_vec_env, ppo_update, train,
 )
 from agents.ppo.analysis import distill as distill_module  # noqa: E402
-from agents.ppo.analysis.cloning import BotGames, ValueBuffer, cloning_loss, game_returns  # noqa: E402
+from agents.ppo.analysis.cloning import BotGames, ValueBuffer, cloning_loss, fit, game_returns  # noqa: E402
 from agents.ppo.config import load_config  # noqa: E402
 from agents.ppo.experiments import check_resume_config, config_diff  # noqa: E402
 from sap.env import SapEnv  # noqa: E402
@@ -274,6 +274,36 @@ def test_cloning_loss_is_cross_entropy_plus_weighted_value_mse():
     mse = torch.nn.functional.mse_loss(student(v_obs)[1], returns)
     assert loss.item() == pytest.approx((ce + 0.3 * mse).item())
     assert stats["distill/ce"] == pytest.approx(ce.item()) and stats["distill/value_mse"] == pytest.approx(mse.item())
+
+
+def test_fit_is_epochs_of_clipped_minibatch_steps():
+    """The loop distill had before expert iteration shared it, step by step."""
+    obs, mask, labels = torch.rand(10, 4), torch.ones(10, 3, dtype=torch.bool), torch.arange(10) % 3
+    ppo = PPOParams(n_epochs=2, minibatch_size=4, max_grad_norm=0.1)
+
+    def new():
+        torch.manual_seed(0)
+        model = ActorCritic(4, 3, hidden=(8,))
+        return model, torch.optim.Adam(model.parameters(), lr=0.01)
+
+    model, opt = new()
+    torch.manual_seed(1)
+    stats = fit(model, opt, 10, lambda mb: cloning_loss(model, obs[mb], mask[mb], labels[mb], None), ppo)
+
+    expected, opt = new()
+    torch.manual_seed(1)
+    ces = []
+    for _ in range(2):
+        perm = torch.randperm(10)
+        for mb in (perm[:4], perm[4:8], perm[8:]):
+            loss, st = cloning_loss(expected, obs[mb], mask[mb], labels[mb], None)
+            opt.zero_grad()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(expected.parameters(), 0.1)
+            opt.step()
+            ces.append(st["distill/ce"])
+    assert all(torch.equal(a, b) for a, b in zip(model.state_dict().values(), expected.state_dict().values()))
+    assert stats["distill/ce"] == float(np.mean(ces))
 
 
 def test_distill_from_a_bot_logs_its_metrics_and_learns(tmp_path):

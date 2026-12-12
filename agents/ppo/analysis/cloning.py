@@ -1,8 +1,10 @@
-"""Behaviour cloning from a scripted bot: the parts distill.py needs when its teacher is a bot.
+"""Behaviour cloning from a bot: the parts shared by distill.py (a scripted bot as teacher) and expert.py
+(the search guided by the student itself).
 
     BotGames       plays the games and returns every state with the bot's action as its label
     ValueBuffer    the value targets: states of the teacher's finished games with their returns
     cloning_loss   cross-entropy to the labels + value_coef * MSE to the returns
+    fit            the epochs of minibatch steps on one batch, for any loss
 
 A bot has no action probabilities and no V(s). So the policy target is the one action it would play
 (agents/baselines/labels.py asks it inside the env workers), and the value target is what its games
@@ -14,6 +16,7 @@ played it.
 import numpy as np
 import torch
 
+from ..config import PPOParams
 from ..core.advantages import compute_gae
 from ..core.losses import value_loss
 from ..core.rollout import step_gammas
@@ -121,3 +124,20 @@ def cloning_loss(student, obs: torch.Tensor, mask: torch.Tensor, labels: torch.T
         loss = ce + value_coef * vl
         stats["distill/value_mse"] = vl.item()
     return loss, stats
+
+
+def fit(student, opt, n: int, loss_fn, ppo: PPOParams, device=None) -> dict[str, float]:
+    """ppo.n_epochs passes over n samples in minibatches of ppo.minibatch_size, one clipped optimizer step
+    each. loss_fn(indices) -> (loss, stats); returns the mean of every stat over the minibatches that had it."""
+    stats: dict[str, list[float]] = {}
+    for _ in range(ppo.n_epochs):
+        perm = torch.randperm(n, device=device)
+        for start in range(0, n, ppo.minibatch_size):
+            loss, st = loss_fn(perm[start:start + ppo.minibatch_size])
+            opt.zero_grad()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(student.parameters(), ppo.max_grad_norm)
+            opt.step()
+            for k, v in st.items():
+                stats.setdefault(k, []).append(v)
+    return {k: float(np.mean(v)) for k, v in stats.items()}
