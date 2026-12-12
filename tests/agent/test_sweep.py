@@ -13,6 +13,7 @@ from agents.ppo.experiments import ConfigMismatchError, load_runs  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 CAPACITY = ROOT / "configs" / "sweeps" / "capacity.yaml"
+ENTITY = ROOT / "configs" / "sweeps" / "entity.yaml"
 
 
 @pytest.fixture
@@ -45,6 +46,15 @@ def test_the_capacity_sweep_compares_networks_at_equal_env_steps():
     same = {str(r.cfg.with_flat(arch="mlp", hidden=(1,), seed=0).to_dict()) for r in runs}
     assert len(same) == 1 and runs[0].cfg.eval.benchmark and runs[0].cfg.selfplay.opponent == "ghosts"
     load_config(CAPACITY)  # run.py reads it too, ignoring sweep:
+
+
+def test_the_entity_sweep_adds_the_entity_network_to_the_capacity_sweep():
+    runs, capacity = sweep_mod.plan(ENTITY), sweep_mod.plan(CAPACITY)
+    ours = [r for r in runs if r.cfg.run.arch == "entity"]
+    assert [(r.variant, r.seed, r.cfg.run.hidden) for r in ours] == [("entity-128x2", s, (128, 128)) for s in (1, 2, 3)]
+    # the other variants are the capacity sweep's, with the same fixed settings and env steps
+    assert [(r.variant, r.seed, r.cfg) for r in runs if r not in ours] == [(r.variant, r.seed, r.cfg) for r in capacity]
+    assert ours[0].cfg.with_flat(arch="mlp", hidden=(256, 256)) == capacity[0].cfg
 
 
 def test_plan_filters_overrides_and_refuses_mistakes(tiny):
