@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="commit" content="0645b0cf3e92d0fe92b4c231cc163b5e0907feb0">
+<meta name="commit" content="b16bf1e6156c7f83c9f3a8534437046669ac0fba">
 <title>Super Auto Strat: system explorer</title>
 <!--
   GENERATED from docs/system/template.html by scripts/build_system_docs.py (`make system-docs`).
@@ -1656,7 +1656,7 @@ summary { cursor: pointer; }
      "key": "run.arch",
      "type": "str",
      "default": "mlp",
-     "comment": "network.ARCHS key; \"mlp\" = ActorCritic",
+     "comment": "network.ARCHS key: \"mlp\" = ActorCritic, \"simba\" = SimbaActorCritic",
      "section": "network (agents/ppo/core/network.py: build_model)",
      "line": 45
     },
@@ -1668,9 +1668,17 @@ summary { cursor: pointer; }
       1024,
       512
      ],
-     "comment": "trunk layer sizes of ActorCritic",
+     "comment": "trunk layer sizes; simba: the width, once per block",
      "section": "network (agents/ppo/core/network.py: build_model)",
      "line": 46
+    },
+    {
+     "key": "run.shared_trunk",
+     "type": "bool",
+     "default": true,
+     "comment": "False: the value head gets its own trunk (same sizes, about twice the parameters)",
+     "section": "network (agents/ppo/core/network.py: build_model)",
+     "line": 47
     },
     {
      "key": "run.init_from",
@@ -1678,7 +1686,7 @@ summary { cursor: pointer; }
      "default": "",
      "comment": "checkpoint whose weights start every policy (fresh optimizer, update 0)",
      "section": "network (agents/ppo/core/network.py: build_model)",
-     "line": 47
+     "line": 48
     },
     {
      "key": "run.allow_engine_mismatch",
@@ -1686,7 +1694,7 @@ summary { cursor: pointer; }
      "default": false,
      "comment": "load checkpoints / ghost pools saved by a different engine (sap/version.py) with a warning instead of refusing them (--resume, init_from, selfplay.ghosts_from)",
      "section": "network (agents/ppo/core/network.py: build_model)",
-     "line": 50
+     "line": 51
     },
     {
      "key": "run.checkpoint_every",
@@ -1694,7 +1702,7 @@ summary { cursor: pointer; }
      "default": 50,
      "comment": "updates between numbered checkpoints (latest.pt: each eval + at the end)",
      "section": "output (agents/ppo/train.py)",
-     "line": 52
+     "line": 53
     },
     {
      "key": "run.keep_checkpoints",
@@ -1702,7 +1710,7 @@ summary { cursor: pointer; }
      "default": 3,
      "comment": "numbered update_XXXX.pt kept per policy (0 = keep all)",
      "section": "output (agents/ppo/train.py)",
-     "line": 53
+     "line": 54
     },
     {
      "key": "run.runs_dir",
@@ -1710,7 +1718,7 @@ summary { cursor: pointer; }
      "default": "runs",
      "comment": "runs/<run name>/{checkpoints,replays,ghosts,rollouts,tb,metrics.jsonl}",
      "section": "output (agents/ppo/train.py)",
-     "line": 54
+     "line": 55
     },
     {
      "key": "run.log_rollouts_every",
@@ -1718,7 +1726,7 @@ summary { cursor: pointer; }
      "default": 0,
      "comment": "data kept for later training (agents/ppo/analysis/datasets.py) every k-th update's rollout -> rollouts/update_XXXX.npz (0 = never)",
      "section": "output (agents/ppo/train.py)",
-     "line": 56
+     "line": 57
     }
    ]
   },
@@ -1726,7 +1734,7 @@ summary { cursor: pointer; }
    "group": "ppo",
    "class": "PPOParams",
    "doc": "",
-   "line": 60,
+   "line": 61,
    "fields": [
     {
      "key": "ppo.algo",
@@ -1734,7 +1742,7 @@ summary { cursor: pointer; }
      "default": "ppo",
      "comment": "\"ppo\"; or a vanilla policy gradient (loss -log pi * A, one step on the whole batch per update): \"a2c\" with GAE advantages, \"reinforce\" with Monte-Carlo ones (lambda 1). See effective().",
      "section": "",
-     "line": 63
+     "line": 64
     },
     {
      "key": "ppo.n_steps",
@@ -1742,7 +1750,7 @@ summary { cursor: pointer; }
      "default": 128,
      "comment": "T: steps collected per env per update -> batch = N * T",
      "section": "",
-     "line": 64
+     "line": 65
     },
     {
      "key": "ppo.gamma_mode",
@@ -1750,7 +1758,7 @@ summary { cursor: pointer; }
      "default": "round",
      "comment": "\"round\": discount once per round (gamma on the step that ended it, 1.0 on shop actions), so extra shop actions cost nothing (docs/decisions/0005-round-discount.md). \"step\": once per env step, the behaviour before gamma_mode existed; saved configs without the key load as \"step\".",
      "section": "returns / advantages",
-     "line": 69
+     "line": 70
     },
     {
      "key": "ppo.gamma",
@@ -1758,7 +1766,7 @@ summary { cursor: pointer; }
      "default": 0.97,
      "comment": "per round in \"round\" mode, per step in \"step\" mode",
      "section": "returns / advantages",
-     "line": 70
+     "line": 71
     },
     {
      "key": "ppo.gae_lambda",
@@ -1766,7 +1774,7 @@ summary { cursor: pointer; }
      "default": 0.95,
      "comment": "per step in both modes",
      "section": "returns / advantages",
-     "line": 71
+     "line": 72
     },
     {
      "key": "ppo.lr",
@@ -1774,7 +1782,7 @@ summary { cursor: pointer; }
      "default": 0.00025,
      "comment": "",
      "section": "optimisation",
-     "line": 73
+     "line": 74
     },
     {
      "key": "ppo.n_epochs",
@@ -1782,7 +1790,7 @@ summary { cursor: pointer; }
      "default": 4,
      "comment": "K: passes over the collected batch",
      "section": "optimisation",
-     "line": 74
+     "line": 75
     },
     {
      "key": "ppo.minibatch_size",
@@ -1790,7 +1798,7 @@ summary { cursor: pointer; }
      "default": 256,
      "comment": "M <= N * T; 0 = the whole batch",
      "section": "optimisation",
-     "line": 75
+     "line": 76
     },
     {
      "key": "ppo.clip_eps",
@@ -1798,7 +1806,7 @@ summary { cursor: pointer; }
      "default": 0.2,
      "comment": "",
      "section": "optimisation",
-     "line": 76
+     "line": 77
     },
     {
      "key": "ppo.max_grad_norm",
@@ -1806,7 +1814,7 @@ summary { cursor: pointer; }
      "default": 0.5,
      "comment": "",
      "section": "optimisation",
-     "line": 77
+     "line": 78
     },
     {
      "key": "ppo.value_coef",
@@ -1814,7 +1822,7 @@ summary { cursor: pointer; }
      "default": 0.5,
      "comment": "c1",
      "section": "loss weights (paper: L = L_clip - c1 * L_vf + c2 * S)",
-     "line": 79
+     "line": 80
     },
     {
      "key": "ppo.entropy_coef",
@@ -1822,7 +1830,7 @@ summary { cursor: pointer; }
      "default": 0.01,
      "comment": "c2",
      "section": "loss weights (paper: L = L_clip - c1 * L_vf + c2 * S)",
-     "line": 80
+     "line": 81
     },
     {
      "key": "ppo.normalize_advantage",
@@ -1830,7 +1838,7 @@ summary { cursor: pointer; }
      "default": true,
      "comment": "per-minibatch (adv - mean) / std, before the policy loss",
      "section": "loss weights (paper: L = L_clip - c1 * L_vf + c2 * S)",
-     "line": 81
+     "line": 82
     }
    ]
   },
@@ -1838,7 +1846,7 @@ summary { cursor: pointer; }
    "group": "selfplay",
    "class": "SelfPlayConfig",
    "doc": "Opponents (agents/ppo/selfplay/pool.py, sap/ghosts.py).",
-   "line": 94,
+   "line": 95,
    "fields": [
     {
      "key": "selfplay.opponent",
@@ -1846,7 +1854,7 @@ summary { cursor: pointer; }
      "default": "ghosts",
      "comment": "\"ghosts\": fight teams the policies built (self-play); \"random\": random teams",
      "section": "",
-     "line": 96
+     "line": 97
     },
     {
      "key": "selfplay.n_policies",
@@ -1854,7 +1862,7 @@ summary { cursor: pointer; }
      "default": 1,
      "comment": "1: shared-policy self-play; P > 1: P agents, env i played by policy i % P",
      "section": "",
-     "line": 97
+     "line": 98
     },
     {
      "key": "selfplay.opponents",
@@ -1862,7 +1870,7 @@ summary { cursor: pointer; }
      "default": "others",
      "comment": "P > 1: \"others\" = only other policies' ghosts, \"all\" = anyone's",
      "section": "",
-     "line": 98
+     "line": 99
     },
     {
      "key": "selfplay.ghost_recent",
@@ -1870,7 +1878,7 @@ summary { cursor: pointer; }
      "default": 32,
      "comment": "newest ghosts kept per round",
      "section": "",
-     "line": 99
+     "line": 100
     },
     {
      "key": "selfplay.ghost_history",
@@ -1878,7 +1886,7 @@ summary { cursor: pointer; }
      "default": 64,
      "comment": "older ghosts kept per round (reservoir: a league of past policies)",
      "section": "",
-     "line": 100
+     "line": 101
     },
     {
      "key": "selfplay.ghost_history_prob",
@@ -1886,7 +1894,7 @@ summary { cursor: pointer; }
      "default": 0.2,
      "comment": "chance an opponent comes from the older reservoir",
      "section": "",
-     "line": 101
+     "line": 102
     },
     {
      "key": "selfplay.random_opponent_prob",
@@ -1894,7 +1902,7 @@ summary { cursor: pointer; }
      "default": 0.05,
      "comment": "chance of a random team anyway (a fixed reference point)",
      "section": "",
-     "line": 102
+     "line": 103
     },
     {
      "key": "selfplay.ghosts_from",
@@ -1902,7 +1910,7 @@ summary { cursor: pointer; }
      "default": [],
      "comment": "saved ghost pools (run dirs or ghosts/*.jsonl) loaded as frozen, never-evicted opponents",
      "section": "",
-     "line": 104
+     "line": 105
     },
     {
      "key": "selfplay.ghost_frozen_prob",
@@ -1910,7 +1918,7 @@ summary { cursor: pointer; }
      "default": 0.2,
      "comment": "chance an opponent comes from those frozen imports (if any)",
      "section": "",
-     "line": 105
+     "line": 106
     },
     {
      "key": "selfplay.sampling",
@@ -1918,7 +1926,7 @@ summary { cursor: pointer; }
      "default": "uniform",
      "comment": "how a ghost is picked within the chosen group (agents/ppo/selfplay/pfsp.py): \"uniform\" = any matching ghost; \"pfsp\" = by source, weighted (1 - win rate vs it)^pfsp_power",
      "section": "",
-     "line": 108
+     "line": 109
     },
     {
      "key": "selfplay.pfsp_power",
@@ -1926,7 +1934,7 @@ summary { cursor: pointer; }
      "default": 2.0,
      "comment": "p: higher = focus harder on the sources the policy loses to (0 = uniform per source)",
      "section": "",
-     "line": 109
+     "line": 110
     },
     {
      "key": "selfplay.pfsp_ema",
@@ -1934,7 +1942,7 @@ summary { cursor: pointer; }
      "default": 0.05,
      "comment": "step of the running win rate per battle (per policy, source, round bucket)",
      "section": "",
-     "line": 110
+     "line": 111
     }
    ]
   },
@@ -1942,7 +1950,7 @@ summary { cursor: pointer; }
    "group": "eval",
    "class": "EvalConfig",
    "doc": "Evaluation and the run's objective (agents/ppo/train.py, evaluation/benchmark.py).",
-   "line": 114,
+   "line": 115,
    "fields": [
     {
      "key": "eval.every",
@@ -1950,7 +1958,7 @@ summary { cursor: pointer; }
      "default": 25,
      "comment": "updates between evaluations (0 = never); also saves replays",
      "section": "",
-     "line": 116
+     "line": 117
     },
     {
      "key": "eval.episodes",
@@ -1958,7 +1966,7 @@ summary { cursor: pointer; }
      "default": 200,
      "comment": "games per evaluation, for each kind (vs random teams, vs the benchmark, with ghosts vs the pool). 200: a game win rate over fewer games is too noisy to rank trials by.",
      "section": "",
-     "line": 119
+     "line": 120
     },
     {
      "key": "eval.benchmark",
@@ -1966,7 +1974,7 @@ summary { cursor: pointer; }
      "default": "",
      "comment": "benchmark file (agents/ppo/evaluation/benchmark.py, e.g. benchmarks/bench-v1.jsonl). Set: the objective is eval/bench/win_rate (games won against it). Empty: the old eval/battle_win_rate vs random teams.",
      "section": "",
-     "line": 122
+     "line": 123
     },
     {
      "key": "eval.greedy",
@@ -1974,7 +1982,7 @@ summary { cursor: pointer; }
      "default": false,
      "comment": "evaluate with argmax actions instead of sampling",
      "section": "",
-     "line": 123
+     "line": 124
     }
    ]
   },
@@ -1982,7 +1990,7 @@ summary { cursor: pointer; }
    "group": "env",
    "class": "EnvConfig",
    "doc": "SapEnv keyword arguments (sap/env/sap_env.py), used for training and every evaluation.",
-   "line": 127,
+   "line": 128,
    "fields": [
     {
      "key": "env.win_reward",
@@ -1990,7 +1998,7 @@ summary { cursor: pointer; }
      "default": 1.0,
      "comment": "",
      "section": "",
-     "line": 129
+     "line": 130
     },
     {
      "key": "env.loss_reward",
@@ -1998,7 +2006,7 @@ summary { cursor: pointer; }
      "default": -1.0,
      "comment": "",
      "section": "",
-     "line": 130
+     "line": 131
     },
     {
      "key": "env.draw_reward",
@@ -2006,7 +2014,7 @@ summary { cursor: pointer; }
      "default": 0.0,
      "comment": "",
      "section": "",
-     "line": 131
+     "line": 132
     },
     {
      "key": "env.invalid_action_penalty",
@@ -2014,7 +2022,7 @@ summary { cursor: pointer; }
      "default": -0.05,
      "comment": "",
      "section": "",
-     "line": 132
+     "line": 133
     },
     {
      "key": "env.max_shop_actions",
@@ -2022,7 +2030,7 @@ summary { cursor: pointer; }
      "default": 30,
      "comment": "the round ends automatically after this many shop actions (was 50)",
      "section": "",
-     "line": 133
+     "line": 134
     },
     {
      "key": "env.max_rounds",
@@ -2030,7 +2038,7 @@ summary { cursor: pointer; }
      "default": 40,
      "comment": "",
      "section": "",
-     "line": 134
+     "line": 135
     }
    ]
   },
@@ -2038,7 +2046,7 @@ summary { cursor: pointer; }
    "group": "pbt",
    "class": "PBTConfig",
    "doc": "Population-based training (agents/ppo/selfplay/pbt.py, docs/decisions/0004-pbt.md).\n\nWith enabled, the run trains population (+1 with exploiter) policies, each with its own genes.\nEvery `interval` updates the bottom `truncation` share copies a random top member's weights,\noptimizer state and genes, then multiplies each gene by a random choice of perturb_factors\n(clipped to bounds). Fitness = benchmark game win rate + trueskill_weight * (mu - 3 sigma) / 50\nfrom in-population head-to-heads.",
-   "line": 153,
+   "line": 154,
    "fields": [
     {
      "key": "pbt.enabled",
@@ -2046,7 +2054,7 @@ summary { cursor: pointer; }
      "default": false,
      "comment": "",
      "section": "",
-     "line": 161
+     "line": 162
     },
     {
      "key": "pbt.population",
@@ -2054,7 +2062,7 @@ summary { cursor: pointer; }
      "default": 4,
      "comment": "members ranked by fitness (the exploiter, if any, comes on top)",
      "section": "",
-     "line": 162
+     "line": 163
     },
     {
      "key": "pbt.interval",
@@ -2062,7 +2070,7 @@ summary { cursor: pointer; }
      "default": 50,
      "comment": "updates between exploit/explore steps",
      "section": "",
-     "line": 163
+     "line": 164
     },
     {
      "key": "pbt.truncation",
@@ -2070,7 +2078,7 @@ summary { cursor: pointer; }
      "default": 0.25,
      "comment": "share of members replaced (bottom) / used as donors (top); >= 1 each",
      "section": "",
-     "line": 164
+     "line": 165
     },
     {
      "key": "pbt.perturb_factors",
@@ -2081,7 +2089,7 @@ summary { cursor: pointer; }
      ],
      "comment": "",
      "section": "",
-     "line": 165
+     "line": 166
     },
     {
      "key": "pbt.genes",
@@ -2095,7 +2103,7 @@ summary { cursor: pointer; }
      ],
      "comment": "",
      "section": "",
-     "line": 166
+     "line": 167
     },
     {
      "key": "pbt.bounds",
@@ -2124,7 +2132,7 @@ summary { cursor: pointer; }
      },
      "comment": "gene -> [low, high]",
      "section": "",
-     "line": 167
+     "line": 168
     },
     {
      "key": "pbt.bench_episodes",
@@ -2132,7 +2140,7 @@ summary { cursor: pointer; }
      "default": 100,
      "comment": "benchmark games per member per step (eval.benchmark)",
      "section": "",
-     "line": 168
+     "line": 169
     },
     {
      "key": "pbt.h2h_episodes",
@@ -2140,7 +2148,7 @@ summary { cursor: pointer; }
      "default": 50,
      "comment": "games per ordered pair of members (and for the exploiter vs the leader)",
      "section": "",
-     "line": 169
+     "line": 170
     },
     {
      "key": "pbt.trueskill_weight",
@@ -2148,7 +2156,7 @@ summary { cursor: pointer; }
      "default": 1.0,
      "comment": "weight of the scaled TrueSkill term in the fitness",
      "section": "",
-     "line": 170
+     "line": 171
     },
     {
      "key": "pbt.exploiter",
@@ -2156,7 +2164,7 @@ summary { cursor: pointer; }
      "default": false,
      "comment": "one extra policy trained only against the leader's ghosts",
      "section": "",
-     "line": 171
+     "line": 172
     }
    ]
   }
@@ -2281,6 +2289,62 @@ summary { cursor: pointer; }
    ]
   },
   {
+   "section": "`diag/*`: network capacity",
+   "metrics": [
+    {
+     "keys": [
+      "diag/dormant/l0",
+      "diag/dormant/l1"
+     ],
+     "definition": "dormant share of hidden layer *i* (counted from the input): units whose mean absolute activation is at most 0.025 × the layer's mean (Sokar et al. 2023). An all-zero layer counts as 1. For `simba`, layer *i* is the wide layer inside block *i*"
+    },
+    {
+     "keys": [
+      "diag/dormant/v0",
+      "diag/dormant/v1"
+     ],
+     "definition": "the same for the value head's own trunk. Only with `run.shared_trunk=false`"
+    },
+    {
+     "keys": [
+      "diag/dormant_frac"
+     ],
+     "definition": "dormant units / units, over all those layers"
+    },
+    {
+     "keys": [
+      "diag/srank"
+     ],
+     "definition": "effective rank of the last hidden layer (the policy head's input): the smallest *k* whose *k* largest singular values hold 99% of their sum (srank, δ = 0.01). Not centred"
+    },
+    {
+     "keys": [
+      "diag/srank_frac"
+     ],
+     "definition": "`srank / min(samples, layer width)`. Use this one to compare widths"
+    },
+    {
+     "keys": [
+      "diag/srank_value",
+      "diag/srank_value_frac"
+     ],
+     "definition": "the same for the value head's input. Only with `run.shared_trunk=false`"
+    },
+    {
+     "keys": [
+      "diag/params"
+     ],
+     "definition": "trainable parameters (also the Optuna user attr `n_params`)"
+    },
+    {
+     "keys": [
+      "diag/grad_norm"
+     ],
+     "definition": "gradient norm over all parameters **before** clipping to `ppo.max_grad_norm`, mean over every minibatch of every epoch"
+    }
+   ]
+  },
+  {
    "section": "`ghosts/*`: the self-play pool",
    "metrics": [
     {
@@ -2321,7 +2385,7 @@ summary { cursor: pointer; }
      "keys": [
       "eval/battle_win_rate"
      ],
-     "definition": "Σ wins / Σ (wins + losses + draws). **The objective only when no benchmark is set** (`LEGACY_OBJECTIVE`, `agents/ppo/train.py:92`; `objective_for`, `agents/ppo/train.py:95`); otherwise a sanity floor"
+     "definition": "Σ wins / Σ (wins + losses + draws). **The objective only when no benchmark is set** (`LEGACY_OBJECTIVE`, `agents/ppo/train.py:96`; `objective_for`, `agents/ppo/train.py:99`); otherwise a sanity floor"
     },
     {
      "keys": [
@@ -2388,7 +2452,7 @@ summary { cursor: pointer; }
      "keys": [
       "eval/bench/win_rate"
      ],
-     "definition": "share of benchmark games that reached `WIN_TARGET` wins. **The objective** (`BENCH_OBJECTIVE`, `agents/ppo/train.py:89`): reported to Optuna and used to pick `best.pt` (`agents/ppo/train.py:418`)"
+     "definition": "share of benchmark games that reached `WIN_TARGET` wins. **The objective** (`BENCH_OBJECTIVE`, `agents/ppo/train.py:93`): reported to Optuna and used to pick `best.pt` (`agents/ppo/train.py:429`)"
     },
     {
      "keys": [
@@ -2542,6 +2606,10 @@ summary { cursor: pointer; }
    "doc": "Launch one long PPO training run from a terminal, not a notebook, so it can run for hours"
   },
   {
+   "path": "agents/ppo/cli/sweep.py",
+   "doc": "Run a fixed list of config variants, each with several seeds, one after another."
+  },
+  {
    "path": "agents/ppo/cli/tune.py",
    "doc": "Hyperparameter search with Optuna. Every trial is a full tracked training run (see train.py)."
   },
@@ -2568,6 +2636,10 @@ summary { cursor: pointer; }
   {
    "path": "agents/ppo/core/checkpoints.py",
    "doc": "Save / load training checkpoints: model + optimizer + config + where training was."
+  },
+  {
+   "path": "agents/ppo/core/diagnostics.py",
+   "doc": "Network-capacity diagnostics: is the network too small, too big, or losing plasticity?"
   },
   {
    "path": "agents/ppo/core/envs.py",
@@ -2660,6 +2732,10 @@ summary { cursor: pointer; }
   {
    "path": "agents/ppo/selfplay/pool.py",
    "doc": "Self-play glue between the vector env and the ghost pool (sap/ghosts.py)."
+  },
+  {
+   "path": "agents/ppo/sweep.py",
+   "doc": "`python -m agents.ppo.sweep`: the code lives in agents/ppo/cli/sweep.py."
   },
   {
    "path": "agents/ppo/train.py",

@@ -16,7 +16,7 @@ including the resolved config as runs/<name>/config.yaml.
 Settings, lowest to highest precedence (agents/ppo/config.py): the dataclass defaults, the files in
 the --config file's `defaults:` list, the --config file itself, --from-trial (the tuned params of
 that Optuna trial), then `group.key=value` overrides. So `--from-trial ppo-tune:7 ppo.lr=1e-4` takes
-trial 7's params except lr. With run.init_from set, the network (run.arch, run.hidden) comes from
+trial 7's params except lr. With run.init_from set, the network (run.arch, run.hidden, run.shared_trunk) comes from
 that checkpoint unless some layer sets it. Without --config: the defaults plus the overrides.
 
 Server use (see deploy/README.md): always pass --resume. With no checkpoint yet it starts fresh,
@@ -106,12 +106,12 @@ def trial_params(spec: str, storage: str) -> dict:
 
 
 def checkpoint_network(path: str) -> dict:
-    """The arch and hidden sizes a checkpoint was trained with, so run.init_from builds a network
+    """The arch, hidden sizes and trunk sharing a checkpoint was trained with, so run.init_from builds a network
     its weights fit."""
     if not Path(path).exists():
         raise SystemExit(f"run.init_from: no checkpoint at {path}")
     cfg = ExperimentConfig.from_dict(torch.load(path, map_location="cpu", weights_only=False).get("cfg", {}))
-    return {"arch": cfg.run.arch, "hidden": list(cfg.run.hidden)}
+    return {"arch": cfg.run.arch, "hidden": list(cfg.run.hidden), "shared_trunk": cfg.run.shared_trunk}
 
 
 def build_config(args: argparse.Namespace) -> ExperimentConfig:

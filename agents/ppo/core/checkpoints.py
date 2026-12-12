@@ -64,17 +64,15 @@ def load_weights(path: str | Path, models, device=None, allow_engine_mismatch: b
             m.load_state_dict(ckpt["model"])
         except RuntimeError as e:
             raise ValueError(
-                f"{path} doesn't fit this network (arch/hidden differ?). To move knowledge into a "
+                f"{path} doesn't fit this network (arch/hidden/shared_trunk differ?). To move knowledge into a "
                 f"different architecture, distill it: python -m agents.ppo.distill --teacher {path}"
             ) from e
     return ckpt
 
 
 def model_shape(model) -> tuple[int, int]:
-    """(n_states, n_actions) of a network: its first and its policy head's Linear layers."""
-    if isinstance(model, ActorCritic):
-        return model.trunk[0].in_features, model.policy_head.out_features
-    return int(model.n_states), int(model.n_actions)  # other archs must expose these
+    """(n_states, n_actions) of a network. Every arch must expose them as attributes."""
+    return int(model.n_states), int(model.n_actions)
 
 
 def prune_checkpoints(ckpt_dir: str | Path, keep: int = 3, stem_prefix: str = "update_") -> None:

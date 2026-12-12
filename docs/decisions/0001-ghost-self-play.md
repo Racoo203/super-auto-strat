@@ -7,7 +7,7 @@ Status: Accepted
 Super Auto Pets is asynchronous: a player never waits for anyone. At round *r* they fight a
 *ghost*, a frozen copy of a team some other player had at round *r* (`sap/ghosts.py:1`–`5`).
 Training only against random teams (`opponent="random"`) quickly saturates: the agent wins almost
-every game and the signal stops ranking policies (`agents/ppo/train.py:90`–`91`). We wanted
+every game and the signal stops ranking policies (`agents/ppo/train.py:94`–`95`). We wanted
 self-play that
 
 - keeps each environment an ordinary single-agent `SapEnv`, so vectorised PPO works as is;
@@ -26,7 +26,7 @@ holds three groups (`sap/ghosts.py:11`–`14`):
 
 Once per update, after the rollout, every team that fought is harvested into the pool, tagged
 with the policy that built it. Then every seat gets a new `GhostOpponent` over the updated pool
-(`agents/ppo/selfplay/pool.py:1`–`10`, `agents/ppo/train.py:367`–`370`). Opponents are therefore
+(`agents/ppo/selfplay/pool.py:1`–`10`, `agents/ppo/train.py:375`–`378`). Opponents are therefore
 at most one update old. When no ghost exists for a round, or with probability
 `random_opponent_prob`, a seat fights a random team (`sap/ghosts.py:321`). With `n_policies > 1`
 and `opponents="others"`, a policy only meets other policies' ghosts and the imports

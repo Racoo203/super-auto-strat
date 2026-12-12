@@ -13,7 +13,7 @@ pytest.importorskip("torch")
 ROOT = Path(__file__).resolve().parents[2]
 
 ENTRY_POINTS = {
-    "run": "cli.run", "tune": "cli.tune", "watch": "cli.watch", "replay": "cli.replay",
+    "run": "cli.run", "tune": "cli.tune", "watch": "cli.watch", "replay": "cli.replay", "sweep": "cli.sweep",
     "validate": "evaluation.validate", "benchmark": "evaluation.benchmark", "league": "evaluation.league",
     "report": "analysis.report", "datasets": "analysis.datasets", "distill": "analysis.distill",
 }

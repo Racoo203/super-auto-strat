@@ -147,6 +147,7 @@ def distill(
                 else:
                     idx = torch.as_tensor(rng.choice(len(r_obs), size=min(len(r_obs), cfg.batch_size), replace=False))
                     s_obs, s_mask = r_obs[idx].to(device), r_mask[idx].to(device)
+                student.observe(s_obs)
                 stats: dict[str, list[float]] = {}
                 for _ in range(cfg.ppo.n_epochs):
                     perm = torch.randperm(len(s_obs), device=device)
