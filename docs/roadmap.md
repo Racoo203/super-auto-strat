@@ -121,3 +121,10 @@ the observation strip, the training loop, self-play and evaluation, a searchable
 the decision records. `scripts/build_system_docs.py` (`make system-docs`) generates its facts from
 the code into `docs/system/data.json`. CI fails when the committed files no longer match the code:
 branch `docs/system-explorer`.
+
+Network-capacity diagnostics: `diag/*` logs dormant units, effective rank, gradient norm and
+parameter count; `run.arch: simba` and `run.shared_trunk` add networks to compare;
+`python -m agents.ppo.sweep` trains a fixed list of variants and seeds, and
+`scripts/capacity_report.py` plots `configs/sweeps/capacity.yaml`. The sweep itself still has to be
+run on the server ([metrics.md](metrics.md#diag-network-capacity)): branch
+[`analysis/capacity-diagnostics`](plans/analysis-capacity-diagnostics.md).

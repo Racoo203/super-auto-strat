@@ -107,7 +107,7 @@ Read these in order the first time. After that, jump to whatever you need.
 | `make help` (on the server) | every Makefile target |
 | `python -m agents.ppo.run --help` | every training flag |
 | [`agents/ppo/config.py`](agents/ppo/config.py) | every training setting (groups `run`, `ppo`, `selfplay`, `eval`, `env`, `pbt`), with comments |
-| [`configs/`](configs/) | experiment files in YAML (`--config`): shared `base.yaml`, `experiments/`, `tune/` search spaces, `pbt/` population-based training ([docs/training.md](docs/training.md#configuration)) |
+| [`configs/`](configs/) | experiment files in YAML (`--config`): shared `base.yaml`, `experiments/`, `tune/` search spaces, `sweeps/` fixed variants × seeds, `pbt/` population-based training ([docs/training.md](docs/training.md#configuration)) |
 | [`sap/config.py`](sap/config.py) | every game balance constant |
 
 ## Repo layout
@@ -117,8 +117,9 @@ Read these in order the first time. After that, jump to whatever you need.
 | `main.py` | starts the terminal game |
 | `sap/` | the game engine: rules, shop, team, battle, pets, abilities, food, ghosts. Pet data in `sap/data/pets.csv`; the pinned wiki reference for parity tests in `sap/data/reference/` |
 | `sap/env/` | the Gymnasium environment `SuperAutoStrat-v0` |
-| `agents/ppo/` | the PPO agent: `config.py`, `train.py`, `experiments.py`, and the subpackages `core/` (network, rollout, losses…), `selfplay/`, `evaluation/` (evaluate, benchmark, ratings, league, validate), `analysis/` (report, datasets, distill), `cli/` (run, tune, watch, replay). `python -m agents.ppo.<name>` works for every command. Its `__init__.py` lists every module |
-| `configs/` | YAML experiment configs: `base.yaml`, `experiments/*.yaml` (`CONFIG` in `.env`), `tune/*.yaml` (fixed settings + search space) |
+| `agents/ppo/` | the PPO agent: `config.py`, `train.py`, `experiments.py`, and the subpackages `core/` (network, rollout, losses…), `selfplay/`, `evaluation/` (evaluate, benchmark, ratings, league, validate), `analysis/` (report, datasets, distill), `cli/` (run, tune, sweep, watch, replay). `python -m agents.ppo.<name>` works for every command. Its `__init__.py` lists every module |
+| `configs/` | YAML experiment configs: `base.yaml`, `experiments/*.yaml` (`CONFIG` in `.env`), `tune/*.yaml` (fixed settings + search space), `sweeps/*.yaml` (fixed settings + variants and seeds) |
+| `scripts/` | `capacity_report.py` (plots of the network-size sweep), `build_system_docs.py` (`make system-docs`) |
 | `benchmarks/` | frozen benchmark ghost pools that runs are ranked against (`eval.benchmark`), with their engine version and contents ([benchmarks/README.md](benchmarks/README.md)) |
 | `agents/baselines/` | scripted reference players (`greedy`, `stacker`, `buy_one`, and `search`, which plans each turn with simulated battles) and their CLI, `python -m agents.baselines.play` ([docs/training.md](docs/training.md#scripted-baseline-bots)) |
 | `notebooks/` | `PPO.ipynb`, the walkthrough of the PPO code and plotting runs |

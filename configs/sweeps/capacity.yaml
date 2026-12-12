@@ -1,0 +1,34 @@
+# Network-size sweep: is the default (2048, 1024, 512) MLP too small, too big, or the wrong shape?
+# (docs/metrics.md, "Network capacity", says how to read the result.)
+#
+#   python -m agents.ppo.sweep --config configs/sweeps/capacity.yaml --dry-run
+#   python -m agents.ppo.sweep --config configs/sweeps/capacity.yaml
+#   python scripts/capacity_report.py --config configs/sweeps/capacity.yaml
+#
+# The groups (run, eval, ...) are every run's fixed settings, layered like any experiment file.
+# `sweep:` lists the seeds and the variants; a variant sets config keys on top of the fixed
+# settings. Each run is named <this file>-<variant>-s<seed>. Every run takes the same number of env
+# steps: n_updates x n_envs x n_steps = 1000 x 8 x 128, about 1M.
+
+defaults:
+  - ../experiments/baseline-selfplay.yaml
+
+run:
+  n_updates: 1000
+  checkpoint_every: 0   # latest.pt and best.pt are enough
+
+eval:
+  every: 50
+
+sweep:
+  seeds: [1, 2, 3]
+  variants:
+    mlp-256-256: {run: {arch: mlp, hidden: [256, 256]}}
+    mlp-512-512: {run: {arch: mlp, hidden: [512, 512]}}
+    mlp-1024-512: {run: {arch: mlp, hidden: [1024, 512]}}
+    mlp-2048-1024-512: {run: {arch: mlp, hidden: [2048, 1024, 512]}}  # the default network
+    # simba: the width, once per residual block
+    simba-256x2: {run: {arch: simba, hidden: [256, 256]}}
+    simba-256x4: {run: {arch: simba, hidden: [256, 256, 256, 256]}}
+    simba-512x2: {run: {arch: simba, hidden: [512, 512]}}
+    simba-512x4: {run: {arch: simba, hidden: [512, 512, 512, 512]}}

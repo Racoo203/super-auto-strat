@@ -19,8 +19,11 @@ Per update it logs (TensorBoard + metrics.jsonl, see experiments.py):
               rounds ended this update: shop_actions_per_round{,_p90,_max}, forced_end_turn_rate
     loss/*    policy, value, entropy, approx_kl, clip_frac, explained_var
     ghosts/*  self-play: pool size, share of battles fought against random teams, PFSP sampling entropy
+    diag/grad_norm  gradient norm before clipping
     perf/sps  environment steps per second
-With several policies, policy 0 keeps the plain names and policy p logs train/p{p}/*, loss/p{p}/*.
+and at each eval, on the rollout just trained on (core/diagnostics.py; how to read them: docs/metrics.md):
+    diag/*    network capacity: dormant units per layer, effective rank, parameter count
+With several policies, policy 0 keeps the plain names and policy p logs train/p{p}/*, loss/p{p}/*, diag/p{p}/*.
 
 Every cfg.eval.every updates it plays cfg.eval.episodes games on fixed seeds against random teams
 (eval/*: a sanity floor; self-play win rates drift toward 50% and say little) and saves them as
@@ -67,6 +70,7 @@ from sap.version import check_engine
 
 from .core.advantages import compute_gae
 from .core.buffer import RolloutBuffer
+from .core.diagnostics import network_diagnostics, param_count
 from .core.checkpoints import load_weights, prune_checkpoints, save_checkpoint
 from .config import ExperimentConfig, PPOParams, get_device
 from .core.envs import make_vec_env
@@ -112,6 +116,7 @@ def ppo_update(model, optimizer, buffer: RolloutBuffer, params: PPOParams, envs=
     envs: only these env columns (this policy's seats, when several policies share the buffer)."""
     params = params.effective()  # algo "reinforce" / "a2c": one epoch, one whole-batch minibatch
     stats: dict[str, list[float]] = {k: [] for k in ("policy", "value", "entropy", "approx_kl", "clip_frac")}
+    grad_norms: list[float] = []  # before clipping
     for _ in range(params.n_epochs):
         for mb in buffer.minibatches(params.minibatch_size, envs):
             dist, new_values = model.distribution(mb["obs"], mb["masks"])
@@ -135,7 +140,7 @@ def ppo_update(model, optimizer, buffer: RolloutBuffer, params: PPOParams, envs=
 
             optimizer.zero_grad()
             loss.backward()
-            nn.utils.clip_grad_norm_(model.parameters(), params.max_grad_norm)
+            grad_norms.append(nn.utils.clip_grad_norm_(model.parameters(), params.max_grad_norm).item())
             optimizer.step()
 
             with torch.no_grad():
@@ -152,10 +157,12 @@ def ppo_update(model, optimizer, buffer: RolloutBuffer, params: PPOParams, envs=
             stats["entropy"].append(ent.item())
 
     out = {f"loss/{k}": float(np.mean(v)) for k, v in stats.items()}
+    out["diag/grad_norm"] = float(np.mean(grad_norms))
     cols = slice(None) if envs is None else torch.as_tensor(envs, device=buffer.device)
     y, v = buffer.returns[:, cols].flatten(), buffer.values[:, cols].flatten()
     var_y = torch.var(y).item()
     out["loss/explained_var"] = float("nan") if var_y == 0 else 1 - torch.var(y - v).item() / var_y
+    model.observe(buffer.obs[:, cols])  # running observation statistics, only now: see RunningNorm
     return out
 
 
@@ -260,6 +267,7 @@ def train(
         n_states = envs.single_observation_space.shape[0]
         n_actions = int(envs.single_action_space.n)
         models = [build_model(cfg, n_states, n_actions).to(device) for _ in range(n_policies)]
+        run.set_user_attr("n_params", param_count(models[0]))
         optimizers = [torch.optim.Adam(m.parameters(), lr=cfg.ppo.lr, eps=1e-5) for m in models]
         policies = PolicySet(models, seat_policies(cfg.run.n_envs, n_policies), optimizers)
         pool, pool_rng = make_pool(cfg.selfplay), random.Random(cfg.run.seed)
@@ -378,7 +386,7 @@ def train(
                     pre = "" if p == 0 else f"p{p}/"
                     seats = None if n_policies == 1 else policies.seats(p)
                     losses = ppo_update(models[p], optimizers[p], buffer, ppo_params[p], envs=seats)
-                    metrics.update({k.replace("loss/", f"loss/{pre}", 1): v for k, v in losses.items()})
+                    metrics.update({k.replace("/", f"/{pre}", 1): v for k, v in losses.items()})
                     mine = [e for e in episodes if policies.seat_policy[e.env] == p]
                     metrics.update(summarize_episodes(mine, prefix=f"train/{pre}"))
                     my_rounds = [r for r in rounds if policies.seat_policy[r.env] == p]
@@ -398,6 +406,9 @@ def train(
 
                 last = update == cfg.run.n_updates - 1
                 if cfg.eval.every and ((update + 1) % cfg.eval.every == 0 or last):
+                    for p in range(n_policies):
+                        metrics.update(network_diagnostics(models[p], buffer.obs[:, policies.seats(p)],
+                                                           prefix="diag/" if p == 0 else f"diag/p{p}/"))
                     records = evaluate(models[0], cfg.eval.episodes, seed=cfg.run.seed, greedy=cfg.eval.greedy, env_kwargs=env_kwargs)
                     save_replays(records, run.dir / "replays" / f"update_{update:04d}.jsonl")
                     ev = summarize_records(records)

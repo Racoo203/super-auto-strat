@@ -105,8 +105,8 @@ python -m agents.ppo.run --config configs/experiments/baseline-selfplay.yaml --n
 ### Warm start
 
 `run.init_from=CKPT` loads weights only: no optimizer state, and the update counter starts at 0. It
-takes the network shape from the checkpoint unless a config file or override sets `run.hidden` /
-`run.arch`. A checkpoint
+takes the network shape from the checkpoint unless a config file or override sets `run.hidden`,
+`run.arch` or `run.shared_trunk`. A checkpoint
 whose network doesn't fit fails with a pointer to `distill`. Use it to fine-tune a distilled student,
 or to restart training with different hyperparameters without losing what was learned.
 
