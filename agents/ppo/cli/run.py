@@ -51,8 +51,8 @@ OLD_FLAGS = {
 }
 
 
-def parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+def parser(description: str | None = __doc__) -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(description=description, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("overrides", nargs="*", metavar="group.key=value",
                     help="config overrides, e.g. ppo.lr=1e-4 run.n_updates=8000 'run.hidden=[512,256]'")
     ap.add_argument("--config", metavar="YAML", help="experiment file, e.g. configs/experiments/baseline-selfplay.yaml")
@@ -69,14 +69,14 @@ def parser() -> argparse.ArgumentParser:
     return ap
 
 
-def parse_args(argv=None) -> argparse.Namespace:
+def parse_args(argv=None, description: str | None = __doc__) -> argparse.Namespace:
     argv = sys.argv[1:] if argv is None else list(argv)
     for a in argv:
         flag = a.split("=", 1)[0]
         if flag in OLD_FLAGS:
             raise SystemExit(f"{flag} is gone: configs are YAML now. Use {OLD_FLAGS[flag]}=<value> "
                              "(see docs/training.md)")
-    return parser().parse_intermixed_args(argv)
+    return parser(description).parse_intermixed_args(argv)
 
 
 def trial_params(spec: str, storage: str) -> dict:
@@ -138,7 +138,12 @@ def build_config(args: argparse.Namespace) -> ExperimentConfig:
 
 
 def main(argv=None) -> None:
-    args = parse_args(argv)
+    launch(parse_args(argv), train)
+
+
+def launch(args: argparse.Namespace, train_fn) -> None:
+    """What the command does once its arguments are parsed: resolve the config, check a resume, train.
+    train_fn: agents.ppo.train.train, or another trainer with its arguments (agents/dqn/run.py)."""
     cfg = build_config(args)
     if args.print_config:
         print(to_yaml(cfg), end="")
@@ -155,7 +160,7 @@ def main(argv=None) -> None:
     signal.signal(signal.SIGTERM, _raise_keyboard_interrupt)
     attrs = {k: v for k, v in (("params_from_trial", args.from_trial), ("config_file", args.config),
                                ("overrides", " ".join(args.overrides))) if v}
-    result = train(cfg, args.name, resume=args.resume, user_attrs=attrs)
+    result = train_fn(cfg, args.name, resume=args.resume, user_attrs=attrs)
     print(f"done: {result.run_name} -> {result.run_dir}  (best {objective_for(cfg)}: {result.best_objective})")
 
 

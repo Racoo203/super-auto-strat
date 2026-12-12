@@ -266,19 +266,9 @@ def train(
     selfplay = cfg.selfplay.opponent == "ghosts"
     n_policies = (pbt.n_members(cfg.pbt) if use_pbt else cfg.selfplay.n_policies) if selfplay else 1
 
-    # lazy: keeps `python -m agents.ppo.benchmark` from being imported twice (agents/ppo/__init__ imports train)
-    from .evaluation.benchmark import evaluate_benchmark, load_benchmark
-
     objective = objective_for(cfg)
-    bench_pool = bench_header = None
-    if cfg.eval.benchmark:  # before the Run opens: a refused benchmark leaves no trial or run dir behind
-        bench_pool, bench_header = load_benchmark(cfg.eval.benchmark)
-    elif cfg.eval.every or use_pbt:
-        msg = (f"no benchmark set (eval.benchmark): ranking the run by {LEGACY_OBJECTIVE} "
-               "vs random teams, which saturates; see benchmarks/README.md")
-        warnings.warn(msg, UserWarning, stacklevel=2)
-        if log_fn:
-            log_fn(f"warning: {msg}")
+    # before the Run opens: a refused benchmark leaves no trial or run dir behind
+    bench_pool, bench_header = open_benchmark(cfg, log_fn)
 
     run_kw = {"study_name": study_name} if study_name else {}
     with Run(cfg, run_name, storage=storage, trial=trial, resume=resume, **run_kw) as run:
@@ -445,21 +435,10 @@ def train(
                     for p in range(n_policies):
                         metrics.update(network_diagnostics(models[p], buffer.obs[:, policies.seats(p)],
                                                            prefix="diag/" if p == 0 else f"diag/p{p}/"))
-                    records = evaluate(models[0], cfg.eval.episodes, seed=cfg.run.seed, greedy=cfg.eval.greedy, env_kwargs=env_kwargs)
-                    save_replays(records, run.dir / "replays" / f"update_{update:04d}.jsonl")
-                    ev = summarize_records(records)
-                    if bench_pool is not None:
-                        bench, bench_records = evaluate_benchmark(
-                            models[0], bench_pool, cfg.eval.episodes, greedy=cfg.eval.greedy, env_kwargs=env_kwargs)
-                        save_replays(bench_records, run.dir / "replays" / "bench" / f"update_{update:04d}.jsonl")
-                        ev.update(bench)
-                    metrics.update(ev)
-                    if selfplay:
-                        sp_metrics, sp_records = selfplay_evals(models, pool, cfg, env_kwargs)
-                        metrics.update(sp_metrics)
-                        for kind, recs in sp_records.items():
-                            save_replays(recs, run.dir / "replays" / kind / f"update_{update:04d}.jsonl")
-                        save_pool(update)
+                    ev, sp_metrics = run_evals(models, cfg, update, run.dir / "replays", bench_pool=bench_pool,
+                                               pool=pool if selfplay else None, env_kwargs=env_kwargs)
+                    metrics.update({**ev, **sp_metrics})
+                    save_pool(update)
                     for p in range(n_policies):
                         save("latest", p)
                     if run.report(update, ev[objective], prune=prune):
@@ -501,6 +480,49 @@ def pbt_metrics(members: list[pbt.Member], scores: dict, events: list[dict]) -> 
         out.update({pre + g: float(v) for g, v in m.genes.items()})
         out[pre + "parent"] = float(m.parent)
     return out
+
+
+def open_benchmark(cfg: ExperimentConfig, log_fn=None) -> tuple[GhostPool | None, dict | None]:
+    """cfg.eval.benchmark's (pool, header), or (None, None) without one, with a warning if the run will
+    evaluate anyway: random teams are then all it is ranked by."""
+    # lazy: keeps `python -m agents.ppo.benchmark` from being imported twice (agents/ppo/__init__ imports train)
+    from .evaluation.benchmark import load_benchmark
+
+    if cfg.eval.benchmark:
+        return load_benchmark(cfg.eval.benchmark)
+    if cfg.eval.every or cfg.pbt.enabled:
+        msg = (f"no benchmark set (eval.benchmark): ranking the run by {LEGACY_OBJECTIVE} "
+               "vs random teams, which saturates; see benchmarks/README.md")
+        warnings.warn(msg, UserWarning, stacklevel=3)
+        if log_fn:
+            log_fn(f"warning: {msg}")
+    return None, None
+
+
+def run_evals(
+    models: list[ActorCritic], cfg: ExperimentConfig, update: int, replay_dir: Path, *,
+    bench_pool: GhostPool | None = None, pool: GhostPool | None = None, env_kwargs: dict | None = None,
+) -> tuple[dict[str, float], dict[str, float]]:
+    """One evaluation of policy 0, every game saved under replay_dir: vs random teams, vs the benchmark
+    (bench_pool) and, with self-play (pool), selfplay_evals. Returns (the metrics objective_for(cfg) is
+    among: eval/*, eval/bench/*; the self-play ones)."""
+    from .evaluation.benchmark import evaluate_benchmark  # lazy, as in open_benchmark
+
+    name = f"update_{update:04d}.jsonl"
+    records = evaluate(models[0], cfg.eval.episodes, seed=cfg.run.seed, greedy=cfg.eval.greedy, env_kwargs=env_kwargs)
+    save_replays(records, replay_dir / name)
+    ev = summarize_records(records)
+    if bench_pool is not None:
+        bench, bench_records = evaluate_benchmark(
+            models[0], bench_pool, cfg.eval.episodes, greedy=cfg.eval.greedy, env_kwargs=env_kwargs)
+        save_replays(bench_records, replay_dir / "bench" / name)
+        ev.update(bench)
+    if pool is None:
+        return ev, {}
+    sp_metrics, sp_records = selfplay_evals(models, pool, cfg, env_kwargs)
+    for kind, recs in sp_records.items():
+        save_replays(recs, replay_dir / kind / name)
+    return ev, sp_metrics
 
 
 def selfplay_evals(
