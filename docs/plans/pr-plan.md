@@ -52,7 +52,7 @@ Status checked 2026-12-11 against local `main` at `cde349b` (merge commits #1 to
 - [x] 17. `arch/entity-encoder` (pending; the 3-seed comparison still has to be run)
 - [x] 18. `train/bc-pretrain` (pending; the 3-seed comparison still has to be run)
 - [x] 19. `train/masked-dqn-baseline` (optional, pending; run the 3-seed comparison only if PR 15's shows the on-policy family stalling)
-- [ ] 20. `train/expert-iteration` (later, pending)
+- [x] 20. `train/expert-iteration` (later, pending; run it only once PR 14's bot clearly beats PPO in the league, which still has to be checked)
 - [ ] 21. `docs/system-explorer` (pending, can start now)
 
 ## Definition of done (every PR)

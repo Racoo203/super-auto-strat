@@ -85,7 +85,7 @@ Read these in order the first time. After that, jump to whatever you need.
 | Guide | What you'll learn |
 |---|---|
 | [The engine and environment](docs/engine.md) | install, play, drive the game and the Gym env from Python |
-| [Training](docs/training.md) | `run.py` and its flags, what a run writes to disk, resuming, a warm start from a scripted bot, watching replays |
+| [Training](docs/training.md) | `run.py` and its flags, what a run writes to disk, resuming, a warm start from a scripted bot, learning from a guided search, watching replays |
 | [Monitoring](docs/monitoring.md) | the dashboards, and which metrics actually matter |
 | [Tuning](docs/tuning.md) | hyperparameter search → validation → launching the final run |
 | [Analysis and data reuse](docs/analysis.md) | the HTML report, DataFrames, ghost pools, distillation, datasets |
@@ -117,7 +117,7 @@ Read these in order the first time. After that, jump to whatever you need.
 | `main.py` | starts the terminal game |
 | `sap/` | the game engine: rules, shop, team, battle, pets, abilities, food, ghosts. Pet data in `sap/data/pets.csv`; the pinned wiki reference for parity tests in `sap/data/reference/` |
 | `sap/env/` | the Gymnasium environment `SuperAutoStrat-v0` |
-| `agents/ppo/` | the PPO agent: `config.py`, `train.py`, `experiments.py`, and the subpackages `core/` (network, rollout, losses…), `selfplay/`, `evaluation/` (evaluate, benchmark, ratings, league, validate), `analysis/` (report, datasets, distill), `cli/` (run, tune, sweep, watch, replay). `python -m agents.ppo.<name>` works for every command. Its `__init__.py` lists every module |
+| `agents/ppo/` | the PPO agent: `config.py`, `train.py`, `experiments.py`, and the subpackages `core/` (network, rollout, losses…), `selfplay/`, `evaluation/` (evaluate, benchmark, ratings, league, validate), `analysis/` (report, datasets, distill, expert iteration), `cli/` (run, tune, sweep, watch, replay). `python -m agents.ppo.<name>` works for every command. Its `__init__.py` lists every module |
 | `agents/dqn/` | an optional value-based baseline, a masked n-step double DQN that shares PPO's env, opponents and evaluation: `python -m agents.dqn.run` ([docs/training.md](docs/training.md#the-masked-dqn-baseline)) |
 | `configs/` | YAML experiment configs: `base.yaml`, `experiments/*.yaml` (`CONFIG` in `.env`), `tune/*.yaml` (fixed settings + search space), `sweeps/*.yaml` (fixed settings + variants and seeds) |
 | `scripts/` | `capacity_report.py` (plots of the network-size sweep), `build_system_docs.py` (`make system-docs`) |
