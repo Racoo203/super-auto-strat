@@ -1,4 +1,4 @@
-"""PPO surrogate losses.
+"""Policy losses (PPO's clipped surrogate, the vanilla policy gradient), value loss and entropy.
 
 A "custom loss" in PyTorch is just a function that returns a scalar tensor built from torch ops
 on tensors that require grad. Adam doesn't need anything special:
@@ -45,6 +45,32 @@ def ppo_clip_loss(
     return -torch.min(surr1, surr2).mean()
 
 
+def pg_loss(new_log_probs: torch.Tensor, advantages: torch.Tensor) -> torch.Tensor:
+    """-mean(log pi_theta(a_t|s_t) * A_t): the vanilla policy gradient (REINFORCE, A2C).
+
+    At theta = theta_old its gradient equals ppo_clip_loss's (the ratio is 1 and nothing is clipped).
+    Past the first step it has no importance weight, hence one step per batch (PPOParams.effective).
+    """
+    assert new_log_probs.shape == advantages.shape, (new_log_probs.shape, advantages.shape)
+    return -(new_log_probs * advantages.detach()).mean()
+
+
+def policy_loss(
+    algo: str,
+    new_log_probs: torch.Tensor,
+    old_log_probs: torch.Tensor,
+    advantages: torch.Tensor,
+    epsilon: float = 0.2,
+) -> torch.Tensor:
+    """The policy term for PPOParams.algo. "reinforce" and "a2c" share pg_loss: they differ only in
+    how the advantages were computed (gae_lambda)."""
+    if algo == "ppo":
+        return ppo_clip_loss(new_log_probs, old_log_probs, advantages, epsilon)
+    if algo in ("reinforce", "a2c"):
+        return pg_loss(new_log_probs, advantages)
+    raise ValueError(f"unknown algo {algo!r}")
+
+
 def value_loss(values: torch.Tensor, returns: torch.Tensor) -> torch.Tensor:
     """L^VF = mean((V_theta(s_t) - V_t^targ)^2), with V_t^targ = the GAE returns (A_t + V_old(s_t))."""
     return ((values - returns)**2).mean()
@@ -53,4 +79,4 @@ def entropy_bonus(entropy: torch.Tensor) -> torch.Tensor:
     """S = mean entropy of the policy over the minibatch (pass in `dist.entropy()`)."""
     return entropy.mean()
 
-# Total to minimise: ppo_clip_loss(...) + c1 * value_loss(...) - c2 * entropy_bonus(...)
+# Total to minimise: policy_loss(...) + c1 * value_loss(...) - c2 * entropy_bonus(...)

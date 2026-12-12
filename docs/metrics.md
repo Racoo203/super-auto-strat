@@ -11,7 +11,7 @@ Terms used below:
   (`sap/config.py:7`), runs out of lives, or is truncated after `max_rounds` = 40 rounds
   (`sap/env/sap_env.py:111`).
 - **Battle**: one round's fight. Each battle is a win, a loss or a draw (`sap/game.py:142`).
-- **Update**: one rollout of `batch_size = n_envs × n_steps` env steps (`agents/ppo/config.py:150`),
+- **Update**: one rollout of `batch_size = n_envs × n_steps` env steps (`agents/ppo/config.py:204`),
   then the PPO epochs.
 - **Random team**: `game.make_opponent()`, the default opponent when `SapEnv` has no
   `opponent_fn` (`sap/env/sap_env.py:141`).
@@ -75,12 +75,16 @@ columns (`agents/ppo/train.py:380`).
 
 | Key | Definition | Unit | `file:line` |
 |---|---|---|---|
-| `loss/policy` | −L^CLIP: negated clipped surrogate, `-mean(min(r·A, clip(r, 1±ε)·A))` with normalised advantages when `normalize_advantage` | dimensionless | `agents/ppo/train.py:125`, `agents/ppo/core/losses.py:21` |
-| `loss/value` | `mean((V(s) − R)²)`, R = GAE returns (no value clipping) | reward² | `agents/ppo/train.py:126`, `agents/ppo/core/losses.py:48` |
-| `loss/entropy` | mean entropy of the masked action distribution | nats | `agents/ppo/train.py:127`, `agents/ppo/core/losses.py:52` |
-| `loss/approx_kl` | k3 estimator `mean((r − 1) − log r)` of KL(old ‖ new), measured after the optimizer step | nats | `agents/ppo/train.py:144` |
+| `loss/policy` | by `ppo.algo`, with normalised advantages when `normalize_advantage`. `ppo`: −L^CLIP, the negated clipped surrogate `-mean(min(r·A, clip(r, 1±ε)·A))`. `reinforce`, `a2c`: `-mean(log π(a∣s)·A)`. The two are on different scales: don't compare them across algos | dimensionless (`ppo`), nats (others) | `agents/ppo/train.py:125`, `agents/ppo/core/losses.py:21`, `:48` |
+| `loss/value` | `mean((V(s) − R)²)`, R = GAE returns (no value clipping) | reward² | `agents/ppo/train.py:126`, `agents/ppo/core/losses.py:74` |
+| `loss/entropy` | mean entropy of the masked action distribution | nats | `agents/ppo/train.py:127`, `agents/ppo/core/losses.py:78` |
+| `loss/approx_kl` | k3 estimator `mean((r − 1) − log r)` of KL(old ‖ new), from the log-probs computed **before** each minibatch's optimizer step | nats | `agents/ppo/train.py:144` |
 | `loss/clip_frac` | share of samples with `|r − 1| > clip_eps` | fraction 0–1 | `agents/ppo/train.py:145` |
 | `loss/explained_var` | `1 − Var(R − V) / Var(R)` over the **whole rollout buffer** (this policy's columns), using the values stored during the rollout, not the updated network. NaN if `Var(R) = 0` | dimensionless (≤ 1) | `agents/ppo/train.py:156`–`158` |
+
+With `ppo.algo` `reinforce` or `a2c` there is one optimizer step per update, so `loss/approx_kl` and
+`loss/clip_frac` compare the policy with itself and are always about 0. They say nothing about the step
+size there.
 
 ## `ghosts/*`: the self-play pool
 
@@ -257,18 +261,18 @@ design. Use `eval/bench/*` to compare strength over time and across runs.
 Logged only with `pbt.enabled`, at the updates where the PBT step runs (every `pbt.interval`
 updates, `agents/ppo/train.py:389`), after the PPO step and before that update's evaluation. Built
 by `pbt_metrics` (`agents/ppo/train.py:445`) from `population_fitness`
-(`agents/ppo/selfplay/pbt.py:186`). The fitness is measured **before** the exploit step (the weights
+(`agents/ppo/selfplay/pbt.py:189`). The fitness is measured **before** the exploit step (the weights
 that earned it); the genes and `parent` are **after** it. Every game uses fixed seeds, so steps are
 comparable over time. The same values, plus every member's lineage and the exploit events, are in
 `runs/<run>/pbt.jsonl` ([training.md](training.md#population-based-training)).
 
 | Key | Definition | Unit | Averaged over | `file:line` |
 |---|---|---|---|---|
-| `pbt/p{i}/bench_win_rate` | member *i*'s game win rate against the benchmark (`eval/bench/win_rate` of `evaluate_benchmark`). Missing without `eval.benchmark` | fraction 0–1 | `pbt.bench_episodes` benchmark games | `agents/ppo/selfplay/pbt.py:215`–`218` |
-| `pbt/p{i}/ts_mu`, `pbt/p{i}/ts_sigma` | TrueSkill of member *i* from this step's round robin: every ordered pair of main members (a against b's ghosts, `head_to_head`), each game scored 1 / 0.5 (cut off at the round limit) / 0. A fresh rating every step | TrueSkill points (start 25, 25/3) | `pbt.h2h_episodes` games per ordered pair | `agents/ppo/selfplay/pbt.py:203`–`210` |
-| `pbt/p{i}/ts_conservative` | `ts_mu − 3 · ts_sigma` | TrueSkill points | as above | `agents/ppo/selfplay/pbt.py:220` |
-| `pbt/p{i}/fitness` | main members: `bench_win_rate + trueskill_weight · ts_conservative / 50` (no benchmark: the TrueSkill term alone). The exploiter: `vs_leader_win_rate`. The bottom `truncation` share of main members by this value is replaced | dimensionless | as above | `agents/ppo/selfplay/pbt.py:177` |
-| `pbt/p{i}/vs_leader_win_rate` | exploiter only: its game win rate against the leader's ghosts | fraction 0–1 | `pbt.h2h_episodes` games | `agents/ppo/selfplay/pbt.py:225`–`227` |
+| `pbt/p{i}/bench_win_rate` | member *i*'s game win rate against the benchmark (`eval/bench/win_rate` of `evaluate_benchmark`). Missing without `eval.benchmark` | fraction 0–1 | `pbt.bench_episodes` benchmark games | `agents/ppo/selfplay/pbt.py:218`–`221` |
+| `pbt/p{i}/ts_mu`, `pbt/p{i}/ts_sigma` | TrueSkill of member *i* from this step's round robin: every ordered pair of main members (a against b's ghosts, `head_to_head`), each game scored 1 / 0.5 (cut off at the round limit) / 0. A fresh rating every step | TrueSkill points (start 25, 25/3) | `pbt.h2h_episodes` games per ordered pair | `agents/ppo/selfplay/pbt.py:206`–`213` |
+| `pbt/p{i}/ts_conservative` | `ts_mu − 3 · ts_sigma` | TrueSkill points | as above | `agents/ppo/selfplay/pbt.py:223` |
+| `pbt/p{i}/fitness` | main members: `bench_win_rate + trueskill_weight · ts_conservative / 50` (no benchmark: the TrueSkill term alone). The exploiter: `vs_leader_win_rate`. The bottom `truncation` share of main members by this value is replaced | dimensionless | as above | `agents/ppo/selfplay/pbt.py:180` |
+| `pbt/p{i}/vs_leader_win_rate` | exploiter only: its game win rate against the leader's ghosts | fraction 0–1 | `pbt.h2h_episodes` games | `agents/ppo/selfplay/pbt.py:228`–`230` |
 | `pbt/p{i}/<gene>` | member *i*'s gene after the step (`lr`, `entropy_coef`, `clip_eps`, `gae_lambda`, `ghost_history_prob`, as listed in `pbt.genes`) | the gene's | (a value) | `agents/ppo/train.py:454` |
 | `pbt/p{i}/parent` | the member whose weights *i* last copied; −1 if it never copied any | member id | (a value) | `agents/ppo/train.py:455` |
 | `pbt/leader` | the main member with the highest fitness (ties: the lower id). The exploiter trains against its ghosts until the next step | member id | (a value) | `agents/ppo/train.py:447` |

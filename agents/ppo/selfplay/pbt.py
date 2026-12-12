@@ -85,6 +85,9 @@ def validate(cfg: ExperimentConfig) -> None:
         raise ValueError(f"pbt.perturb_factors must be positive, got {pbt.perturb_factors}")
     if unknown := [g for g in pbt.genes if g not in PBT_GENES]:
         raise ValueError(f"pbt.genes: {unknown} can't evolve (choose from {PBT_GENES})")
+    ignored = {"ppo": (), "a2c": ("clip_eps",), "reinforce": ("clip_eps", "gae_lambda")}[cfg.ppo.algo]
+    if unused := [g for g in pbt.genes if g in ignored]:
+        raise ValueError(f"pbt.genes: {unused} have no effect with ppo.algo={cfg.ppo.algo!r}; remove them")
     for g in pbt.genes:
         b = pbt.bounds.get(g)
         if b is None or len(b) != 2 or not 0 < b[0] <= b[1]:

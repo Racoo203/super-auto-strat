@@ -108,6 +108,13 @@ change scale, so don't compare returns or value losses across it; old checkpoint
 ([ADR 0005](decisions/0005-round-discount.md)): branch
 [`env/round-discount`](plans/env-round-discount.md).
 
+The policy-gradient baselines: `ppo.algo` is `ppo` (default), `reinforce` or `a2c`. The last two take
+one unclipped step on the whole batch per update, and everything else is shared with PPO. The
+experiment files `reinforce.yaml` and `a2c.yaml` match the PPO baseline. The 3-seed comparison
+itself is still to be run on the server
+([training.md](training.md#is-ppo-worth-it-the-policy-gradient-baselines)): branch
+[`train/vanilla-pg-baseline`](plans/train-vanilla-pg-baseline.md).
+
 The system explorer: [`docs/system/index.html`](system/index.html) is one self-contained page that
 maps the system. It covers the system map, a steppable round, the action grid with legality rules,
 the observation strip, the training loop, self-play and evaluation, a searchable config table and

@@ -4,8 +4,9 @@ torch = pytest.importorskip("torch")
 
 from agents.ppo import (  # noqa: E402
     ActorCritic, EpisodeTracker, ExperimentConfig, PPOParams, RolloutBuffer, collect_rollout, compute_gae,
-    make_vec_env, ppo_clip_loss, ppo_update,
+    make_vec_env, pg_loss, policy_loss, ppo_clip_loss, ppo_update,
 )
+from agents.ppo.train import seat_gae_lambda  # noqa: E402
 
 N_STATES, N_ACTIONS = 8, 5
 
@@ -220,6 +221,15 @@ def test_minibatches_can_be_restricted_to_some_envs():
     assert sorted(seen.tolist()) == [0, 2, 3, 5, 6, 8, 9, 11]
 
 
+def test_minibatch_size_0_is_the_whole_batch():
+    buf = RolloutBuffer(n_steps=4, n_envs=3, n_states=N_STATES, n_actions=N_ACTIONS, device="cpu")
+    buf.actions = torch.arange(12).reshape(4, 3)
+    (mb,) = buf.minibatches(0)
+    assert sorted(mb["actions"].tolist()) == list(range(12))
+    (mine,) = buf.minibatches(0, envs=[1])
+    assert sorted(mine["actions"].tolist()) == [1, 4, 7, 10]
+
+
 # --- ppo_update: divergence guard ---------------------------------------------------------
 def filled_buffer(n_steps=2, n_envs=2):
     buf = RolloutBuffer(n_steps=n_steps, n_envs=n_envs, n_states=N_STATES, n_actions=N_ACTIONS, device="cpu")
@@ -258,6 +268,88 @@ def test_normalize_advantage_shrinks_the_policy_loss_toward_zero_mean():
                       PPOParams(n_epochs=1, minibatch_size=4, normalize_advantage=False))
 
     assert abs(normalized["loss/policy"]) < abs(raw["loss/policy"])
+
+
+# --- ppo.algo: the vanilla policy-gradient baselines ----------------------------------------
+def pg_rollout():
+    """Three steps of one env; the last ends the game. Gammas as in gamma_mode="round"."""
+    buf = filled_buffer(n_steps=3, n_envs=1)
+    buf.actions = torch.tensor([[0], [3], [1]])
+    buf.rewards = torch.tensor([[1.0], [0.0], [2.0]])
+    buf.gammas = torch.tensor([[1.0], [0.5], [0.5]])
+    buf.dones = torch.tensor([[0.0], [0.0], [1.0]])
+    buf.values = torch.tensor([[0.5], [-1.0], [0.25]])
+    return buf
+
+
+def test_reinforce_update_loss_is_minus_logp_times_normalised_mc_advantage():
+    import numpy as np
+
+    # stored settings that would change the result if reinforce didn't override them
+    params = PPOParams(algo="reinforce", gae_lambda=0.3, n_epochs=4, minibatch_size=1)
+    buf, model = pg_rollout(), small_model()
+    lam = seat_gae_lambda([params], np.zeros(1, dtype=int))
+    buf.advantages, buf.returns = compute_gae(
+        buf.rewards, buf.values, buf.dones, torch.tensor([99.0]), buf.gammas, lam)  # done: 99 is never used
+
+    # G_2 = 2, G_1 = 0 + 0.5 * 2 = 1, G_0 = 1 + 1 * 1 = 2; A = G - V
+    assert buf.returns.flatten().tolist() == pytest.approx([2.0, 1.0, 2.0])
+    adv = torch.tensor([1.5, 2.0, 1.75])
+    adv = (adv - adv.mean()) / (adv.std() + 1e-8)
+    with torch.no_grad():
+        logp = model.distribution(buf.obs[:, 0], buf.masks[:, 0])[0].log_prob(buf.actions[:, 0])
+    out = ppo_update(model, torch.optim.Adam(model.parameters(), lr=1e-3), buf, params)
+    assert out["loss/policy"] == pytest.approx(-(logp * adv).mean().item(), abs=1e-6)
+
+
+@pytest.mark.parametrize("algo, steps", [("ppo", 2 * 4), ("a2c", 1), ("reinforce", 1)])
+def test_vanilla_algos_take_one_optimizer_step_per_update(algo, steps):
+    model = small_model()
+    opt = torch.optim.SGD(model.parameters(), lr=1e-3)
+    calls = []
+    opt.register_step_post_hook(lambda *_: calls.append(1))
+    ppo_update(model, opt, filled_buffer(n_steps=4, n_envs=2), PPOParams(algo=algo, n_epochs=2, minibatch_size=2))
+    assert len(calls) == steps
+
+
+def test_seat_gae_lambda_is_1_for_reinforce_and_the_configured_one_otherwise():
+    import numpy as np
+
+    seats = np.array([0, 1, 0])
+    a, b = PPOParams(algo="a2c", gae_lambda=0.9), PPOParams(algo="a2c", gae_lambda=0.8)
+    assert seat_gae_lambda([a, a], seats) == 0.9
+    assert seat_gae_lambda([a, b], seats).tolist() == pytest.approx([0.9, 0.8, 0.9])
+    r = [PPOParams(algo="reinforce", gae_lambda=x) for x in (0.9, 0.8)]
+    assert seat_gae_lambda(r, seats) == 1.0
+
+
+def test_policy_loss_branches_and_agree_at_the_old_policy():
+    """At ratio 1 the clipped surrogate and the vanilla loss have the same gradient."""
+    old, adv = torch.tensor([-0.5, -1.0, -2.0]), torch.tensor([1.0, -2.0, 0.5])
+    grads = {}
+    for algo in ("ppo", "a2c", "reinforce"):
+        new = old.clone().requires_grad_()
+        policy_loss(algo, new, old, adv, 0.2).backward()
+        grads[algo] = new.grad.tolist()
+    assert grads["ppo"] == pytest.approx(grads["a2c"]) and grads["a2c"] == grads["reinforce"]
+    assert policy_loss("a2c", old, old, adv).item() == pytest.approx(-(old * adv).mean().item())
+    with pytest.raises(ValueError, match="sarsa"):
+        policy_loss("sarsa", old, old, adv)
+    with pytest.raises(AssertionError):
+        pg_loss(torch.zeros(4), torch.zeros(4, 1))
+
+
+@pytest.mark.parametrize("algo", ["reinforce", "a2c"])
+def test_training_records_the_algo_in_the_checkpoint_and_optuna(tmp_path, algo):
+    from agents.ppo import load_checkpoint, load_runs, train
+
+    cfg = ExperimentConfig.from_flat(
+        algo=algo, n_envs=2, n_steps=16, n_updates=2, hidden=(16,), async_envs=False, eval_every=0,
+        checkpoint_every=0, runs_dir=str(tmp_path), max_rounds=3)
+    result = train(cfg, "pg", log_fn=None)
+    _, saved, _ = load_checkpoint(result.run_dir / "checkpoints" / "latest.pt")
+    assert saved.ppo.algo == algo
+    assert load_runs(runs_dir=str(tmp_path))["user_attrs_cfg.algo"].tolist() == [algo]
 
 
 # --- engine version stamp on checkpoints ------------------------------------------

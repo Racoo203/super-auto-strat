@@ -1,0 +1,15 @@
+# A2C: REINFORCE's update with GAE advantages (docs/training.md, "Is PPO worth it?").
+#
+#   python -m agents.ppo.run --config configs/experiments/a2c.yaml --name a2c-s0 --resume
+#
+# Everything but the update rule (env steps, seed, opponents, benchmark, network, gae_lambda) comes
+# from the PPO baseline, so the two runs are matched.
+
+defaults:
+  - baseline-selfplay.yaml
+
+ppo:
+  algo: a2c
+  # Forced by algo (PPOParams.effective); written out so the saved config shows what ran.
+  n_epochs: 1
+  minibatch_size: 0  # the whole batch
