@@ -43,8 +43,9 @@ Exact definitions of every key (unit, what it averages over, opponent, source li
 | `ghosts/pool_size`, `ghosts/random_frac` | self-play pool health |
 | `perf/sps` | environment steps per second |
 
-In the Optuna dashboard a trial's **value** is its best objective: `eval/bench/win_rate` with a
-benchmark, else `eval/battle_win_rate`. The user attr `objective` says which. Don't compare values of
+In the Optuna dashboard a tuning trial's **value** is its mean `eval/bench/battle_win_rate` over its last 3
+evals ([ADR 0007](decisions/0007-tuning-objective.md)). Any other trial's **value** is its best
+objective: `eval/bench/win_rate` with a benchmark, else `eval/battle_win_rate`. The user attr `objective` says which. Don't compare values of
 trials with different objectives (see [tuning.md](tuning.md#the-objective)).
 User attrs record `git_commit`, `run_name`, `best_update`, `objective`, `benchmark` and
 `benchmark_name` (with a benchmark), `resumed_from_update`, `config_file` and `overrides` (from

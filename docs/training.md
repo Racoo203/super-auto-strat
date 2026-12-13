@@ -17,7 +17,7 @@ has a comment there.
 | `run` | `RunConfig` | seed, `n_updates`, `n_envs`, network (`arch`, `hidden`, `shared_trunk`, `init_from`; [below](#networks)), checkpoints, `runs_dir`, `log_rollouts_every` |
 | `ppo` | `PPOParams` | the hyperparameters of the update: `algo` (`ppo`, or the baselines `reinforce` and `a2c`, [below](#is-ppo-worth-it-the-policy-gradient-baselines)), `n_steps`, `gamma_mode` (`round`: discount once per round, the default; `step`: once per env step), `gamma`, `gae_lambda`, `lr`, `n_epochs`, `minibatch_size`, `clip_eps`, `max_grad_norm`, `value_coef`, `entropy_coef`, `normalize_advantage`, and the KL penalty to a warm start's teacher: `bc_kl_coef` (0 = off), `bc_kl_updates` ([below](#behaviour-cloning-warm-start)) |
 | `selfplay` | `SelfPlayConfig` | opponents: `opponent`, `n_policies`, `opponents`, ghost pool sizes and probabilities, `ghosts_from`, and how a ghost is picked: `sampling` (`uniform` or `pfsp`), `pfsp_power`, `pfsp_ema` (below) |
-| `eval` | `EvalConfig` | `every`, `episodes`, `benchmark` (the objective), `greedy` |
+| `eval` | `EvalConfig` | `every`, `episodes`, `benchmark`, `objective` (which benchmark score ranks the run), `benchmark_only`, `greedy` |
 | `env` | `EnvConfig` | `SapEnv` arguments for training and every evaluation: `win_reward`, `loss_reward`, `draw_reward`, `invalid_action_penalty`, `max_shop_actions`, `max_rounds` |
 | `pbt` | `PBTConfig` | population-based training, off by default: `enabled`, `population`, `interval`, `truncation`, `perturb_factors`, `genes`, `bounds`, `bench_episodes`, `h2h_episodes`, `trueskill_weight`, `exploiter` ([below](#population-based-training)) |
 | `dqn` | `DQNConfig` | the DQN baseline's hyperparameters, read only by `python -m agents.dqn.run` ([below](#the-masked-dqn-baseline)): `n_step`, `buffer_size`, `learning_starts`, `lr`, `batch_size`, `train_every`, `target_update_every`, `max_grad_norm`, `epsilon_start`, `epsilon_end`, `epsilon_decay_steps` |
@@ -131,7 +131,7 @@ train(cfg(n_updates=300, n_policies=2), "duel")                     # two agents
 train(cfg(n_updates=300, opponent="random"), "random")              # the original: random opponent teams
 train(cfg(benchmark="benchmarks/bench-v1.jsonl"), "bench")          # objective: games won vs the benchmark
 train(load_config("configs/experiments/baseline-selfplay.yaml", ["run.n_updates=300"]), "yaml")
-result.best_objective   # best objective seen (the Optuna trial value): eval/bench/win_rate with a
+result.best_objective   # best objective seen (the Optuna value): eval/bench/win_rate with a
                         # benchmark, else eval/battle_win_rate (with a warning)
 ```
 
@@ -225,7 +225,8 @@ run (`--updates is gone: ... Use run.n_updates=<value>`).
 **Evaluation cost.** Each evaluation plays `eval.episodes` games against random teams. With a
 benchmark it plays `eval.episodes` more against it, and with ghosts `eval.episodes`
 more against the live ghost pool. So a self-play eval with a benchmark and the default of 200 plays
-600 games. An untrained network takes about 0.3–0.4 s per game on a laptop CPU, and trained agents
+600 games. `eval.benchmark_only=true` plays only the benchmark games, as tuning does
+([ADR 0007](decisions/0007-tuning-objective.md)). An untrained network takes about 0.3–0.4 s per game on a laptop CPU, and trained agents
 survive more rounds, so expect an eval to take a few minutes. If that is too slow, use
 `eval.every=50`. Lowering `eval.episodes` makes the objective noisier: at a win rate of 0.5,
 200 games give a standard error of about 0.035. Eval games vs random teams use fixed seeds

@@ -254,7 +254,7 @@ def test_tune_config_and_overrides_reach_the_trials(tmp_path, monkeypatch):
     import agents.ppo.cli.tune as tune_mod
 
     class Result:
-        best_objective = 0.5
+        best_objective, final_objective = 0.9, 0.5
 
     seen = []
     monkeypatch.setattr(tune_mod, "train", lambda cfg, name, **kw: seen.append(cfg) or Result())
@@ -263,15 +263,50 @@ def test_tune_config_and_overrides_reach_the_trials(tmp_path, monkeypatch):
     tune_mod.main([*argv, "--trials", "2", "run.n_envs=3", "eval.episodes=4"])
     assert len(seen) == 2 and all((c.run.n_updates, c.run.n_envs, c.eval.episodes) == (7, 3, 4) for c in seen)
     assert all(c.eval.every == 20 and c.eval.benchmark == "benchmarks/bench-v1.jsonl" for c in seen)  # from the file
+    assert all(c.eval.objective == "battle_win_rate" and c.eval.benchmark_only for c in seen)
     study = optuna.load_study(study_name="ppo-tune", storage=sqlite(tmp_path))
+    assert [t.value for t in study.trials] == [0.5, 0.5]  # final_objective, not the best eval
     searched = ["clip_eps", "entropy_coef", "gae_lambda", "lr", "n_epochs"]
     for t, c in zip(study.trials, seen):
         assert t.user_attrs["tuned_params"] == searched
         assert c.ppo.lr == t.params["lr"] and c.ppo.n_epochs == t.params["n_epochs"]
         assert 1e-5 <= c.ppo.lr <= 1e-3 and 2 <= c.ppo.n_epochs <= 8
     # rerunning the same command continues the study
-    tune_mod.main([*argv, "--trials", "1"])
+    tune_mod.main([*argv, "--trials", "1", "eval.episodes=4"])
     assert len(optuna.load_study(study_name="ppo-tune", storage=sqlite(tmp_path)).trials) == 3
+    # ... but not with values that mean something else
+    for other in ("eval.objective=win_rate", "eval.episodes=5"):
+        with pytest.raises(SystemExit, match="scored differently"):
+            tune_mod.main([*argv, "--trials", "1", "eval.episodes=4", other])
+    assert len(seen) == 3
+
+
+def test_tune_refuses_a_study_from_before_the_scoring_rule(tmp_path):
+    import agents.ppo.cli.tune as tune_mod
+
+    storage = tune_study(tmp_path)  # trials, but no "scoring" attr
+    with pytest.raises(SystemExit, match="not recorded"):
+        tune_mod.main(["--storage", storage, "--trials", "1"])
+    assert len(optuna.load_study(study_name="ppo-tune", storage=storage).trials) == 2
+
+
+def test_trial_value_is_the_mean_of_the_last_evals(tmp_path, monkeypatch):
+    import importlib
+
+    from agents.ppo.cli.tune import make_objective
+
+    train_mod = importlib.import_module("agents.ppo.train")  # the package re-exports `train`, the function
+    scores = iter([0.2, 0.9, 0.3, 0.1, 0.2])  # a lucky second eval
+    monkeypatch.setattr(train_mod, "run_evals", lambda *a, **kw: ({train_mod.LEGACY_OBJECTIVE: next(scores)}, {}))
+    cfg = tiny_cfg(tmp_path, n_updates=5, eval_every=1, checkpoint_every=0)
+    study = optuna.create_study(study_name="t", storage=sqlite(tmp_path), direction="maximize")
+    space = {"ppo.lr": {"type": "float", "low": 1e-4, "high": 1e-3}}
+    study.optimize(make_objective(cfg, sqlite(tmp_path), space), n_trials=1)
+    (trial,) = study.trials
+    assert trial.value == pytest.approx(0.2)
+    assert list(trial.intermediate_values.values()) == [0.2, 0.9, 0.3, 0.1, 0.2]
+    _, _, best = load_checkpoint(tmp_path / "t-000" / "checkpoints" / "best.pt", device="cpu")
+    assert best["update"] == 1  # best.pt still follows the single best eval
 
 
 def test_search_space_yaml(tmp_path):

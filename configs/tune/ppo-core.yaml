@@ -18,6 +18,9 @@ run:
 
 eval:
   every: 20
+  # A trial's value is this score averaged over its last 3 evals (docs/decisions/0007-tuning-objective.md).
+  objective: battle_win_rate  # short trials win almost no whole games against the benchmark
+  benchmark_only: true        # skip the games that don't count towards the value
 
 search:
   ppo:

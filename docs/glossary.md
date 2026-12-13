@@ -38,7 +38,7 @@ The words this project uses, in plain terms. Grouped by topic, alphabetical with
 | **Entropy** | how spread out the policy's choices are. High means it is still exploring |
 | **Eval (evaluation)** | every 25 updates, 200 games on fixed seeds against random teams and, with `eval.benchmark` set, 200 against the benchmark. The benchmark games are the yardstick used to compare runs |
 | **Benchmark** | a frozen ghost pool built once from fixed players (scripted bots, optionally checkpoints) and never edited: `benchmarks/*.jsonl`. Valid for one engine version |
-| **Objective** | the single number a run is judged by: its best `eval/bench/win_rate` (games won against the benchmark), or `eval/battle_win_rate` when no benchmark is set |
+| **Objective** | the single number a run is judged by: its best `eval/bench/win_rate` (games won against the benchmark), or `eval/battle_win_rate` when no benchmark is set. Tuning trials: `eval/bench/battle_win_rate`, averaged over the last 3 evals |
 | **Expert iteration** | training a network to imitate a search that the network itself guides, and repeating with the better network: `python -m agents.ppo.expert` |
 | **Policy** | the network's way of choosing actions. With `n_policies > 1`, several separate networks train at once |
 | **PPO** | Proximal Policy Optimization, the RL algorithm used here. Written from scratch in `agents/ppo/` |

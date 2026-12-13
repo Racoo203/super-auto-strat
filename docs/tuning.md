@@ -20,20 +20,26 @@ They are kept separate so that the pruner only compares tuning trials with each 
 
 ## The objective
 
-With `eval.benchmark` set, a trial's value is its **best `eval/bench/win_rate`**: the share of
-evaluation games won against the benchmark, a frozen pool of scripted-bot teams
-([ADR 0002](decisions/0002-objective.md), [benchmarks/README.md](../benchmarks/README.md)).
-`best.pt` follows the same metric. `configs/base.yaml` sets `benchmarks/bench-v1.jsonl`, and
-`configs/tune/ppo-core.yaml` lists it under `defaults:`, so tuning uses it:
+A trial's value is its **`eval/bench/battle_win_rate`, averaged over its last 3 evals**: the share of
+battles won against the benchmark, a frozen pool of scripted-bot teams
+([benchmarks/README.md](../benchmarks/README.md)). `configs/base.yaml` sets `benchmarks/bench-v1.jsonl`, and
+`configs/tune/ppo-core.yaml` adds:
 
-```bash
-python -m agents.ppo.tune --config configs/tune/ppo-core.yaml --trials 20
+```yaml
+eval:
+  objective: battle_win_rate  # short trials win almost no whole games against the benchmark
+  benchmark_only: true        # skip the games that don't count towards the value
 ```
 
-Every trial in one study should use the same benchmark file and `eval.episodes`. Otherwise the
-values don't compare.
+Normal runs are still ranked by games won, `eval/bench/win_rate` ([ADR 0002](decisions/0002-objective.md)).
+[ADR 0007](decisions/0007-tuning-objective.md) says why tuning differs. `best.pt` follows a trial's single best
+eval, so its score can be higher than the trial's value.
 
-Without a benchmark the value is the old objective, the **best `eval/battle_win_rate`**: battles
+Values only compare between trials scored the same way, so a study records its objective, benchmark and
+`eval.episodes`. `tune` refuses to continue a study scored differently, or one from before this was recorded:
+give it a new `--study`.
+
+Without a benchmark (then also set `eval.benchmark_only=false`) the score is `eval/battle_win_rate`: battles
 won ÷ battles fought in the evaluation games against random teams. Training warns about it.
 Random teams are weak: the scripted `greedy` bot wins 0.83 of its battles against them, so this
 objective saturates as well.
@@ -96,9 +102,11 @@ make tune-stop     # graceful stop: the running trial is marked FAIL and saves i
   stay FAIL and the next run starts a new trial.
 - `make up` refuses to start while `sas-tune` or `sas-validate` is running, and `make tune` refuses
   while `train` is running.
-- Rough cost: 200 updates at ~1.6 s (≈ 5 min) plus 10 evals at up to a minute each, so roughly
-  10–15 min per unpruned trial and a few hours for 20 trials (pruned ones stop early). Check the
-  real timings in `make tune-logs` and lower `eval.episodes` if evals dominate.
+- Rough cost on the server: 200 updates at ~1.6 s (≈ 5 min) plus 10 evals of 200 games. Check the real
+  timings of the first trial in `make tune-logs` before adding more. Don't tune on a laptop CPU: there a
+  full trial was on course for about 90 min (with the old 600-game evals).
+- **Keep `N_ENVS` the same** for tuning, validation and the final run. It sets the batch size
+  (`n_envs × n_steps`), which `lr` and `n_epochs` depend on, and `--from-trial` doesn't copy it.
 
 ## 2. Validate the top configs: `make validate`
 
@@ -122,7 +130,7 @@ luck-driven than the single best eval), with the standard deviation and the best
 (illustrative numbers):
 
 ```
-eval/bench/win_rate: mean of each run's last 3 evals, then mean ± std over seeds
+eval/bench/battle_win_rate: mean of each run's last 3 evals, then mean ± std over seeds
       t007  ppo-tune:7       0.842 ± 0.012   (best eval 0.861, 3/3 seeds)
       t012  ppo-tune:12      0.829 ± 0.031   (best eval 0.858, 3/3 seeds)
    default  default          0.801 ± 0.018   (best eval 0.823, 3/3 seeds)
@@ -130,8 +138,9 @@ eval/bench/win_rate: mean of each run's last 3 evals, then mean ± std over seed
 launch it: EXTRA_ARGS=--from-trial ppo-tune:7   (in .env, with a new RUN_NAME)
 ```
 
-Add `--baseline` to `VALIDATE_ARGS` to include the config without tuned params (the dataclass
-defaults for the searched ones) as a reference row. To see
+Pass the study's name if it isn't `ppo-tune`, as `.env.example` does. `--baseline` adds the config without
+tuned params (the dataclass defaults for the searched ones) as a reference row. It is worth its 3 extra
+runs: it shows whether tuning beat the defaults at all. To see
 the plan and the summary so far without training anything, run
 `make shell`, then `python -m agents.ppo.validate --dry-run` (with the same flags).
 

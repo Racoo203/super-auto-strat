@@ -129,8 +129,12 @@ class EvalConfig:
     # pool). 200: a game win rate over fewer games is too noisy to rank trials by.
     episodes: int = 200
     # benchmark file (agents/ppo/evaluation/benchmark.py, e.g. benchmarks/bench-v1.jsonl). Set: the objective
-    # is eval/bench/win_rate (games won against it). Empty: the old eval/battle_win_rate vs random teams.
+    # is eval/bench/<objective>. Empty: the old eval/battle_win_rate vs random teams.
     benchmark: str = ""
+    # which benchmark score ranks the run (Optuna, best.pt): "win_rate" = games won; "battle_win_rate" =
+    # battles won, which still separates weak policies that win almost no games (docs/decisions/0007-tuning-objective.md)
+    objective: str = "win_rate"
+    benchmark_only: bool = False  # play only the benchmark games: no random-team, ghost-pool or head-to-head ones
     greedy: bool = False   # evaluate with argmax actions instead of sampling
 
 
@@ -222,6 +226,7 @@ class DQNConfig:
 
 
 ALGOS = ("ppo", "reinforce", "a2c")  # PPOParams.algo (agents/ppo/core/losses.py policy_loss)
+OBJECTIVES = ("win_rate", "battle_win_rate")  # EvalConfig.objective (agents/ppo/train.py objective_for)
 GAMMA_MODES = ("round", "step")  # PPOParams.gamma_mode (agents/ppo/core/rollout.py step_gammas)
 
 GROUPS = {"run": RunConfig, "ppo": PPOParams, "selfplay": SelfPlayConfig, "eval": EvalConfig, "env": EnvConfig,
@@ -234,6 +239,8 @@ FLAT_KEYS: dict[str, str] = {
     "eval_every": "eval.every",
     "eval_episodes": "eval.episodes",
     "benchmark": "eval.benchmark",
+    "eval_objective": "eval.objective",
+    "eval_benchmark_only": "eval.benchmark_only",
     "eval_greedy": "eval.greedy",
     **{f"{g}_{f.name}": f"{g}.{f.name}" for g in ("pbt", "dqn") for f in fields(GROUPS[g])},
 }
@@ -298,6 +305,10 @@ class ExperimentConfig:
                 raise ValueError("ppo.bc_kl_coef needs run.init_from: the penalty keeps the policy near that checkpoint's")
             if self.ppo.bc_kl_updates < 1:
                 raise ValueError(f"ppo.bc_kl_updates must be >= 1 with ppo.bc_kl_coef, got {self.ppo.bc_kl_updates}")
+        if self.eval.objective not in OBJECTIVES:
+            raise ValueError(f"eval.objective must be one of {OBJECTIVES}, got {self.eval.objective!r}")
+        if self.eval.benchmark_only and not self.eval.benchmark:
+            raise ValueError("eval.benchmark_only needs eval.benchmark: there would be nothing to evaluate")
         self.dqn.validate()
 
     # --- flat dict: old checkpoints, Optuna params ----------------------------------

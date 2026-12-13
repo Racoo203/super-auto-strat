@@ -30,7 +30,7 @@ import optuna
 
 from ..config import ConfigError, ExperimentConfig, load_config
 from ..experiments import default_storage, load_run_config
-from ..train import LEGACY_OBJECTIVE, objective_for, train
+from ..train import FINAL_EVALS, LEGACY_OBJECTIVE, objective_for, train
 from ..cli.tune import DEFAULT_CONFIG, tuned_param_names
 
 VALIDATE_STUDY = "ppo-validate"
@@ -74,7 +74,7 @@ def run_objective(run_dir: Path) -> str:
     return objective_for(cfg) if cfg else LEGACY_OBJECTIVE
 
 
-def summarize(runs, runs_dir: str, last_k: int = 3) -> list[dict]:
+def summarize(runs, runs_dir: str, last_k: int = FINAL_EVALS) -> list[dict]:
     """Per config: mean/std over seeds of the best eval and of the mean of the last `last_k` evals
     (less luck-driven than the best), sorted by the latter."""
     by_label: dict[str, dict] = {}
@@ -117,7 +117,7 @@ def validate(study_name: str, storage: str, top: int, seeds: list[int], base: Ex
             log.warning("validation run %s crashed, moving on: %s: %s", name, type(e).__name__, e)
     table = summarize(runs, base.run.runs_dir)
     if log_fn:
-        log_fn(f"\n{objective_for(base)}: mean of each run's last 3 evals, then mean ± std over seeds")
+        log_fn(f"\n{objective_for(base)}: mean of each run's last {FINAL_EVALS} evals, then mean ± std over seeds")
         for r in table:
             log_fn(f"  {r['config']:>8}  {r['source']:<16} {r['last_mean']:.3f} ± {r['last_std']:.3f}"
                    f"   (best eval {r['best_mean']:.3f}, {r['seeds_done']}/{len(seeds)} seeds)")

@@ -147,7 +147,8 @@ def overview(runs: list[Path], metrics: dict[str, pd.DataFrame], data: dict[str,
     for run in runs:
         cfg = _run_config(run)
         m = metrics.get(run.name)
-        key = "eval/bench/win_rate" if cfg.get("benchmark") else "eval/battle_win_rate"  # train.objective_for
+        by = cfg.get("eval_objective", "win_rate")  # runs from before eval.objective: games won
+        key = f"eval/bench/{by}" if cfg.get("benchmark") else "eval/battle_win_rate"  # train.objective_for
         ev = m[key].dropna() if m is not None and key in m else pd.Series(dtype=float)
         rows.append({
             "run": run.name,
@@ -157,7 +158,7 @@ def overview(runs: list[Path], metrics: dict[str, pd.DataFrame], data: dict[str,
             "arch": f"{cfg.get('arch', 'mlp')} {tuple(cfg.get('hidden', ()))}"
                     + ("" if cfg.get("shared_trunk", True) else ", separate value trunk"),
             "lr": cfg.get("lr"),
-            "objective": "games vs " + Path(cfg["benchmark"]).stem if cfg.get("benchmark") else "battles vs random",
+            "objective": ("battles" if by == "battle_win_rate" else "games") + " vs " + Path(cfg["benchmark"]).stem if cfg.get("benchmark") else "battles vs random",
             "latest eval": ev.iloc[-1] if len(ev) else np.nan,
             "best eval": ev.max() if len(ev) else np.nan,
             "best at update": int(ev.idxmax()) if len(ev) else None,
@@ -168,7 +169,8 @@ def overview(runs: list[Path], metrics: dict[str, pd.DataFrame], data: dict[str,
     body = df.to_html(border=0, classes="data", na_rep="", formatters={
         "latest eval": "{:.1%}".format, "best eval": "{:.1%}".format, "lr": "{:.2e}".format})
     return ("<h2>Overview</h2>" + _note("Eval = the run's objective (the Optuna value): games won vs its "
-            "benchmark (eval/bench/win_rate) or, without one, battles won vs random teams "
+            "benchmark (eval/bench/win_rate; battles won with eval.objective battle_win_rate) or, "
+            "without one, battles won vs random teams "
             "(eval/battle_win_rate).") + body)
 
 
