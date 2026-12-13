@@ -13,3 +13,4 @@ its file, with its status set to "Superseded by NNNN".
 | [0004](0004-pbt.md) | Population-based training over the multi-policy run | Accepted (`train/pbt`) |
 | [0005](0005-round-discount.md) | Discount once per round, not once per shop action | Accepted (`env/round-discount`) |
 | [0006](0006-entity-encoder.md) | An entity encoder with pointer-style action logits | Proposed (`arch/entity-encoder`): comparison pending, doesn't supersede 0003 yet |
+| [0007](0007-tuning-objective.md) | Tuning ranks trials by battles won, averaged over the last evals | Accepted (`train/tuning-objective`); refines 0002 for tuning |

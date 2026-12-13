@@ -28,6 +28,7 @@ PRs 1–12 come from the audit; PRs 13–20 come from the architecture and basel
 | 19 | `train/masked-dqn-baseline` (optional) | 13 | New training mode |
 | 20 | `train/expert-iteration` (later) | 14, 18 | New training mode |
 | 21 | `docs/system-explorer` | none (rebase after 13 or 11 merge; its drift check will flag what changed) | No |
+| 22 | `train/tuning-objective` | none | No, but tuning values change: start a new study |
 
 ## Checklist
 
@@ -54,6 +55,7 @@ Status checked 2026-12-11 against local `main` at `cde349b` (merge commits #1 to
 - [x] 19. `train/masked-dqn-baseline` (optional, pending; run the 3-seed comparison only if PR 15's shows the on-policy family stalling)
 - [x] 20. `train/expert-iteration` (later, pending; run it only once PR 14's bot clearly beats PPO in the league, which still has to be checked)
 - [ ] 21. `docs/system-explorer` (pending, can start now)
+- [x] 22. `train/tuning-objective` (pending; the study still has to be run on the server)
 
 ## Definition of done (every PR)
 
@@ -360,4 +362,16 @@ Add one self-contained HTML page that shows how the whole system fits together a
 4. Drift check: `make system-docs` runs the generator; CI runs it and fails if docs/system/data.json differs from the committed one (same pattern as a lockfile check). Add a test that every source path the page links to exists.
 5. Link the page from README.md (top of the documentation table) and docs/architecture.md. Note in CLAUDE.md that changes to actions, observation, config or metrics must re-run `make system-docs`.
 Check every file:line reference you write. Open the page locally and click through every section before finishing.
+```
+
+## 22. Tuning objective — `train/tuning-objective`
+
+Depends on: none.
+
+```text
+Make PPO tuning cheaper and its ranking less noisy. Today a trial's value is its single best game win rate against the benchmark, and two thirds of the eval games don't count towards it.
+1. eval.objective (win_rate | battle_win_rate) picks the benchmark score a run is ranked by; eval.benchmark_only skips the other eval games. Defaults keep normal runs as they are.
+2. A tuning trial's value is the mean of its last 3 evals. configs/tune/ppo-core.yaml uses battle_win_rate and benchmark_only.
+3. tune.py refuses to continue a study whose trials were scored differently.
+Document in docs/tuning.md and a new ADR.
 ```

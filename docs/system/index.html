@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="commit" content="fd1d5502da16df6885a3fd32006987f671c2cc51">
+<meta name="commit" content="d519ea03e1ef8f80c8c2125583a6bc832b0565f3">
 <title>Super Auto Strat: system explorer</title>
 <!--
   GENERATED from docs/system/template.html by scripts/build_system_docs.py (`make system-docs`).
@@ -1991,9 +1991,25 @@ summary { cursor: pointer; }
      "key": "eval.benchmark",
      "type": "str",
      "default": "",
-     "comment": "benchmark file (agents/ppo/evaluation/benchmark.py, e.g. benchmarks/bench-v1.jsonl). Set: the objective is eval/bench/win_rate (games won against it). Empty: the old eval/battle_win_rate vs random teams.",
+     "comment": "benchmark file (agents/ppo/evaluation/benchmark.py, e.g. benchmarks/bench-v1.jsonl). Set: the objective is eval/bench/<objective>. Empty: the old eval/battle_win_rate vs random teams.",
      "section": "",
      "line": 133
+    },
+    {
+     "key": "eval.objective",
+     "type": "str",
+     "default": "win_rate",
+     "comment": "which benchmark score ranks the run (Optuna, best.pt): \"win_rate\" = games won; \"battle_win_rate\" = battles won, which still separates weak policies that win almost no games (docs/decisions/0007-tuning-objective.md)",
+     "section": "",
+     "line": 136
+    },
+    {
+     "key": "eval.benchmark_only",
+     "type": "bool",
+     "default": false,
+     "comment": "play only the benchmark games: no random-team, ghost-pool or head-to-head ones",
+     "section": "",
+     "line": 137
     },
     {
      "key": "eval.greedy",
@@ -2001,7 +2017,7 @@ summary { cursor: pointer; }
      "default": false,
      "comment": "evaluate with argmax actions instead of sampling",
      "section": "",
-     "line": 134
+     "line": 138
     }
    ]
   },
@@ -2009,7 +2025,7 @@ summary { cursor: pointer; }
    "group": "env",
    "class": "EnvConfig",
    "doc": "SapEnv keyword arguments (sap/env/sap_env.py), used for training and every evaluation.",
-   "line": 138,
+   "line": 142,
    "fields": [
     {
      "key": "env.win_reward",
@@ -2017,7 +2033,7 @@ summary { cursor: pointer; }
      "default": 1.0,
      "comment": "",
      "section": "",
-     "line": 140
+     "line": 144
     },
     {
      "key": "env.loss_reward",
@@ -2025,7 +2041,7 @@ summary { cursor: pointer; }
      "default": -1.0,
      "comment": "",
      "section": "",
-     "line": 141
+     "line": 145
     },
     {
      "key": "env.draw_reward",
@@ -2033,7 +2049,7 @@ summary { cursor: pointer; }
      "default": 0.0,
      "comment": "",
      "section": "",
-     "line": 142
+     "line": 146
     },
     {
      "key": "env.invalid_action_penalty",
@@ -2041,7 +2057,7 @@ summary { cursor: pointer; }
      "default": -0.05,
      "comment": "",
      "section": "",
-     "line": 143
+     "line": 147
     },
     {
      "key": "env.max_shop_actions",
@@ -2049,7 +2065,7 @@ summary { cursor: pointer; }
      "default": 30,
      "comment": "the round ends automatically after this many shop actions (was 50)",
      "section": "",
-     "line": 144
+     "line": 148
     },
     {
      "key": "env.max_rounds",
@@ -2057,7 +2073,7 @@ summary { cursor: pointer; }
      "default": 40,
      "comment": "",
      "section": "",
-     "line": 145
+     "line": 149
     }
    ]
   },
@@ -2065,7 +2081,7 @@ summary { cursor: pointer; }
    "group": "pbt",
    "class": "PBTConfig",
    "doc": "Population-based training (agents/ppo/selfplay/pbt.py, docs/decisions/0004-pbt.md).\n\nWith enabled, the run trains population (+1 with exploiter) policies, each with its own genes.\nEvery `interval` updates the bottom `truncation` share copies a random top member's weights,\noptimizer state and genes, then multiplies each gene by a random choice of perturb_factors\n(clipped to bounds). Fitness = benchmark game win rate + trueskill_weight * (mu - 3 sigma) / 50\nfrom in-population head-to-heads.",
-   "line": 164,
+   "line": 168,
    "fields": [
     {
      "key": "pbt.enabled",
@@ -2073,7 +2089,7 @@ summary { cursor: pointer; }
      "default": false,
      "comment": "",
      "section": "",
-     "line": 172
+     "line": 176
     },
     {
      "key": "pbt.population",
@@ -2081,7 +2097,7 @@ summary { cursor: pointer; }
      "default": 4,
      "comment": "members ranked by fitness (the exploiter, if any, comes on top)",
      "section": "",
-     "line": 173
+     "line": 177
     },
     {
      "key": "pbt.interval",
@@ -2089,7 +2105,7 @@ summary { cursor: pointer; }
      "default": 50,
      "comment": "updates between exploit/explore steps",
      "section": "",
-     "line": 174
+     "line": 178
     },
     {
      "key": "pbt.truncation",
@@ -2097,7 +2113,7 @@ summary { cursor: pointer; }
      "default": 0.25,
      "comment": "share of members replaced (bottom) / used as donors (top); >= 1 each",
      "section": "",
-     "line": 175
+     "line": 179
     },
     {
      "key": "pbt.perturb_factors",
@@ -2108,7 +2124,7 @@ summary { cursor: pointer; }
      ],
      "comment": "",
      "section": "",
-     "line": 176
+     "line": 180
     },
     {
      "key": "pbt.genes",
@@ -2122,7 +2138,7 @@ summary { cursor: pointer; }
      ],
      "comment": "",
      "section": "",
-     "line": 177
+     "line": 181
     },
     {
      "key": "pbt.bounds",
@@ -2151,7 +2167,7 @@ summary { cursor: pointer; }
      },
      "comment": "gene -> [low, high]",
      "section": "",
-     "line": 178
+     "line": 182
     },
     {
      "key": "pbt.bench_episodes",
@@ -2159,7 +2175,7 @@ summary { cursor: pointer; }
      "default": 100,
      "comment": "benchmark games per member per step (eval.benchmark)",
      "section": "",
-     "line": 179
+     "line": 183
     },
     {
      "key": "pbt.h2h_episodes",
@@ -2167,7 +2183,7 @@ summary { cursor: pointer; }
      "default": 50,
      "comment": "games per ordered pair of members (and for the exploiter vs the leader)",
      "section": "",
-     "line": 180
+     "line": 184
     },
     {
      "key": "pbt.trueskill_weight",
@@ -2175,7 +2191,7 @@ summary { cursor: pointer; }
      "default": 1.0,
      "comment": "weight of the scaled TrueSkill term in the fitness",
      "section": "",
-     "line": 181
+     "line": 185
     },
     {
      "key": "pbt.exploiter",
@@ -2183,7 +2199,7 @@ summary { cursor: pointer; }
      "default": false,
      "comment": "one extra policy trained only against the leader's ghosts",
      "section": "",
-     "line": 182
+     "line": 186
     }
    ]
   },
@@ -2191,7 +2207,7 @@ summary { cursor: pointer; }
    "group": "dqn",
    "class": "DQNConfig",
    "doc": "n-step double DQN (agents/dqn/, docs/training.md \"The masked DQN baseline\"). Only\n`python -m agents.dqn.run` reads this group. It takes the steps per update, gamma and gamma_mode\nfrom the ppo group, so both algorithms see the same env steps per update and the same returns.",
-   "line": 186,
+   "line": 190,
    "fields": [
     {
      "key": "dqn.n_step",
@@ -2199,7 +2215,7 @@ summary { cursor: pointer; }
      "default": 5,
      "comment": "rewards summed before bootstrapping (fewer if the game ends first)",
      "section": "",
-     "line": 190
+     "line": 194
     },
     {
      "key": "dqn.buffer_size",
@@ -2207,7 +2223,7 @@ summary { cursor: pointer; }
      "default": 200000,
      "comment": "transitions kept, all envs together; about 2.5 kB each, so 0.5 GB of RAM",
      "section": "replay (agents/dqn/replay.py)",
-     "line": 192
+     "line": 196
     },
     {
      "key": "dqn.learning_starts",
@@ -2215,7 +2231,7 @@ summary { cursor: pointer; }
      "default": 20000,
      "comment": "transitions in the buffer before the first gradient step (again after --resume)",
      "section": "replay (agents/dqn/replay.py)",
-     "line": 193
+     "line": 197
     },
     {
      "key": "dqn.lr",
@@ -2223,7 +2239,7 @@ summary { cursor: pointer; }
      "default": 0.0001,
      "comment": "",
      "section": "optimisation",
-     "line": 195
+     "line": 199
     },
     {
      "key": "dqn.batch_size",
@@ -2231,7 +2247,7 @@ summary { cursor: pointer; }
      "default": 256,
      "comment": "transitions per gradient step",
      "section": "optimisation",
-     "line": 196
+     "line": 200
     },
     {
      "key": "dqn.train_every",
@@ -2239,7 +2255,7 @@ summary { cursor: pointer; }
      "default": 16,
      "comment": "env steps (all envs together) per gradient step",
      "section": "optimisation",
-     "line": 197
+     "line": 201
     },
     {
      "key": "dqn.target_update_every",
@@ -2247,7 +2263,7 @@ summary { cursor: pointer; }
      "default": 1000,
      "comment": "gradient steps between copies of the online network into the target network",
      "section": "optimisation",
-     "line": 198
+     "line": 202
     },
     {
      "key": "dqn.max_grad_norm",
@@ -2255,7 +2271,7 @@ summary { cursor: pointer; }
      "default": 10.0,
      "comment": "",
      "section": "optimisation",
-     "line": 199
+     "line": 203
     },
     {
      "key": "dqn.epsilon_start",
@@ -2263,7 +2279,7 @@ summary { cursor: pointer; }
      "default": 1.0,
      "comment": "",
      "section": "exploration: with probability epsilon a uniformly random LEGAL action, else the best one",
-     "line": 201
+     "line": 205
     },
     {
      "key": "dqn.epsilon_end",
@@ -2271,7 +2287,7 @@ summary { cursor: pointer; }
      "default": 0.05,
      "comment": "",
      "section": "exploration: with probability epsilon a uniformly random LEGAL action, else the best one",
-     "line": 202
+     "line": 206
     },
     {
      "key": "dqn.epsilon_decay_steps",
@@ -2279,7 +2295,7 @@ summary { cursor: pointer; }
      "default": 500000,
      "comment": "env steps over which epsilon falls linearly from start to end",
      "section": "exploration: with probability epsilon a uniformly random LEGAL action, else the best one",
-     "line": 203
+     "line": 207
     }
    ]
   }
@@ -2502,7 +2518,7 @@ summary { cursor: pointer; }
      "keys": [
       "dqn/epsilon"
      ],
-     "definition": "the chance of a random legal action at the end of the update (`DQNConfig.epsilon_at`, `agents/ppo/config.py:205`)"
+     "definition": "the chance of a random legal action at the end of the update (`DQNConfig.epsilon_at`, `agents/ppo/config.py:209`)"
     },
     {
      "keys": [
@@ -2565,7 +2581,7 @@ summary { cursor: pointer; }
      "keys": [
       "eval/battle_win_rate"
      ],
-     "definition": "Σ wins / Σ (wins + losses + draws). **The objective only when no benchmark is set** (`LEGACY_OBJECTIVE`, `agents/ppo/train.py:100`; `objective_for`, `agents/ppo/train.py:103`); otherwise a sanity floor"
+     "definition": "Σ wins / Σ (wins + losses + draws). **The objective only when no benchmark is set** (`LEGACY_OBJECTIVE`, `agents/ppo/train.py:103`; `objective_for`, `agents/ppo/train.py:109`); otherwise a sanity floor"
     },
     {
      "keys": [
@@ -2632,7 +2648,7 @@ summary { cursor: pointer; }
      "keys": [
       "eval/bench/win_rate"
      ],
-     "definition": "share of benchmark games that reached `WIN_TARGET` wins. **The objective** (`BENCH_OBJECTIVE`, `agents/ppo/train.py:97`): reported to Optuna and used to pick `best.pt` (`agents/ppo/train.py:444`)"
+     "definition": "share of benchmark games that reached `WIN_TARGET` wins. **The objective** by default (`BENCH_OBJECTIVE`, `agents/ppo/train.py:100`): reported to Optuna and used to pick `best.pt` (`agents/ppo/train.py:452`)"
     },
     {
      "keys": [
@@ -3208,6 +3224,12 @@ summary { cursor: pointer; }
    "title": "0006. An entity encoder with pointer-style action logits",
    "status": "Proposed (branch `arch/entity-encoder`).",
    "summary": "`EntityActorCritic` (`agents/ppo/core/network.py:153`), built from `agents/ppo/core/entity.py`:"
+  },
+  {
+   "file": "docs/decisions/0007-tuning-objective.md",
+   "title": "0007. Tuning ranks trials by battles won, averaged over the last evals",
+   "status": "Accepted (branch `train/tuning-objective`).",
+   "summary": "`eval.objective` picks the benchmark score a run is ranked by: `win_rate` (default, as in 0002) or `battle_win_rate` (`objective_for`, `agents/ppo/train.py:109`)."
   }
  ],
  "docs": [

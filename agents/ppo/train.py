@@ -115,7 +115,7 @@ def objective_for(cfg: ExperimentConfig) -> str:
 class TrainResult:
     run_name: str
     run_dir: Path
-    best_objective: float | None             # best objective_for(cfg) seen (= the Optuna trial value)
+    best_objective: float | None             # best objective_for(cfg) seen (= a plain run's Optuna value)
     model: ActorCritic                       # policy 0
     models: list[ActorCritic] | None = None  # every policy (index = policy id)
     # mean objective of the last FINAL_EVALS evals (a tuning trial's value). Set by this module's train only.

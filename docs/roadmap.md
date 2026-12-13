@@ -155,3 +155,9 @@ outcomes, and repeats until the search no longer beats the raw policy. It is to 
 `bot:search` clearly beats PPO in the league, which has not been checked yet; no run has been done
 ([training.md](training.md#expert-iteration)): branch
 [`train/expert-iteration`](plans/train-expert-iteration.md).
+
+The tuning objective: tuning trials are ranked by battles won against the benchmark, averaged over their last 3
+evals, and play only benchmark games (`eval.objective`, `eval.benchmark_only`). A study refuses trials scored
+another way. The study itself still has to be run on the server
+([ADR 0007](decisions/0007-tuning-objective.md), [tuning.md](tuning.md)): branch
+[`train/tuning-objective`](plans/train-tuning-objective.md).

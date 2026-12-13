@@ -269,7 +269,7 @@ class Run:
 
 
 def load_runs(storage: str | None = None, study_name: str = STUDY_NAME, runs_dir: str = "runs"):
-    """All runs as a pandas DataFrame: value (best eval objective), state, params_*, user_attrs_*."""
+    """All runs as a pandas DataFrame: value (best eval objective; tuning trials: mean of the last 3), state, params_*, user_attrs_*."""
     study = optuna.load_study(study_name=study_name, storage=storage or default_storage(runs_dir))
     return study.trials_dataframe()
 
