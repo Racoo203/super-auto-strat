@@ -18,7 +18,8 @@ battles won against eval.benchmark (eval.objective: battle_win_rate) and plays n
 (eval.benchmark_only); docs/decisions/0007-tuning-objective.md says why.
 
 Rerunning the same command continues the study (load_if_exists) and runs --trials *more* trials.
-Keep the search space the same within a study. A trial that crashes is marked FAIL and the study
+Keep the search space the same within a study. A study whose trials were scored another way (objective,
+benchmark, eval.episodes) is refused: give a new --study. A trial that crashes is marked FAIL and the study
 moves on to the next one; Ctrl+C / SIGTERM (docker stop) marks the current trial FAIL and stops.
 Interrupted trials are not resumed.
 
@@ -36,7 +37,7 @@ import optuna
 
 from ..config import PATH_TO_FLAT, SEARCH_KEY, ConfigError, ExperimentConfig, file_sections, load_config
 from ..experiments import default_storage
-from ..train import train
+from ..train import FINAL_EVALS, objective_for, train
 
 DEFAULT_CONFIG = "configs/tune/ppo-core.yaml"
 # What trials from before the search space moved to YAML tuned (they have no "tuned_params" attr).
@@ -118,6 +119,25 @@ def make_objective(base: ExperimentConfig, storage: str, space: dict[str, dict])
     return objective
 
 
+def scoring_rule(cfg: ExperimentConfig) -> str:
+    """What a trial's value means. Values only compare between trials that share it."""
+    against = Path(cfg.eval.benchmark).stem if cfg.eval.benchmark else "random teams"
+    return f"{objective_for(cfg)}, mean of the last {FINAL_EVALS} evals, {cfg.eval.episodes} games vs {against}"
+
+
+def check_scoring(study: optuna.Study, cfg: ExperimentConfig) -> None:
+    """Record the scoring rule on a study without trials; refuse a study whose trials used another
+    one (or none on record: from before the rule was stored, when a value was the single best eval)."""
+    rule, found = scoring_rule(cfg), study.user_attrs.get("scoring")
+    if found == rule:
+        return
+    if study.get_trials(deepcopy=False):
+        raise SystemExit(f"study {study.study_name!r} has trials scored differently, so their values don't compare.\n"
+                         f"  its trials: {found or 'not recorded (the single best eval)'}\n  this config: {rule}\n"
+                         "Start a new study with --study <name>.")
+    study.set_user_attr("scoring", rule)
+
+
 def run_trials(study: optuna.Study, objective, n_trials: int) -> None:
     """n_trials trials, one at a time, so that nothing short of Ctrl+C/SIGTERM ends the search.
 
@@ -153,6 +173,7 @@ def main(argv=None) -> None:
         study_name=args.study, storage=storage, load_if_exists=True, direction="maximize",
         pruner=optuna.pruners.MedianPruner(n_startup_trials=3, n_warmup_steps=base.eval.every * 2),
     )
+    check_scoring(study, base)
     from .run import _raise_keyboard_interrupt
 
     signal.signal(signal.SIGTERM, _raise_keyboard_interrupt)  # docker stop: mark the trial FAIL, save latest.pt

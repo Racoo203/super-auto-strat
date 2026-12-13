@@ -272,8 +272,22 @@ def test_tune_config_and_overrides_reach_the_trials(tmp_path, monkeypatch):
         assert c.ppo.lr == t.params["lr"] and c.ppo.n_epochs == t.params["n_epochs"]
         assert 1e-5 <= c.ppo.lr <= 1e-3 and 2 <= c.ppo.n_epochs <= 8
     # rerunning the same command continues the study
-    tune_mod.main([*argv, "--trials", "1"])
+    tune_mod.main([*argv, "--trials", "1", "eval.episodes=4"])
     assert len(optuna.load_study(study_name="ppo-tune", storage=sqlite(tmp_path)).trials) == 3
+    # ... but not with values that mean something else
+    for other in ("eval.objective=win_rate", "eval.episodes=5"):
+        with pytest.raises(SystemExit, match="scored differently"):
+            tune_mod.main([*argv, "--trials", "1", "eval.episodes=4", other])
+    assert len(seen) == 3
+
+
+def test_tune_refuses_a_study_from_before_the_scoring_rule(tmp_path):
+    import agents.ppo.cli.tune as tune_mod
+
+    storage = tune_study(tmp_path)  # trials, but no "scoring" attr
+    with pytest.raises(SystemExit, match="not recorded"):
+        tune_mod.main(["--storage", storage, "--trials", "1"])
+    assert len(optuna.load_study(study_name="ppo-tune", storage=storage).trials) == 2
 
 
 def test_trial_value_is_the_mean_of_the_last_evals(tmp_path, monkeypatch):
