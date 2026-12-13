@@ -103,6 +103,9 @@ BENCH_OBJECTIVE = "eval/bench/win_rate"
 LEGACY_OBJECTIVE = "eval/battle_win_rate"
 
 
+FINAL_EVALS = 3  # evals averaged into TrainResult.final_objective (validate.py's table averages as many)
+
+
 def objective_for(cfg: ExperimentConfig) -> str:
     """The metric a run with this config is ranked by."""
     return f"eval/bench/{cfg.eval.objective}" if cfg.eval.benchmark else LEGACY_OBJECTIVE
@@ -115,6 +118,8 @@ class TrainResult:
     best_objective: float | None             # best objective_for(cfg) seen (= the Optuna trial value)
     model: ActorCritic                       # policy 0
     models: list[ActorCritic] | None = None  # every policy (index = policy id)
+    # mean objective of the last FINAL_EVALS evals (a tuning trial's value). Set by this module's train only.
+    final_objective: float | None = None
 
 
 def ppo_update(model, optimizer, buffer: RolloutBuffer, params: PPOParams, envs=None, *,
@@ -465,7 +470,8 @@ def train(
                         save("latest", p)
                     save_pool()
 
-    return TrainResult(run.name, run.dir, run.best_value, models[0], models)
+    final = float(np.mean(run.reported[-FINAL_EVALS:])) if run.reported else None
+    return TrainResult(run.name, run.dir, run.best_value, models[0], models, final)
 
 
 PBT_LOG = "pbt.jsonl"  # runs/<run>/pbt.jsonl: one row per PBT step

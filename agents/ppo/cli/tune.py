@@ -12,9 +12,10 @@ YAML, so older trials stay comparable; each trial records the names it searched 
 "tuned_params", which `run.py --from-trial` and validate.py copy.
 
 Trials go to study "ppo-tune" by default, separate from plain runs (study "ppo"), so pruning
-compares tuning trials with each other. A trial's value is its best objective (train.objective_for):
-games won against eval.benchmark (eval/bench/win_rate), or without one the battle win rate vs random
-teams (eval/battle_win_rate). Keep a benchmark (configs/base.yaml sets one): random teams saturate.
+compares tuning trials with each other. A trial's value is its objective (train.objective_for) averaged
+over its last 3 evals (train.FINAL_EVALS): one lucky eval must not win the study. ppo-core.yaml ranks by
+battles won against eval.benchmark (eval.objective: battle_win_rate) and plays no other eval games
+(eval.benchmark_only); docs/decisions/0007-tuning-objective.md says why.
 
 Rerunning the same command continues the study (load_if_exists) and runs --trials *more* trials.
 Keep the search space the same within a study. A trial that crashes is marked FAIL and the study
@@ -112,7 +113,7 @@ def make_objective(base: ExperimentConfig, storage: str, space: dict[str, dict])
     def objective(trial: optuna.Trial) -> float:
         cfg = suggest_config(trial, base, space)
         result = train(cfg, f"{trial.study.study_name}-{trial.number:03d}", storage=storage, trial=trial, prune=True)
-        return result.best_objective or 0.0
+        return result.final_objective or 0.0
 
     return objective
 

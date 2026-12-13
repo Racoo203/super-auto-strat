@@ -156,6 +156,7 @@ class Run:
         self._owns_trial = trial is None
         self.use_tb = tensorboard
         self.best_value: float | None = None
+        self.reported: list[float] = []  # every value passed to report() in this session, in order
         self.last_train_battle_win_rate: float | None = None
         self.writer = None
         self._metrics_file = None
@@ -257,6 +258,7 @@ class Run:
         locally, so best.pt keeps working if Optuna storage fails). With prune=True (tuning)
         raises optuna.TrialPruned when the pruner says so."""
         self._safely("report", self.trial.report, value, step)
+        self.reported.append(value)
         best = self.best_value is None or value > self.best_value
         if best:
             self.best_value = value
