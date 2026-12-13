@@ -32,10 +32,12 @@ runs/<run>/replays/update_XXXX.jsonl. With cfg.eval.benchmark set it also plays 
 fixed benchmark (agents/ppo/evaluation/benchmark.py; eval/bench/*, replays/bench/update_XXXX.jsonl). It reports
 objective_for(cfg) to Optuna and saves checkpoints; best.pt follows the same metric:
     benchmark set   eval/bench/win_rate   games won against the benchmark ghosts
+                    (eval/bench/battle_win_rate, battles won, with cfg.eval.objective="battle_win_rate")
     no benchmark    eval/battle_win_rate  battles won vs random teams (the old objective, with a warning)
 With ghosts it also plays policy 0 against the live pool (eval/vs_ghosts/*), against the frozen
 imports alone when cfg.selfplay.ghosts_from loaded some (eval/vs_imported/*) and, with 2+ policies, against
 policy 1's own ghosts (eval/h2h_p0_vs_p1/*); those games go to replays/<kind>/update_XXXX.jsonl.
+cfg.eval.benchmark_only plays the benchmark games and none of the others (cheaper evals, for tuning).
 The ghost pool is saved at each eval and on exit (ghosts/latest.jsonl, plus ghosts/update_XXXX.jsonl
 at each eval) and restored on resume, with the PFSP win-rate table (ghosts/pfsp.json;
 cfg.selfplay.sampling="pfsp" draws opponents by it, selfplay/pfsp.py). cfg.run.log_rollouts_every > 0 keeps every k-th rollout as
@@ -93,7 +95,8 @@ from .core.tracking import EpisodeTracker, summarize_episodes, summarize_rounds
 
 
 # The eval metric reported to Optuna (the trial value) and used to pick best.pt: objective_for(cfg).
-# With a benchmark: games won against it (docs/decisions/0002-objective.md).
+# With a benchmark: games won against it (docs/decisions/0002-objective.md), or battles won with
+# eval.objective "battle_win_rate" (docs/decisions/0007-tuning-objective.md).
 BENCH_OBJECTIVE = "eval/bench/win_rate"
 # Without one: battles won vs random teams. It keeps improving after eval/win_rate saturates, but
 # random teams are weak, so it saturates too and can't measure play against strong teams.
@@ -102,7 +105,7 @@ LEGACY_OBJECTIVE = "eval/battle_win_rate"
 
 def objective_for(cfg: ExperimentConfig) -> str:
     """The metric a run with this config is ranked by."""
-    return BENCH_OBJECTIVE if cfg.eval.benchmark else LEGACY_OBJECTIVE
+    return f"eval/bench/{cfg.eval.objective}" if cfg.eval.benchmark else LEGACY_OBJECTIVE
 
 
 @dataclass
@@ -451,7 +454,7 @@ def train(
                     prune_checkpoints(ckpt_dir, keep=cfg.run.keep_checkpoints)
 
                 run.log(update, metrics)
-                if log_fn and (update % log_every == 0 or "eval/win_rate" in metrics or "pbt/leader" in metrics):
+                if log_fn and (update % log_every == 0 or objective in metrics or "pbt/leader" in metrics):
                     log_fn(_progress_line(update, metrics))
         finally:
             try:
@@ -505,19 +508,21 @@ def run_evals(
 ) -> tuple[dict[str, float], dict[str, float]]:
     """One evaluation of policy 0, every game saved under replay_dir: vs random teams, vs the benchmark
     (bench_pool) and, with self-play (pool), selfplay_evals. Returns (the metrics objective_for(cfg) is
-    among: eval/*, eval/bench/*; the self-play ones)."""
+    among: eval/*, eval/bench/*; the self-play ones). cfg.eval.benchmark_only: only the benchmark games."""
     from .evaluation.benchmark import evaluate_benchmark  # lazy, as in open_benchmark
 
     name = f"update_{update:04d}.jsonl"
-    records = evaluate(models[0], cfg.eval.episodes, seed=cfg.run.seed, greedy=cfg.eval.greedy, env_kwargs=env_kwargs)
-    save_replays(records, replay_dir / name)
-    ev = summarize_records(records)
+    ev: dict[str, float] = {}
+    if not cfg.eval.benchmark_only:
+        records = evaluate(models[0], cfg.eval.episodes, seed=cfg.run.seed, greedy=cfg.eval.greedy, env_kwargs=env_kwargs)
+        save_replays(records, replay_dir / name)
+        ev.update(summarize_records(records))
     if bench_pool is not None:
         bench, bench_records = evaluate_benchmark(
             models[0], bench_pool, cfg.eval.episodes, greedy=cfg.eval.greedy, env_kwargs=env_kwargs)
         save_replays(bench_records, replay_dir / "bench" / name)
         ev.update(bench)
-    if pool is None:
+    if pool is None or cfg.eval.benchmark_only:
         return ev, {}
     sp_metrics, sp_records = selfplay_evals(models, pool, cfg, env_kwargs)
     for kind, recs in sp_records.items():

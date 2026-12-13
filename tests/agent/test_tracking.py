@@ -382,6 +382,40 @@ def test_benchmark_is_the_objective_when_set(tiny_bench, tmp_path):
     assert (result.run_dir / "replays" / "bench" / "update_0000.jsonl").exists()
 
 
+def test_battle_objective_and_benchmark_only(tiny_bench, tmp_path):
+    from agents.ppo.train import objective_for
+
+    cfg = tiny_cfg(tmp_path, benchmark=str(tiny_bench), n_updates=3, eval_every=1, checkpoint_every=0,
+                   eval_objective="battle_win_rate", eval_benchmark_only=True)
+    key = objective_for(cfg)
+    assert key == "eval/bench/battle_win_rate"
+    lines = []
+    result = train(cfg, "battles", log_fn=lines.append, log_every=100)
+    m = load_metrics(result.run_dir)
+    curve = m[key].dropna()
+    assert len(curve) == 3 and result.best_objective == pytest.approx(curve.max())
+    row = load_runs(runs_dir=str(tmp_path)).iloc[-1]
+    assert row["value"] == pytest.approx(curve.max()) and row["user_attrs_objective"] == key
+    _, _, best = load_checkpoint(result.run_dir / "checkpoints" / "best.pt", device="cpu")
+    assert best["update"] == int(curve.idxmax())
+    # only the benchmark games were played, and every eval still prints its progress line
+    assert all(c.startswith("eval/bench/") for c in m.columns if c.startswith("eval/"))
+    replays = result.run_dir / "replays"
+    assert [d.name for d in replays.iterdir()] == ["bench"]
+    assert sum("BENCH win" in line for line in lines) == 3
+
+
+def test_eval_objective_and_benchmark_only_are_validated():
+    d = ExperimentConfig().to_dict()
+    del d["eval"]["objective"], d["eval"]["benchmark_only"]  # a config saved before they existed
+    old = ExperimentConfig.from_dict(d)
+    assert (old.eval.objective, old.eval.benchmark_only) == ("win_rate", False)
+    with pytest.raises(ValueError, match="eval.objective must be one of"):
+        ExperimentConfig.from_flat(eval_objective="wins")
+    with pytest.raises(ValueError, match="benchmark_only needs eval.benchmark"):
+        ExperimentConfig.from_flat(eval_benchmark_only=True)
+
+
 def test_benchmark_eval_uses_the_same_games_whatever_the_run_seed(tiny_bench):
     from agents.ppo.evaluation.benchmark import evaluate_benchmark, load_benchmark
 

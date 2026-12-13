@@ -263,7 +263,7 @@ def train(
                     prune_checkpoints(ckpt_dir, keep=cfg.run.keep_checkpoints)
 
                 run.log(update, metrics)
-                if log_fn and (update % log_every == 0 or "eval/win_rate" in metrics):
+                if log_fn and (update % log_every == 0 or objective in metrics):
                     log_fn(_progress_line(update, metrics))
         finally:
             try:
